@@ -39,3 +39,13 @@ The title screen is the creative director's painted art, which is a different, s
 - Water is a flat colour; no animated shimmer.
 - No cabinet-style attract sequence beyond the course fly-over and best-rounds board.
 - Sky is a plain banded gradient with no clouds.
+
+## Direction change, 2026-11-28: modern course, arcade presentation
+
+The creative director moved the course away from the low-resolution pixel look toward a modern arcade golf look (Golden Tee, Shot Online), keeping the NBA Jam feel in the presentation layer: gold HUD, portraits, stamps, announcer, On Fire. Sections above that describe the 240-line pixel rendering, sprite scenery and sprite golfer are superseded.
+
+- The course renders at the screen's resolution with anti-aliasing.
+- Turf is a blended surface map with a repeating grain over it; studio ground textures will replace the generated ones.
+- Scenery is 3D. The current trees, cacti, bushes and rocks are stand-ins built in code until studio models arrive.
+- The 3D golfer is the default; G still shows the sprite.
+- Still in the old style and due for replacement: horizon backdrop, clouds, crowd, the HUD's pixel font.

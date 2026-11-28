@@ -74,10 +74,9 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   expect((await state(page)).shaping).toBe(true);
   await page.keyboard.down("ArrowLeft");
   await page.keyboard.down("ArrowDown");
-  await page.waitForTimeout(700);
-  const shaped = await state(page);
-  expect(shaped.spinX).toBeLessThan(-0.6);
-  expect(shaped.spinY).toBeGreaterThan(0.6);
+  // Shaping builds per frame, so wait on the result rather than the clock (CI renders in software).
+  await expect.poll(async () => (await state(page)).spinX, { timeout: 8000 }).toBeLessThan(-0.6);
+  await expect.poll(async () => (await state(page)).spinY, { timeout: 8000 }).toBeGreaterThan(0.6);
   await shot(page, "05b-shaping-draw-spin", 0);
   await page.keyboard.up("ArrowLeft");
   await page.keyboard.up("ArrowDown");

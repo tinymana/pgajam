@@ -11,6 +11,7 @@
 - **Scenery pass:** natural palettes per biome, redrawn trees, cacti, scrub, rocks, clouds and crowd, grainier ground textures, biome-specific horizons and light.
 - **HUD pass:** club, shot shape, distance and power sit in one bottom row that cannot overlap; plates are smaller; the shot result moved under the hole plate; the controls list shows until the first swing, then on H. The address and putting cameras frame the golfer and ball mid-screen, clear of the HUD.
 - **Portraits:** the creative director's twelve-expression portrait sheet is cut into an atlas (`tools/slice_portraits.py`). The face sits on the player plate and reacts to announcer calls, momentum, clutch shots and the swing; it also appears on the player card and the final screen.
+- **Modern course look:** full-resolution rendering replaces the 240-line pixel look; blended turf with grain, 3D stand-in scenery with ground shadows, glossy water, 3D golfer by default. See the direction change in `docs/ART_DIRECTION.md`.
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.
