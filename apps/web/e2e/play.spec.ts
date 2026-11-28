@@ -113,6 +113,7 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await shot(page, "06-backswing", 120);
   await page.keyboard.down("ArrowRight"); // fade, held through the downswing
   await expect.poll(async () => (await state(page)).spinX, { timeout: 8000 }).toBeGreaterThan(0.6);
+  const loaded = await state(page);
   for (let i = 1; i <= 8; i++) await page.mouse.move(cx, cy + 216 - i * 34);
   await page.mouse.up();
   await page.keyboard.up("ArrowRight");
