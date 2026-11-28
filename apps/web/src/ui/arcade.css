@@ -311,7 +311,6 @@
 .headline, .logo__main, .callout, .holeout__title, .intro__hole, .bigscore {
   font-weight: 900; font-style: italic; letter-spacing: 0.01em; padding: 0 0.12em;
   background-image: linear-gradient(180deg, #fff 0%, #fff3b0 28%, #ffd21a 52%, #ff8a00 78%, #ff3a1a 100%);
-  -webkit-text-stroke: 0.035em #1a0b33; paint-order: stroke fill;
 }
 .headline { font-weight: 900; }
 .callout--bad { background-image: linear-gradient(180deg, #fff 0%, #bfe4ff 40%, #4a8aff 80%, #2040d0 100%); }
@@ -326,7 +325,7 @@
 
 /* Menu and results screens sit on the title art, dimmed, so every screen belongs to the same world. */
 .screen--panel, .screen--menu {
-  background: linear-gradient(180deg, rgba(14, 8, 40, 0.82), rgba(6, 6, 24, 0.94)), var(--title-art) center / cover no-repeat;
+  background: linear-gradient(180deg, rgba(14, 8, 40, 0.8) 0%, rgba(8, 6, 26, 0.93) 55%, rgba(6, 5, 20, 0.985) 72%), var(--title-art) center / cover no-repeat;
 }
 
 /* Glass panels with a gold rim. */
