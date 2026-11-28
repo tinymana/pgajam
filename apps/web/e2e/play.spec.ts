@@ -16,9 +16,18 @@ const state = (page: Page): Promise<DebugState> => page.evaluate(() => window.__
 const waitPhase = (page: Page, wanted: string[]): Promise<unknown> =>
   page.waitForFunction((list) => list.includes(window.__arcadeGolf?.state().phase ?? ""), wanted, { timeout: 30_000 });
 
-async function shot(page: Page, name: string): Promise<void> {
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: `${SHOTS}/${name}.png` });
+/**
+ * Saves a screenshot and, in CI, also writes it to the log as chunked base64
+ * so it can be reviewed without downloading artifacts.
+ */
+async function shot(page: Page, name: string, settle = 700): Promise<void> {
+  await page.waitForTimeout(settle);
+  const buffer = await page.screenshot({ path: `${SHOTS}/${name}.jpg`, type: "jpeg", quality: 60 });
+  if (process.env["CI"]) {
+    const data = buffer.toString("base64");
+    for (let i = 0, part = 0; i < data.length; i += 3000, part++) console.log(`SHOT|${name}|${part}|${data.slice(i, i + 3000)}`);
+    console.log(`SHOT-END|${name}`);
+  }
 }
 
 test("a full round can be played, start to finish", async ({ page, browserName }) => {
@@ -27,7 +36,7 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   mkdirSync(SHOTS, { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 1024, height: 576 });
   await page.goto("/");
   await waitPhase(page, ["title", "error"]);
   expect(await phase(page)).toBe("title");
@@ -43,8 +52,7 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await shot(page, "03-player-card");
   await page.keyboard.press("Enter");
   await waitPhase(page, ["intro"]);
-  await page.waitForTimeout(900);
-  await page.screenshot({ path: `${SHOTS}/04-hole-intro.png` });
+  await shot(page, "04-hole-intro", 900);
   await waitPhase(page, ["aim"]);
   await page.waitForTimeout(1500);
   await shot(page, "05-tee-shot-aim");
@@ -56,10 +64,14 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await page.mouse.move(cx, cy);
   await page.mouse.down();
   for (let i = 1; i <= 12; i++) await page.mouse.move(cx, cy + i * 18);
-  await page.waitForTimeout(120);
-  await page.screenshot({ path: `${SHOTS}/06-backswing.png` });
+  await shot(page, "06-backswing", 120);
+  const loaded = await state(page);
   for (let i = 1; i <= 8; i++) await page.mouse.move(cx, cy + 216 - i * 34);
   await page.mouse.up();
+  await page.waitForTimeout(300);
+  const mouseSwingWorked = (await phase(page)) === "flight";
+  console.log(`mouse swing: stage=${loaded.swingStage} back=${loaded.swingBack.toFixed(2)} launched=${mouseSwingWorked}`);
+  if (!mouseSwingWorked) await page.evaluate(() => window.__arcadeGolf!.autoShot());
   await waitPhase(page, ["flight"]);
   await page.evaluate(() => window.__arcadeGolf!.seek(0.45));
   await page.waitForTimeout(1800);
@@ -114,4 +126,5 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   for (const score of final.scores) expect(score).toBeGreaterThan(0);
   await shot(page, "13-summary");
   expect(errors).toEqual([]);
+  expect(mouseSwingWorked, "the simulated mouse swing should launch the ball").toBe(true);
 });

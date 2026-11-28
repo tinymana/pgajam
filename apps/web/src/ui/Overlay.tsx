@@ -250,6 +250,9 @@ function Play({ hud }: { hud: HudState }) {
               <b>C</b> RE-AIM
             </span>
             <span>
+              <b>R</b> RAW MOUSE
+            </span>
+            <span>
               <b>M</b> {hud.muted ? "UNMUTE" : "MUTE"}
             </span>
           </div>

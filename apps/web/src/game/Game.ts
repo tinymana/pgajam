@@ -139,6 +139,8 @@ export class Game {
   private windBearing = 0;
   private momentum: MomentumState = NO_MOMENTUM;
   private boostOn = true;
+  /** Raw pointer-lock mouse input. Off by default: plain dragging works everywhere, including embedded frames. */
+  private rawMouse = false;
   private clubIndex = 0;
   private aimDeg = 0;
   private previewDirty = true;
@@ -613,6 +615,11 @@ export class Game {
           this.previewDirty = true;
           this.audio.blip();
           this.dirty = true;
+        } else if (key === "r") {
+          this.rawMouse = !this.rawMouse;
+          this.audio.blip();
+          this.ticker = this.rawMouse ? "RAW MOUSE ON · POINTER LOCKS WHILE YOU SWING" : "RAW MOUSE OFF";
+          this.dirty = true;
         } else if (key === "c") {
           this.aimAtDefault();
           this.dirty = true;
@@ -666,7 +673,7 @@ export class Game {
         } catch {
           // Capture is a convenience only.
         }
-        this.requestPointerLock();
+        if (this.rawMouse) this.requestPointerLock();
         this.dirty = true;
         break;
       default:
