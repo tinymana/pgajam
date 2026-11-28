@@ -15,6 +15,7 @@
 - **Studio ground textures:** rough, fairway, green, sand and water textures from the studio's set replace the generated turf, mixed by a surface map with generated mowing stripes; per-biome choices and tints.
 - **Title screen:** sized to its container, so it is no longer cropped inside a viewer.
 - **Studio props:** the pin-and-cup assembly in every hole at its own proportions, and tee posts colour-coded by par; `tools/extract_prop.mjs` converts reduced models to the game's mesh format.
+- **Rigged golfer:** the studio's rigged body replaces the four statues, at life size, holding the studio's clubs (driver, iron, wedge, putter by shot). The swing is posed in code (`golferRig.ts`; designed with `tools/rig_preview.py`). A polo, shorts and shoes are painted onto the plain base body as a first test of generated clothing.
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.

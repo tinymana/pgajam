@@ -1,6 +1,6 @@
 # Create-a-Golfer, Rep and Drops — design proposal
 
-Status: proposal, not built. The creative director's brief: personalising your golfer with rep earned
+Status: step 1 of the build order is in the game (rigged body, posed swing, clubs in hand, a first painted outfit). The rest is proposal. The creative director's brief: personalising your golfer with rep earned
 from winning is the heart of the game; there should be so many clothes, accessories and clubs that it
 never gets boring; new items should arrive on a schedule ("Drop Sundays"), generated procedurally like
 the courses.
