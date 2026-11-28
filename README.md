@@ -9,9 +9,26 @@ Browser-based 3D arcade golf from Tiny Mana Studios. Real golf underneath, outra
 
 ## Status
 
-Phase 1, milestone M1 (ball flight). The engine can take a swing and compute the ball's full flight to the point it meets the ground, calibrated against real club data. Bounce, roll and putting are next (M2); nothing is playable yet.
+Phase 1 playable demo: a three-hole Quick Play round on Mana Springs (par 4, par 3, par 5) with the full golf engine underneath and a first pass of the arcade presentation on top.
+
+Still to do in Phase 1: server-side shot verification, and tuning how the swing feels.
 
 Engine reference and calibration results: [`docs/GOLF_ENGINE.md`](docs/GOLF_ENGINE.md).
+
+## How to play
+
+| Action | Control |
+|---|---|
+| Swing | Hold the left mouse button, pull the mouse back, then push it forward through the ball. How far you pull back sets the power; a straight stroke is a straight shot; bending the stroke curves the ball. |
+| Swing (alternative) | Space three times: start, set power, set accuracy. |
+| Aim | ← → or A D (hold Shift for fine adjustment). C re-centres. |
+| Change club | ↑ ↓ or W S |
+| On Fire boost on/off | F |
+| Fast-forward a shot | Space or click |
+| Raw mouse input | R |
+| Mute | M |
+
+Two birdies in a row and you are Heating Up; three and you are On Fire, with five extra yards of carry and a flaming ball. Streaks carry over into your next round.
 
 ## Layout
 

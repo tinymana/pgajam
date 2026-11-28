@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Phase 1 · M2–M4 — Playable demo
+
+- **Engine (M2):** course data format and spec-driven course builder; Mana Springs three-hole loop; full shot simulation with lie effects, spin-aware bounces, roll on slopes with per-surface resistance, cup capture, water and out of bounds; wedges and putter; stroke-play rules; momentum state; scripted bot. New determinism corpus `m2`; `m0` and `m1` unchanged.
+- **Rendering (M3):** terrain, water, trees, pins, golfer, ball with trail, aim line, landing ring and beacon, address / chase / putting / hole-out cameras.
+- **Play (M4):** mouse swing, three-press click meter, keyboard aim and club selection, scoring.
+- **Arcade presentation (pulled forward from Phase 3):** title and initials screens, player card with performance-driven attribute dots, announcer callouts, Heating Up / On Fire / Ice Cold, clutch-putt heartbeat, synthesised sound, local best-rounds board.
+- **Testing:** browser play-through of a full round, including a simulated mouse swing, run in CI with screenshots.
+- Not yet done from the Phase 1 plan: server-side re-simulation parity (M5) and feel-tuning with the creative director (M6).
+
 ### Phase 1 · M1 — Ball flight
 
 - Club table: twelve clubs with real-world launch conditions (TrackMan PGA Tour averages).

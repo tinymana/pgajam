@@ -21,6 +21,25 @@ Background for each item is in `docs/TECHNICAL_ASSESSMENT.md` (TA) or `docs/PHAS
 | D-14 | Which aim aids (aim line, carry arc, slope grid) are shown in competitive modes. | Defer until the prototype is playable. | Phase 3 | P1 §7 |
 | D-15 | Shipped game title and public naming, independent of the working names used internally. | Needs an original title and a proper legal check before anything is public. | Before any public release | TA §3.9 |
 
+## Provisional choices made to get the demo playable
+
+These were needed to build the Phase 1 demo. Each is easy to change and none is locked; they are listed so nothing was decided silently.
+
+| Topic | What the demo does | Relates to |
+|---|---|---|
+| Arcade presentation ahead of schedule | Initials entry, player card with dots, announcer, momentum and clutch putts were pulled forward from Phase 3 at the creative director's direction. | Roadmap |
+| Momentum across rounds | Streaks carry from one round to the next within a session, so On Fire is reachable in three-hole play. | D-01 |
+| On Fire bonus | +5 yards of carry, shown on the HUD, on by default, toggled with F. Fire state ends on any hole that is not a birdie or better. | D-02 |
+| Swing mapping | Backswing length sets most of the power; forward speed adds up to the last 26% (8% for the putter). | D-06 |
+| Mouse input | Plain click-and-drag by default. Raw pointer-lock input is opt-in (R key): it failed under browser automation and is restricted inside embedded frames. | TA §3.3 |
+| Announcer voice | The browser's built-in speech synthesis as a stand-in. | D-10 |
+| Aim aids | Aim line, landing ring and beacon always shown. | D-14 |
+| Penalties | Water and out of bounds both cost one stroke and replay from the same spot. | — |
+| Stroke limit | Pick up at par + 4. | — |
+| Cup | Slightly larger and more forgiving than a real hole (6 cm radius; drops at up to 2.2 m/s dead centre). | — |
+| Sign-in | Initials only, stored in the browser. No PIN, no server. | D-04 |
+| Title | "Arcade Golf" is a placeholder. | D-15 |
+
 ## Approved
 
 | ID | Decision | Approved | Notes |

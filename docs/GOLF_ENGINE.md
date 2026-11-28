@@ -2,7 +2,7 @@
 
 Living reference for `packages/engine`. Design intent is in `PHASE_1_ARCHITECTURE.md`; this file records what is actually built and how it measures up.
 
-**Current state:** Phase 1, M1 — ball flight from club face to first ground contact. Bounce, roll, lies, hazards and putting arrive in M2.
+**Current state:** Phase 1, M2 — complete shots: impact, flight, bounces, roll, hazards and putting on real terrain.
 
 ## What exists
 
@@ -15,6 +15,13 @@ Living reference for `packages/engine`. Design intent is in `PHASE_1_ARCHITECTUR
 | `tuning` | Every physical constant and coefficient, as data. |
 | `impact` | Swing (`ShotInput`) → launch conditions. |
 | `flight` | Launch conditions → full trajectory until the ball meets the ground. |
+| `course` | Course data format and terrain sampling (bicubic heights, surface map). |
+| `courseBuilder` | Builds course data from a compact hole description. The procedural generator will feed it. |
+| `courses/demo` | Mana Springs, the hand-authored three-hole loop. |
+| `shot` | A complete shot from swing to rest, in one call. |
+| `round` | Stroke-play rules for a hole. |
+| `momentum` | Heating Up / On Fire / Ice Cold bookkeeping and the explicit carry bonus. |
+| `bot` | Scripted golfer: club suggestion, automated play, future course validation. |
 | `selftest` | Determinism corpora whose hashes must match on every platform. |
 | `version` | Engine version including a hash of all tuning and club data. |
 
@@ -84,17 +91,46 @@ Options, none taken yet:
 
 Headwind costs more than tailwind gives, as in real golf.
 
+## Ground model
+
+- **Lie.** Rough and sand cost ball speed and spin and make mishits worse. Rough's speed loss varies shot to shot within a fixed range, drawn from a per-shot seed, so client and server get the same result.
+- **Bounce.** The ball rebounds off the terrain's true slope. The steeper it lands, the more forward speed the turf takes; backspin checks it further, most strongly on greens. Hard, fast impacts rebound proportionally less.
+- **Roll.** Slope accelerates the ball as it would a rolling sphere; each surface resists with its own rolling friction, plus extra resistance at speed so a skidding ball slows quickly. Putting break is not a separate system: it is this roll on the green's contours.
+- **Cup.** The ball drops if it passes close enough, slowly enough; the further off-centre, the slower it must be. A ball can also land in the cup on the fly.
+- **Hazards.** Landing in or rolling into water or out of bounds ends the shot there.
+
+Measured behaviour (all enforced by tests):
+
+| Scenario | Result |
+|---|---|
+| Driver run-out on flat fairway | 18 yd |
+| 7 iron run-out, fairway / green | 6 yd / 2 yd |
+| Lob wedge run-out on green | 2 yd |
+| Ball rolled at Stimpmeter speed on a flat green | 9.1 ft |
+| On Fire bonus, driver / 7 iron / wedge | +3.5 to +6.5 yd carry, direction unchanged |
+| Scripted golfer on Mana Springs, calm and windy | Every hole in par + 1 or better |
+
+### Known limitations
+
+- Trees are scenery; the ball passes through them.
+- The ball does not collide with the flagstick.
+- Gap, sand and lob wedge launch data are estimates (flagged in the club table), since the published dataset stops at the pitching wedge.
+- Surface values were set to produce realistic run-out, not measured from turf.
+- There are no partial-shot types (punch, flop, chip): shorter shots are full-swing mechanics at lower power.
+
 ## Determinism
 
-Two corpora, `m0` (math and RNG) and `m1` (360 full flights across all clubs with varied swing, wind, air density and sloping ground). Their hashes are committed in `packages/engine/golden/hashes.json` and checked under Node and in Chromium, Firefox and WebKit on every push.
+Three corpora: `m0` (math and RNG), `m1` (360 flights across the twelve measured clubs with varied swing, wind, air density and sloping ground) and `m2` (the demo course's terrain itself, bot rounds in three winds, and 160 random shots through bounce, roll, hazards and putting). Their hashes are committed in `packages/engine/golden/hashes.json` and checked under Node and in Chromium, Firefox and WebKit on every push.
 
 If a change alters any simulation output the golden test fails. Regenerate deliberately with `pnpm golden:update`, and record why in the changelog.
 
 ## Deviations from the Phase 1 design document
 
 - `ShotInput.clubId` is a string id (`"1w"`, `"7i"`) rather than a number, for readable stored data.
-- `ShotType` currently has one value, `"full"`. Punch, chip, flop and putt arrive with M2.
-- `ShotContext` / `simulateShot` are not built yet; M1 exposes `computeLaunch` and `simulateFlight` separately, and M2 wraps them.
+- `ShotType` has two values, `"full"` and `"putt"`. Punch, chip and flop are not built.
+- Greens do not yet have their own high-resolution height patch; the whole course uses a 2 m grid with bicubic interpolation.
+- The engine, course format, input and render code live in two packages (`packages/engine`, `apps/web`) rather than the five sketched; they will be split when a second consumer needs them.
+- The server re-simulation function (M5) is not built yet.
 
 ## Sources
 

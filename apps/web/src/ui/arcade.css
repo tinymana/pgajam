@@ -128,7 +128,7 @@
 .intro__hole { font-size: clamp(54px, 12vw, 160px); line-height: 0.95; background: linear-gradient(180deg, #fff, var(--gold) 60%, #ff7a00); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .intro__par { font-size: clamp(18px, 3vw, 40px); font-style: italic; text-shadow: 3px 3px 0 var(--ink); }
 
-.callout { position: absolute; left: 3vw; right: 3vw; top: 20%; text-align: center; font-size: clamp(30px, 7.4vw, 104px); line-height: 0.95; animation: slam 0.28s cubic-bezier(0.2, 1.8, 0.4, 1) both, shake 0.4s 0.28s linear 1; background: linear-gradient(180deg, #fff 10%, var(--gold) 55%, #ff8a00); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.callout { position: absolute; left: 3vw; right: 3vw; top: 17%; text-align: center; font-size: clamp(30px, 7.4vw, 104px); line-height: 0.95; animation: slam 0.28s cubic-bezier(0.2, 1.8, 0.4, 1) both, shake 0.4s 0.28s linear 1; background: linear-gradient(180deg, #fff 10%, var(--gold) 55%, #ff8a00); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .callout--bad { background-image: linear-gradient(180deg, #fff, #9fd0ff 55%, #3a6bff); }
 .callout--ice { background-image: linear-gradient(180deg, #fff, #c8f4ff 50%, #4aa8ff); }
 .callout--neutral { background-image: linear-gradient(180deg, #fff, #e8eeff 60%, #a8b6e8); font-size: clamp(24px, 5vw, 70px); }
@@ -137,7 +137,7 @@
 @keyframes slam { from { transform: scale(3.2) rotate(-6deg); opacity: 0; } to { transform: scale(1) rotate(-3deg); opacity: 1; } }
 @keyframes shake { 0%, 100% { translate: 0 0; } 20% { translate: -8px 4px; } 40% { translate: 7px -5px; } 60% { translate: -5px -3px; } 80% { translate: 4px 5px; } }
 
-.holeout { position: absolute; left: 0; right: 0; top: 34%; display: flex; flex-direction: column; align-items: center; gap: 6px; animation: slam 0.3s cubic-bezier(0.2, 1.7, 0.4, 1) both; }
+.holeout { position: absolute; left: 0; right: 0; top: 44%; display: flex; flex-direction: column; align-items: center; gap: 6px; animation: slam 0.3s cubic-bezier(0.2, 1.7, 0.4, 1) both; }
 .holeout__title { font-size: clamp(50px, 12vw, 170px); line-height: 0.95; background: linear-gradient(180deg, #fff, #e8eeff 60%, #a8b6e8); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .holeout--good .holeout__title { background-image: linear-gradient(180deg, #fff, var(--gold) 55%, #ff8a00); }
 .holeout--big .holeout__title { background-image: linear-gradient(180deg, #fff, var(--gold) 35%, var(--hot)); animation: throb 0.3s ease-in-out infinite alternate; }

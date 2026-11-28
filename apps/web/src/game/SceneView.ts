@@ -76,6 +76,8 @@ export class SceneView {
       TRAIL_LENGTH,
     );
     this.trail.frustumCulled = false;
+    // Create the per-instance colour buffer before the first draw so the renderer builds the material with it.
+    this.trail.setColorAt(0, new THREE.Color(1, 1, 1));
     this.trail.count = 0;
     scene.add(this.trail);
 
