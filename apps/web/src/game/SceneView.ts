@@ -1,10 +1,21 @@
 import { SURFACE, type Terrain } from "@pgajam/engine";
+import { float, floor, pass, screenCoordinate, vec4 } from "three/tsl";
 import * as THREE from "three/webgpu";
+import { bayer, drawCrowdStrip, drawHorizonStrip, drawOakSprite, drawPineSprite } from "./pixelArt";
 
 /**
  * Everything drawn in 3D. Presentation only: it reads course data and is told
  * where the ball is; nothing here feeds back into the simulation.
+ *
+ * Art direction: 16-bit arcade. The scene is rendered at about 240 lines and
+ * scaled up with hard pixels, colours are reduced with ordered dithering,
+ * scenery and spectators are cut-out sprites with black outlines, and textures
+ * are drawn pixel by pixel rather than filtered smooth.
  */
+/** Target number of rendered lines; the canvas is scaled up from this by a whole number. */
+const TARGET_LINES = 240;
+/** Colour steps per channel after dithering. */
+const COLOR_STEPS = 6;
 const SKY = 0xa6e0ff;
 const TRAIL_LENGTH = 44;
 const AIM_DOTS = 28;
@@ -26,6 +37,11 @@ export class SceneView {
   private readonly splashRing: THREE.Mesh;
   private splashAge = 99;
   private fire = false;
+  private pipeline: THREE.RenderPipeline | undefined;
+  private crowdTexture: THREE.CanvasTexture | undefined;
+  private crowd: THREE.Mesh | undefined;
+  private excitement = 0;
+  private crowdClock = 0;
   /** When set, a camera move of more than 45 m cuts instead of gliding. */
   cutWhenFar = false;
 
@@ -37,7 +53,7 @@ export class SceneView {
   private readonly onResize = (): void => this.resize();
 
   static async create(canvas: HTMLCanvasElement, terrain: Terrain, forceWebGL: boolean): Promise<SceneView> {
-    const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL });
+    const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL });
     await renderer.init();
     return new SceneView(renderer, canvas, terrain);
   }
@@ -58,9 +74,11 @@ export class SceneView {
     sun.position.set(-0.5, 1, 0.35);
     scene.add(sun, new THREE.HemisphereLight(0xcfeaff, 0x3f7a35, 1.25));
 
+    scene.add(this.buildHorizon());
     scene.add(this.buildTerrain());
     this.buildWater();
     this.buildTrees();
+    this.buildCrowd();
     this.buildPins();
 
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x555555 }));
@@ -68,6 +86,8 @@ export class SceneView {
       new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false }),
     );
+    this.ball.add(new THREE.Mesh(this.ball.geometry, SceneView.INK).translateZ(0));
+    this.ball.children[0]?.scale.setScalar(1.28);
     scene.add(this.ball, this.ballShadow);
 
     this.trail = new THREE.InstancedMesh(
@@ -113,6 +133,7 @@ export class SceneView {
     scene.add(this.golfer);
 
     this.camera.position.copy(this.camTarget);
+    this.pipeline = this.buildPipeline();
     window.addEventListener("resize", this.onResize);
     this.resize();
   }
@@ -138,6 +159,113 @@ export class SceneView {
     sky.position.set(300, -60, 350);
     sky.renderOrder = -1;
     return sky;
+  }
+
+  /** Colour reduction with a 4×4 ordered dither: the banded, stippled look of 16-bit hardware. */
+  private buildPipeline(): THREE.RenderPipeline | undefined {
+    try {
+      const pipeline = new THREE.RenderPipeline(this.renderer);
+      const color = pass(this.scene, this.camera).getTextureNode();
+      const pixel = floor(screenCoordinate.xy);
+      const low = pixel.mod(2);
+      const high = floor(pixel.div(2)).mod(2);
+      const b2 = (v: typeof low) => v.x.mul(2).add(v.y.mul(3)).sub(v.x.mul(v.y).mul(4));
+      const threshold = b2(low).mul(4).add(b2(high)).add(0.5).div(16);
+      const steps = float(COLOR_STEPS);
+      // Quantise in a roughly perceptual space so dark tones keep their steps.
+      const stepped = floor(color.rgb.sqrt().mul(steps).add(threshold)).div(steps);
+      pipeline.outputNode = vec4(stepped.mul(stepped), 1);
+      return pipeline;
+    } catch (error) {
+      console.warn("Colour-reduction pass unavailable; rendering without it.", error);
+      return undefined;
+    }
+  }
+
+  /** A ring of distant ridges and treeline around the course, like a parallax backdrop. */
+  private buildHorizon(): THREE.Mesh {
+    const texture = pixelTexture(drawHorizonStrip());
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.repeat.set(10, 1);
+    const ring = new THREE.Mesh(
+      new THREE.CylinderGeometry(1500, 1500, 300, 48, 1, true),
+      new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5, side: THREE.BackSide, fog: false, depthWrite: false }),
+    );
+    ring.position.set(300, 95, 350);
+    ring.renderOrder = -0.5;
+    return ring;
+  }
+
+  /** Spectators: rows of cut-out fans ringing each green and standing behind each tee. */
+  private buildCrowd(): void {
+    const terrain = this.terrain;
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    let u = 0;
+    const addPanel = (cx: number, cz: number, tx: number, tz: number, width: number, lift: number): void => {
+      const surface = terrain.surface(cx, cz);
+      if (surface !== SURFACE.ROUGH) return;
+      const height = 2.7;
+      const base = positions.length / 3;
+      const span = width / 12; // the strip texture shows sixteen fans across twelve metres
+      for (const [side, top] of [[-1, 0], [1, 0], [1, 1], [-1, 1]] as const) {
+        const x = cx + tx * (width / 2) * side;
+        const z = cz + tz * (width / 2) * side;
+        positions.push(x, terrain.height(x, z) + lift + top * height - 0.1, z);
+        uvs.push(u + (side > 0 ? span : 0), top ? 0 : 0.5);
+      }
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      u += span + 0.19;
+    };
+
+    for (const hole of terrain.course.holes) {
+      const line = hole.centerline;
+      const from = line[line.length - 2] ?? hole.tee;
+      const c = hole.greenCenter;
+      const approach = Math.atan2(c.x - from.x, c.z - from.z);
+      // Around the back and sides of the green; the front stays open for the approach.
+      for (let row = 0; row < 2; row++) {
+        for (let k = -9; k <= 9; k++) {
+          const angle = approach + (k / 9) * 2.0;
+          const dx = Math.sin(angle);
+          const dz = Math.cos(angle);
+          let r = 6;
+          while (r < 40 && terrain.surface(c.x + dx * r, c.z + dz * r) !== SURFACE.ROUGH) r += 1;
+          r += 4.5 + row * 2.4;
+          addPanel(c.x + dx * r, c.z + dz * r, dz, -dx, 6.2, row * 0.85);
+        }
+      }
+      // A gallery behind the tee.
+      const next = line[1] ?? hole.pin;
+      const len = Math.hypot(next.x - hole.tee.x, next.z - hole.tee.z) || 1;
+      const fx = (next.x - hole.tee.x) / len;
+      const fz = (next.z - hole.tee.z) / len;
+      for (let row = 0; row < 2; row++) {
+        for (let k = -1; k <= 1; k++) {
+          const back = 11 + row * 2.4;
+          addPanel(hole.tee.x - fx * back - fz * k * 6.2, hole.tee.z - fz * back + fx * k * 6.2, -fz, fx, 6.2, row * 0.85);
+        }
+      }
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setIndex(indices);
+    const texture = pixelTexture(drawCrowdStrip());
+    texture.flipY = false;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    this.crowdTexture = texture;
+    this.crowd = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5, side: THREE.DoubleSide }));
+    this.crowd.frustumCulled = false;
+    this.scene.add(this.crowd);
+  }
+
+  /** The gallery reacts: 0 = polite, 1+ = losing their minds. */
+  cheer(level: number): void {
+    this.excitement = Math.max(this.excitement, Math.min(2, level));
   }
 
   private buildTerrain(): THREE.Mesh {
@@ -181,12 +309,16 @@ export class SceneView {
     const texture = new THREE.CanvasTexture(this.paintSurfaceTexture());
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.flipY = false;
-    texture.anisotropy = 8;
+    // Hard-edged texels up close; mipmaps keep the distance from shimmering.
+    texture.magFilter = THREE.NearestFilter;
     texture.needsUpdate = true;
     return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: texture }));
   }
 
-  /** Paints the surface map as a saturated, striped arcade texture: two pixels per metre. */
+  /**
+   * Paints the surface map as a two-tone, ordered-dither texture: two pixels
+   * per metre, each surface drawn from a light and a dark shade only.
+   */
   private paintSurfaceTexture(): HTMLCanvasElement {
     const c = this.terrain.course;
     const scale = 2;
@@ -199,32 +331,52 @@ export class SceneView {
     if (!ctx) return canvas;
     const image = ctx.createImageData(w, h);
     const data = image.data;
-    const base: Record<number, [number, number, number]> = {
-      [SURFACE.TEE]: [120, 224, 96],
-      [SURFACE.FAIRWAY]: [86, 204, 62],
-      [SURFACE.FRINGE]: [104, 214, 78],
-      [SURFACE.GREEN]: [140, 236, 122],
-      [SURFACE.ROUGH]: [44, 138, 46],
-      [SURFACE.SAND]: [246, 226, 160],
-      [SURFACE.WATER]: [38, 112, 190],
-      [SURFACE.OB]: [30, 98, 40],
+    type Tone = [number, number, number];
+    const tones: Record<number, [Tone, Tone]> = {
+      [SURFACE.TEE]: [[84, 196, 66], [124, 230, 90]],
+      [SURFACE.FAIRWAY]: [[62, 176, 50], [106, 222, 72]],
+      [SURFACE.FRINGE]: [[84, 196, 66], [120, 226, 88]],
+      [SURFACE.GREEN]: [[108, 212, 98], [152, 242, 122]],
+      [SURFACE.ROUGH]: [[28, 104, 44], [52, 150, 50]],
+      [SURFACE.SAND]: [[220, 192, 124], [252, 234, 172]],
+      [SURFACE.WATER]: [[28, 92, 176], [48, 128, 212]],
+      [SURFACE.OB]: [[20, 80, 38], [36, 112, 44]],
     };
-    let seed = 1234567;
+    // Blotchy low-frequency variation so large areas are not flat.
+    const hash = (i: number, j: number): number => {
+      let n = Math.imul(i, 374761393) ^ Math.imul(j, 668265263);
+      n = Math.imul(n ^ (n >>> 13), 1274126177);
+      return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+    };
+    const blotch = (mx: number, mz: number, cell: number): number => {
+      const fx = mx / cell;
+      const fz = mz / cell;
+      const i = Math.floor(fx);
+      const j = Math.floor(fz);
+      const tx = fx - i;
+      const tz = fz - j;
+      const top = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * tx;
+      const bottom = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * tx;
+      return top + (bottom - top) * tz;
+    };
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const surface = c.surfaces[Math.floor(y / scale) * c.surfaceCols + Math.floor(x / scale)] ?? SURFACE.ROUGH;
-        const [r, g, b] = base[surface] ?? [44, 138, 46];
-        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-        let shade = 1 + ((seed >>> 24) / 255 - 0.5) * 0.06;
         const mx = x / scale;
         const mz = y / scale;
-        if (surface === SURFACE.FAIRWAY) shade *= Math.floor((mx + mz) / 7) % 2 === 0 ? 1.06 : 0.95;
-        else if (surface === SURFACE.GREEN) shade *= (Math.floor(mx / 2.5) + Math.floor(mz / 2.5)) % 2 === 0 ? 1.04 : 0.97;
-        else if (surface === SURFACE.ROUGH || surface === SURFACE.OB) shade *= 1 + ((seed >>> 16) & 255) / 255 * 0.12 - 0.06;
+        let v: number;
+        if (surface === SURFACE.FAIRWAY) v = (Math.floor((mx + mz) / 7) % 2 === 0 ? 0.74 : 0.26) + (blotch(mx, mz, 9) - 0.5) * 0.2;
+        else if (surface === SURFACE.GREEN) v = (Math.floor(mx / 2.5) + Math.floor(mz / 2.5)) % 2 === 0 ? 0.7 : 0.34;
+        else if (surface === SURFACE.SAND) v = 0.35 + blotch(mx, mz, 2) * 0.5;
+        else if (surface === SURFACE.WATER) v = 0.3 + blotch(mx, mz, 5) * 0.4;
+        else if (surface === SURFACE.ROUGH || surface === SURFACE.OB) v = 0.12 + blotch(mx, mz, 7) * 0.8;
+        else v = 0.3 + blotch(mx, mz, 6) * 0.4;
+        const pair = tones[surface] ?? tones[SURFACE.ROUGH]!;
+        const tone = v > bayer(x, y) ? pair[1] : pair[0];
         const k = (y * w + x) * 4;
-        data[k] = Math.min(255, r * shade);
-        data[k + 1] = Math.min(255, g * shade);
-        data[k + 2] = Math.min(255, b * shade);
+        data[k] = tone[0];
+        data[k + 1] = tone[1];
+        data[k + 2] = tone[2];
         data[k + 3] = 255;
       }
     }
@@ -242,27 +394,34 @@ export class SceneView {
     }
   }
 
+  /** Trees are cut-out sprites on crossed panels, the way 90s arcade courses drew them. */
   private buildTrees(): void {
     const trees = this.terrain.course.trees;
-    const foliage = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({ color: 0xffffff }), trees.length);
-    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 1, 6), new THREE.MeshLambertMaterial({ color: 0x7a4a26 }), trees.length);
-    const m = this.tmpMatrix;
+    const variants = [drawOakSprite(0), drawPineSprite(0), drawOakSprite(1), drawPineSprite(1), drawOakSprite(5)];
+    const geometry = crossedPanels();
     const q = new THREE.Quaternion();
-    trees.forEach((tree, i) => {
-      const y = this.terrain.height(tree.x, tree.z);
-      const trunk = tree.height * 0.28;
-      m.compose(new THREE.Vector3(tree.x, y + trunk / 2, tree.z), q, new THREE.Vector3(tree.radius * 0.8, trunk, tree.radius * 0.8));
-      trunks.setMatrixAt(i, m);
-      const crown = tree.height - trunk * 0.6;
-      m.compose(new THREE.Vector3(tree.x, y + trunk * 0.6 + crown / 2, tree.z), q, new THREE.Vector3(tree.radius, crown, tree.radius));
-      foliage.setMatrixAt(i, m);
-      const tint = 0.75 + ((i * 37) % 100) / 100 * 0.4;
-      foliage.setColorAt(i, this.tmpColor.setRGB(0.1 * tint, 0.5 * tint, 0.17 * tint));
+    const up = new THREE.Vector3(0, 1, 0);
+    variants.forEach((canvas, v) => {
+      const mine = trees.filter((_, i) => i % variants.length === v);
+      const mesh = new THREE.InstancedMesh(
+        geometry,
+        new THREE.MeshBasicMaterial({ map: pixelTexture(canvas), alphaTest: 0.5, side: THREE.DoubleSide }),
+        mine.length,
+      );
+      mine.forEach((tree, i) => {
+        const height = tree.height * 1.15;
+        q.setFromAxisAngle(up, (i * 2.399) % Math.PI);
+        this.tmpMatrix.compose(
+          new THREE.Vector3(tree.x, this.terrain.height(tree.x, tree.z) + height / 2 - 0.2, tree.z),
+          q,
+          new THREE.Vector3(height * 0.75, height, height * 0.75),
+        );
+        mesh.setMatrixAt(i, this.tmpMatrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
     });
-    foliage.instanceMatrix.needsUpdate = true;
-    trunks.instanceMatrix.needsUpdate = true;
-    if (foliage.instanceColor) foliage.instanceColor.needsUpdate = true;
-    this.scene.add(foliage, trunks);
   }
 
   private buildPins(): void {
@@ -342,6 +501,16 @@ export class SceneView {
     this.clubPivot.add(shaft, head, arms);
 
     this.golfer.add(body, this.clubPivot);
+    // Hard black edge around every piece, so the golfer reads as a cut-out sprite.
+    const pieces: THREE.Mesh[] = [];
+    this.golfer.traverse((node) => {
+      if (node instanceof THREE.Mesh) pieces.push(node);
+    });
+    for (const piece of pieces) {
+      const edge = new THREE.Mesh(piece.geometry, SceneView.INK);
+      edge.scale.setScalar(1.13);
+      piece.add(edge);
+    }
     this.golfer.visible = false;
   }
 
@@ -367,6 +536,8 @@ export class SceneView {
     (this.ballShadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.1, 0.34 - above * 0.004);
   }
   private readonly tmpVec = new THREE.Vector3();
+  /** Inverted-hull outline material: gives 3D pieces the hard black edge of a cut-out sprite. */
+  private static readonly INK = new THREE.MeshBasicMaterial({ color: 0x08080f, side: THREE.BackSide });
 
   setFire(on: boolean): void {
     this.fire = on;
@@ -485,6 +656,15 @@ export class SceneView {
     this.camera.position.lerp(this.camTarget, k);
     this.look.lerp(this.lookTarget, 1 - Math.exp(-glide * 1.6 * dt));
     this.camera.lookAt(this.look);
+    // Crowd: two-frame animation. Idle fans shuffle now and then; excited fans jump.
+    this.crowdClock += dt;
+    this.excitement = Math.max(0, this.excitement - dt * 0.45);
+    if (this.crowdTexture && this.crowd) {
+      const rate = this.excitement > 0.05 ? 7 : 0.8;
+      const armsUp = Math.floor(this.crowdClock * rate) % 2 === 1 && (this.excitement > 0.05 || Math.floor(this.crowdClock * 0.8) % 4 === 1);
+      this.crowdTexture.offset.y = armsUp ? 0.5 : 0;
+      this.crowd.position.y = this.excitement > 0.05 && armsUp ? 0.22 * Math.min(1, this.excitement) : 0;
+    }
     if (this.splashAge < 1) {
       this.splashAge += dt * 1.4;
       const s = 0.5 + this.splashAge * 5;
@@ -495,7 +675,8 @@ export class SceneView {
   }
 
   render(): void {
-    this.renderer.render(this.scene, this.camera);
+    if (this.pipeline) this.pipeline.render();
+    else this.renderer.render(this.scene, this.camera);
   }
 
   start(loop: (timeMs: number) => void): void {
@@ -505,8 +686,10 @@ export class SceneView {
   resize(): void {
     const width = this.canvas.clientWidth || 1;
     const height = this.canvas.clientHeight || 1;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(width, height, false);
+    // Render small and let the browser scale up with hard pixels (see .stage__canvas in the CSS).
+    const scale = Math.max(1, Math.round(height / TARGET_LINES));
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(Math.ceil(width / scale), Math.ceil(height / scale), false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
@@ -516,4 +699,34 @@ export class SceneView {
     void this.renderer.setAnimationLoop(null);
     this.renderer.dispose();
   }
+}
+
+/** A canvas as a hard-pixel texture: no smoothing when magnified. */
+function pixelTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  return texture;
+}
+
+/** Two unit panels crossed at right angles, so a flat sprite has volume from any side. */
+function crossedPanels(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let panel = 0; panel < 2; panel++) {
+    const base = positions.length / 3;
+    for (const [sx, sy] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] as const) {
+      positions.push(panel === 0 ? sx : 0, sy, panel === 0 ? 0 : sx);
+      uvs.push(sx + 0.5, sy + 0.5);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  return geometry;
 }

@@ -447,7 +447,7 @@ export class Game {
         } else if (surface === SURFACE.GREEN) {
           if (r.stats.toPin < 2.6) {
             this.say(pickLine("stuck"), "good");
-            this.audio.cheer(0.6);
+            this.cheer(0.6);
           } else this.say(pickLine("onGreen"), "good");
         } else if (surface === SURFACE.SAND) this.say(pickLine("sand"), "bad");
         else if (surface === SURFACE.ROUGH && shot.fromSurface !== SURFACE.ROUGH) this.say(pickLine("rough"), "bad");
@@ -494,10 +494,10 @@ export class Game {
 
     if (toPar < 0) {
       this.audio.fanfare(toPar <= -2 ? 2 : 1);
-      this.audio.cheer(toPar <= -2 ? 1.4 : 1);
+      this.cheer(toPar <= -2 ? 1.4 : 1);
     } else if (toPar === 0) {
       this.audio.fanfare(0);
-      this.audio.cheer(0.4);
+      this.cheer(0.4);
     } else {
       this.audio.sad();
       this.audio.groan();
@@ -553,6 +553,12 @@ export class Game {
       .sort((a, b) => a.strokes - b.strokes)
       .slice(0, 8);
     saveBoard(this.board);
+  }
+
+  /** The crowd makes noise and jumps. */
+  private cheer(level: number): void {
+    this.audio.cheer(level);
+    this.view.cheer(level);
   }
 
   // --- Announcer --------------------------------------------------------------------
@@ -903,7 +909,7 @@ export class Game {
     if (shot.pendingLaunchLine && shot.time > 0.7) {
       const kind = shot.pendingLaunchLine;
       this.say(pickLine(kind), kind === "duff" ? "bad" : "big");
-      if (kind === "bigDrive") this.audio.cheer(0.7);
+      if (kind === "bigDrive") this.cheer(0.7);
       shot.pendingLaunchLine = null;
     }
 

@@ -5,5 +5,6 @@ export default defineConfig({
   // Relative asset paths so the built demo runs from any folder or host.
   base: "./",
   plugins: [react()],
-  build: { target: "es2022", chunkSizeWarningLimit: 1500 },
+  // Fonts are inlined so the demo can ship as a single self-contained page.
+  build: { target: "es2022", chunkSizeWarningLimit: 1500, assetsInlineLimit: 200_000 },
 });

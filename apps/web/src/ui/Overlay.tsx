@@ -1,5 +1,7 @@
+import { useEffect, useRef } from "react";
 import type { Attributes } from "../game/career";
 import type { Game, HudState } from "../game/Game";
+import { drawPortrait } from "../game/pixelArt";
 import { useStore } from "../game/store";
 
 const toPar = (n: number): string => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
@@ -21,7 +23,7 @@ function Dots({ attributes }: { attributes: Attributes }) {
           <span className="dots__label">{label}</span>
           <span className="dots__track" aria-label={`${label} ${attributes[key]} of 10`}>
             {Array.from({ length: 10 }, (_, i) => (
-              <i key={i} className={i < attributes[key] ? "dot dot--on" : "dot"} style={i < attributes[key] ? { background: color, boxShadow: `0 0 8px ${color}` } : undefined} />
+              <i key={i} className={i < attributes[key] ? "dot dot--on" : "dot"} style={i < attributes[key] ? { background: color } : undefined} />
             ))}
           </span>
         </div>
@@ -31,17 +33,19 @@ function Dots({ attributes }: { attributes: Attributes }) {
 }
 
 function Portrait() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(drawPortrait(), 0, 0);
+  }, []);
   return (
     <div className="portrait" aria-hidden="true">
       <div className="portrait__burst" />
-      <div className="portrait__body" />
-      <div className="portrait__head">
-        <div className="portrait__cap" />
-        <div className="portrait__brim" />
-        <i className="portrait__eye portrait__eye--l" />
-        <i className="portrait__eye portrait__eye--r" />
-        <div className="portrait__grin" />
-      </div>
+      <canvas ref={ref} className="portrait__face" width={32} height={32} />
     </div>
   );
 }

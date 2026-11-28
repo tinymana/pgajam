@@ -22,7 +22,7 @@ const waitPhase = (page: Page, wanted: string[]): Promise<unknown> =>
  */
 async function shot(page: Page, name: string, settle = 700): Promise<void> {
   await page.waitForTimeout(settle);
-  const buffer = await page.screenshot({ path: `${SHOTS}/${name}.jpg`, type: "jpeg", quality: 60 });
+  const buffer = await page.screenshot({ path: `${SHOTS}/${name}.jpg`, type: "jpeg", quality: 72 });
   if (process.env["CI"]) {
     const data = buffer.toString("base64");
     for (let i = 0, part = 0; i < data.length; i += 3000, part++) console.log(`SHOT|${name}|${part}|${data.slice(i, i + 3000)}`);
@@ -36,7 +36,7 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   mkdirSync(SHOTS, { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.setViewportSize({ width: 1024, height: 576 });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
   await waitPhase(page, ["title", "error"]);
   expect(await phase(page)).toBe("title");
