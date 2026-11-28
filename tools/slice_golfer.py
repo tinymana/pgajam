@@ -17,7 +17,7 @@ import json
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageEnhance
 from scipy import ndimage
 
 SHEET, OUT = sys.argv[1], sys.argv[2]
@@ -99,7 +99,13 @@ src = Image.open(SHEET).convert("RGB")
 for i, f in enumerate(frames):
     x0, y0, x1, y1 = f["box"]
     mask = solid[y0:y1, x0:x1] & (blobs[y0:y1, x0:x1] == f["blob"])
-    cut = src.crop((x0, y0, x1, y1)).convert("RGBA")
+    cut = src.crop((x0, y0, x1, y1))
+    # Lift the colours to match the brighter second version of the sheet, whose
+    # labels overlap the figures and so cannot be cut cleanly itself.
+    cut = ImageEnhance.Color(cut).enhance(1.4)
+    cut = ImageEnhance.Brightness(cut).enhance(1.14)
+    cut = ImageEnhance.Contrast(cut).enhance(1.06)
+    cut = cut.convert("RGBA")
     cut.putalpha(Image.fromarray((mask * 255).astype(np.uint8)))
     w, h = max(1, round((x1 - x0) * scale)), max(1, round((y1 - y0) * scale))
     small = cut.resize((w, h), Image.BOX)

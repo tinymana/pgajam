@@ -14,7 +14,7 @@ import { drawCrowdStrip, drawHorizonStrip, drawOakSprite, drawPineSprite } from 
  * director found the stipple read as screen static.
  */
 /** The golfer is drawn a little larger than life so the sprite reads at arcade resolution. */
-const GOLFER_SCALE = 1.2;
+const GOLFER_SCALE = 1.55;
 /** Which atlas frame is which pose. Order comes from tools/slice_golfer.py (sheet rows, left to right). */
 const FRAME = {
   address: 0,

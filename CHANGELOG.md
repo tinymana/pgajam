@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Sprite golfer
+
+- The 3D golfer is replaced by a sprite cut from the sheet the creative director supplied: address, two backswing frames, downswing, impact, follow-through, finish, four on-fire frames, a fist pump for birdies and a walk-off otherwise.
+- `tools/slice_golfer.py` builds the atlas from `art/source/golfer-sheet.jpg`; colours are lifted to match the brighter second version of the sheet.
+
 ### In-air spin; screen effects removed
 
 - **In-air spin:** while the ball is flying, tap Up for roll or Down for spin-back, up to three taps each way. The flight is unchanged; the effect is applied at the first landing. Spin-back only brings the ball back if it is carrying real backspin, so wedges zip back on a green and a driver merely stops sooner.

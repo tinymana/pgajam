@@ -19,14 +19,19 @@ A mid-90s arcade sports cabinet: loud, chunky, low-resolution, unmistakably pixe
 9. **Stepped motion.** UI animation moves in a few discrete steps, not smooth tweens.
 10. **Everything original.** All sprites are drawn procedurally in `apps/web/src/game/pixelArt.ts`. Nothing is copied from any existing game.
 
+## The golfer
+
+The golfer is a sprite cut from a sheet supplied by the creative director (`art/source/golfer-sheet.jpg`): a realistically proportioned figure in pixel-art style, seen side-on. `tools/slice_golfer.py` removes the background and labels, finds each pose, pins the feet to a common point and packs the frames into `apps/web/src/assets/golfer.png`. In the game it is a panel that always faces the camera; from behind the ball it reads as a down-the-line view. This settles D-17 and the head-size question: normal proportions.
+
+The sheet's "PGA JAM" title art is not used in the game. The title remains open under D-15.
+
 ## Open direction
 
 The creative director has since said the look is still too cartoony and wants it closer to a classic arcade golf cabinet: photo-sourced textures, photographic trees and a realistically proportioned, filmed golfer. That pass has not been started. It needs a decision on head size and, for the full effect, supplied footage and photographs. Until then the rules above describe what is built, not the final target.
 
 ## Not yet done
 
-- **The golfer is still built from 3D shapes.** The defining trait of the reference is digitised photographs of real people with oversized heads. That needs a photo or video shoot of a performer (or commissioned sprite art); it cannot be faked convincingly in code. See D-17.
-- No swing, celebration or reaction sprite animations.
+- The golfer has one viewing angle and nineteen frames: enough for address, backswing, impact, on-fire, finish, fist pump and walk-off, but with visible jumps between poses. More in-between frames, a putting stroke and a dejected reaction would smooth it out.
 - Water is a flat colour; no animated shimmer.
 - No cabinet-style attract sequence beyond the course fly-over and best-rounds board.
 - Sky is a plain banded gradient with no clouds.
