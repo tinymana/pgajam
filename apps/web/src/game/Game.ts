@@ -112,6 +112,8 @@ export interface HudState {
   shaping: boolean;
   /** True while the hole flyover is playing. */
   flyover: boolean;
+  /** True while the controls list is showing. */
+  help: boolean;
   /** In-air spin taps on the current shot: −3 (full roll) to 3 (full spin back). */
   airSpin: number;
   /** True while the ball is in the air and taps still count. */
@@ -198,6 +200,8 @@ export class Game {
   private spinX = 0;
   private spinY = 0;
   private topView = false;
+  /** Controls list: shown until the first swing, then only when asked for with H. */
+  private help = true;
   /** Hole flyover in progress: metres travelled along the hole, and the hole's remaining length. */
   private flyover: { travelled: number; length: number; hold: number } | null = null;
   private clubIndex = 0;
@@ -793,6 +797,7 @@ export class Game {
       landTime: result.events.find((e) => e.type === "land")?.t ?? 0,
     };
     this.phase = "flight";
+    this.help = false;
     this.flyover = null;
     this.spinX = 0;
     this.spinY = 0;
@@ -1096,6 +1101,10 @@ export class Game {
           this.audio.blip();
           this.ticker = this.rawMouse ? "RAW MOUSE ON · POINTER LOCKS WHILE YOU SWING" : "RAW MOUSE OFF";
           this.dirty = true;
+        } else if (key === "h") {
+          this.help = !this.help;
+          this.audio.blip();
+          this.dirty = true;
         } else if (key === "v") {
           this.topView = !this.topView;
           this.audio.blip();
@@ -1278,15 +1287,16 @@ export class Game {
     const b = this.ball;
     const by = this.terrain.height(b.x, b.z);
     if (this.club.putter) {
-      const ahead = Math.min(9, distance(b, this.hole.pin));
+      const ahead = Math.min(6, distance(b, this.hole.pin));
       const lx = b.x + fx * ahead;
       const lz = b.z + fz * ahead;
-      this.view.setCamera(b.x - fx * 4.6 + rx * 0.9, by + 2.2, b.z - fz * 4.6 + rz * 0.9, lx + rx * 1.2, this.terrain.height(lx, lz) + 0.1, lz + rz * 1.2, snap);
+      this.view.setCamera(b.x - fx * 5.6 + rx * 0.9, by + 2.6, b.z - fz * 5.6 + rz * 0.9, lx + rx * 1.0, by + 0.1, lz + rz * 1.0, snap);
     } else {
-      // Look a little right of the line so the golfer stands in the left third and the ball is in the clear.
-      const lx = b.x + fx * 60 + rx * 9;
-      const lz = b.z + fz * 60 + rz * 9;
-      this.view.setCamera(b.x - fx * 9 + rx * 1.4, by + 3.6, b.z - fz * 9 + rz * 1.4, lx, this.terrain.height(b.x + fx * 60, b.z + fz * 60) - 1, lz, snap);
+      // Framed relative to the ball, not the land ahead, so the golfer and ball always sit in the
+      // middle of the screen, clear of the HUD along the bottom, whatever the slope.
+      const lx = b.x + fx * 8 + rx * 2.6;
+      const lz = b.z + fz * 8 + rz * 2.6;
+      this.view.setCamera(b.x - fx * 11 + rx * 1.2, by + 4.3, b.z - fz * 11 + rz * 1.2, lx, by + 0.4, lz, snap);
     }
   }
 
@@ -1517,6 +1527,7 @@ export class Game {
       spinY: this.spinY,
       shaping: this.canShape,
       flyover: this.flyover !== null,
+      help: this.help,
       airSpin: this.shot?.airSpin ?? 0,
       airSpinOpen: this.airSpinOpen,
       topView: this.topView,

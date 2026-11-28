@@ -226,16 +226,23 @@ function Meter({ hud }: { hud: HudState }) {
           <i key={tick} style={{ bottom: `${tick}%` }} />
         ))}
       </div>
-      <div className="meter__read">{hud.powerReadout || " "}</div>
-      {hud.meterStage === "accuracy" && (
-        <div className="accuracy">
-          <div className="accuracy__sweet" />
-          <div className="accuracy__mark" style={{ left: `${50 + hud.meterAccuracy * 50}%` }} />
-        </div>
-      )}
     </div>
   );
 }
+
+const CONTROLS: [string, string][] = [
+  ["HOLD MOUSE", "PULL BACK, PUSH THROUGH"],
+  ["SPACE X3", "CLICK METER"],
+  ["ARROWS IN SWING", "DRAW / FADE / ROLL / SPIN"],
+  ["UP / DOWN IN THE AIR", "ROLL / SPIN BACK"],
+  ["A D", "AIM"],
+  ["W S / 1-9", "CLUB"],
+  ["F", "FLYOVER"],
+  ["V", "TOP VIEW"],
+  ["C", "RE-AIM"],
+  ["M", "SOUND"],
+  ["H", "HIDE THIS"],
+];
 
 /** Shows the shot shape being held on the arrow keys. */
 function ShapeBall({ hud }: { hud: HudState }) {
@@ -295,50 +302,45 @@ function Play({ hud }: { hud: HudState }) {
       )}
       {aiming && !hud.flyover && (
         <>
-          <div className="plate plate--club">
-            <div className="club__name">{hud.clubName.toUpperCase()}</div>
-            <div className="club__detail">{hud.isPutter ? "ROLL IT" : `FULL CARRY ${hud.clubCarryYards} YDS`}</div>
-            <div className="club__lie">LIE · {hud.lie}</div>
+          {/* Everything along the bottom sits in one row that lays itself out, so nothing can overlap. */}
+          <div className="dock">
+            <div className="plate plate--club">
+              <div className="club__name">{hud.clubName.toUpperCase()}</div>
+              <div className="club__detail">
+                {hud.isPutter ? "ROLL IT" : `CARRY ${hud.clubCarryYards}`} · {hud.lie}
+              </div>
+            </div>
+            {!hud.isPutter && <ShapeBall hud={hud} />}
+            <div className="dock__gap" />
+            <div className="plate plate--pin">
+              <div className="pin__distance">{hud.toPin}</div>
+              <div className="pin__detail">TO PIN · {hud.elevation}</div>
+            </div>
+            <Meter hud={hud} />
           </div>
-          <div className="plate plate--pin">
-            <div className="pin__distance">{hud.toPin}</div>
-            <div className="pin__detail">TO THE PIN · {hud.elevation}</div>
-          </div>
-          <Meter hud={hud} />
-          {!hud.isPutter && <ShapeBall hud={hud} />}
-          {hud.shaping && <div className="shape-hint blink">HOLD ARROWS: LEFT DRAW · RIGHT FADE · UP ROLL · DOWN SPIN</div>}
-          <div className="hints">
-            <span>
-              <b>HOLD MOUSE</b> PULL BACK, PUSH THROUGH
-            </span>
-            <span>
-              <b>SPACE X3</b> CLICK METER
-            </span>
-            <span>
-              <b>ARROWS IN SWING</b> DRAW / FADE / ROLL / SPIN
-            </span>
-            <span>
-              <b>UP / DOWN IN THE AIR</b> ROLL / SPIN BACK
-            </span>
-            <span>
-              <b>A D</b> AIM
-            </span>
-            <span>
-              <b>W S / 1-9</b> CLUB
-            </span>
-            <span>
-              <b>F</b> FLYOVER
-            </span>
-            <span>
-              <b>V</b> TOP VIEW
-            </span>
-            <span>
-              <b>C</b> RE-AIM
-            </span>
-            <span>
-              <b>M</b> {hud.muted ? "UNMUTE" : "MUTE"}
-            </span>
-          </div>
+          {(hud.powerReadout || hud.meterStage === "accuracy") && (
+            <div className="swingline">
+              {hud.powerReadout && <div className="swingline__read">{hud.powerReadout}</div>}
+              {hud.meterStage === "accuracy" && (
+                <div className="accuracy">
+                  <div className="accuracy__sweet" />
+                  <div className="accuracy__mark" style={{ left: `${50 + hud.meterAccuracy * 50}%` }} />
+                </div>
+              )}
+              {hud.shaping && <div className="shape-hint blink">HOLD ARROWS: LEFT DRAW · RIGHT FADE · UP ROLL · DOWN SPIN</div>}
+            </div>
+          )}
+          {hud.help ? (
+            <div className="help">
+              {CONTROLS.map(([key, what]) => (
+                <span key={key}>
+                  <b>{key}</b> {what}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <div className="help-tip">H: CONTROLS</div>
+          )}
         </>
       )}
       {hud.ticker && hud.phase !== "holeOut" && <div className="ticker">{hud.ticker}</div>}
