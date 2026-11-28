@@ -6,5 +6,5 @@ export default defineConfig({
   base: "./",
   plugins: [react()],
   // Fonts are inlined so the demo can ship as a single self-contained page.
-  build: { target: "es2022", chunkSizeWarningLimit: 1500, assetsInlineLimit: 200_000 },
+  build: { target: "es2022", chunkSizeWarningLimit: 1500, assetsInlineLimit: 800_000 },
 });

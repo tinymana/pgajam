@@ -1,5 +1,7 @@
 import { SURFACE, type Terrain } from "@pgajam/engine";
 import * as THREE from "three/webgpu";
+import golferAtlasUrl from "../assets/golfer.png";
+import golferAtlas from "../assets/golfer.json";
 import { drawCrowdStrip, drawHorizonStrip, drawOakSprite, drawPineSprite } from "./pixelArt";
 
 /**
@@ -11,6 +13,21 @@ import { drawCrowdStrip, drawHorizonStrip, drawOakSprite, drawPineSprite } from 
  * black outlines. There is no dithering or scanline effect: the creative
  * director found the stipple read as screen static.
  */
+/** The golfer is drawn a little larger than life so the sprite reads at arcade resolution. */
+const GOLFER_SCALE = 1.2;
+/** Which atlas frame is which pose. Order comes from tools/slice_golfer.py (sheet rows, left to right). */
+const FRAME = {
+  address: 0,
+  top: 3,
+  halfway: 4,
+  downswing: 7,
+  impact: 9,
+  through: 10,
+  fire: [11, 12, 13, 14],
+  celebrate: 15,
+  finish: 17,
+  walk: 18,
+} as const;
 /** Target number of rendered lines; the canvas is scaled up from this by a whole number. */
 const TARGET_LINES = 240;
 const SKY = 0xa6e0ff;
@@ -30,7 +47,9 @@ export class SceneView {
   private readonly landingRing: THREE.Mesh;
   private readonly beacon: THREE.Mesh;
   private readonly golfer = new THREE.Group();
-  private readonly clubPivot = new THREE.Group();
+  private golferSprite: THREE.Sprite | undefined;
+  private golferTexture: THREE.Texture | undefined;
+  private mood: "celebrate" | "walk" | null = null;
   private readonly splashRing: THREE.Mesh;
   private splashAge = 99;
   private fire = false;
@@ -429,65 +448,38 @@ export class SceneView {
     }
   }
 
-  /** A chunky, big-headed arcade golfer built from primitives. Origin is the ball; target is -z. */
+  /**
+   * The golfer is a sprite: frames cut from the studio's sprite sheet
+   * (art/source/golfer-sheet.jpg, packed by tools/slice_golfer.py), shown on a
+   * panel that always faces the camera. Seen from behind the ball it reads as
+   * a down-the-line view: the golfer stands left of the ball, facing it.
+   */
   private buildGolfer(): void {
-    const skin = new THREE.MeshLambertMaterial({ color: 0xf0b98d });
-    const jersey = new THREE.MeshLambertMaterial({ color: 0xff3d2e });
-    const trim = new THREE.MeshLambertMaterial({ color: 0xffd23f });
-    const shorts = new THREE.MeshLambertMaterial({ color: 0x1d2b6b });
-    const dark = new THREE.MeshLambertMaterial({ color: 0x1b1b22 });
-    const steel = new THREE.MeshLambertMaterial({ color: 0xd9dde4 });
-    const body = new THREE.Group();
-    body.position.set(-0.85, 0, 0.05);
-
-    const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(x, y, z);
-      body.add(mesh);
-      return mesh;
-    };
-    add(new THREE.CapsuleGeometry(0.13, 0.5, 4, 10), shorts, 0, 0.42, -0.16);
-    add(new THREE.CapsuleGeometry(0.13, 0.5, 4, 10), shorts, 0, 0.42, 0.16);
-    add(new THREE.BoxGeometry(0.3, 0.12, 0.2), dark, 0.05, 0.06, -0.16);
-    add(new THREE.BoxGeometry(0.3, 0.12, 0.2), dark, 0.05, 0.06, 0.16);
-    const torso = add(new THREE.CapsuleGeometry(0.27, 0.42, 6, 14), jersey, 0.06, 1.08, 0);
-    torso.rotation.z = -0.28;
-    add(new THREE.BoxGeometry(0.5, 0.09, 0.56), trim, 0.06, 0.88, 0);
-    // The big head.
-    add(new THREE.SphereGeometry(0.36, 20, 16), skin, 0.2, 1.78, 0);
-    const cap = add(new THREE.SphereGeometry(0.375, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2.1), trim, 0.2, 1.82, 0);
-    cap.rotation.z = -0.15;
-    add(new THREE.BoxGeometry(0.34, 0.04, 0.4), trim, 0.5, 1.84, 0);
-    add(new THREE.SphereGeometry(0.045, 8, 6), dark, 0.53, 1.76, -0.12);
-    add(new THREE.SphereGeometry(0.045, 8, 6), dark, 0.53, 1.76, 0.12);
-
-    // Arms and club swing together around the hands.
-    this.clubPivot.position.set(-0.42, 0.98, 0);
-    const shaftLength = 1.07;
-    const dir = new THREE.Vector3(0.42, -0.98, 0).normalize();
-    const align = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, shaftLength, 6), steel);
-    shaft.quaternion.copy(align);
-    shaft.position.copy(dir).multiplyScalar(shaftLength / 2);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.16), dark);
-    head.position.copy(dir).multiplyScalar(shaftLength);
-    const arms = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.42, 4, 8), skin);
-    arms.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-0.35, 0.5, 0).normalize());
-    arms.position.set(-0.16, 0.22, 0);
-    this.clubPivot.add(shaft, head, arms);
-
-    this.golfer.add(body, this.clubPivot);
-    // Hard black edge around every piece, so the golfer reads as a cut-out sprite.
-    const pieces: THREE.Mesh[] = [];
-    this.golfer.traverse((node) => {
-      if (node instanceof THREE.Mesh) pieces.push(node);
-    });
-    for (const piece of pieces) {
-      const edge = new THREE.Mesh(piece.geometry, SceneView.INK);
-      edge.scale.setScalar(1.13);
-      piece.add(edge);
-    }
+    const texture = new THREE.TextureLoader().load(golferAtlasUrl);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.magFilter = THREE.NearestFilter;
+    texture.minFilter = THREE.NearestFilter;
+    texture.generateMipmaps = false;
+    texture.repeat.set(1 / golferAtlas.frames.length, 1);
+    this.golferTexture = texture;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, alphaTest: 0.5 }));
+    const size = golferAtlas.metresPerPixel * GOLFER_SCALE;
+    sprite.scale.set(golferAtlas.cellWidth * size, golferAtlas.cellHeight * size, 1);
+    // Pin the feet, not the middle of the panel, to the golfer's spot on the ground.
+    sprite.center.set(golferAtlas.anchorX / golferAtlas.cellWidth, 0);
+    this.golferSprite = sprite;
+    const shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.62, 16).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }),
+    );
+    shadow.position.y = 0.04;
+    this.golfer.add(sprite, shadow);
     this.golfer.visible = false;
+    this.showFrame(FRAME.address);
+  }
+
+  private showFrame(index: number): void {
+    if (this.golferTexture) this.golferTexture.offset.x = index / golferAtlas.frames.length;
   }
 
   // --- Per-frame state --------------------------------------------------------
@@ -552,17 +544,34 @@ export class SceneView {
     if (this.trail.instanceColor) this.trail.instanceColor.needsUpdate = true;
   }
 
-  /** Golfer at the ball, aimed along the compass bearing (radians). */
+  /** Golfer at address beside the ball, for a shot along the compass bearing (radians). */
   setGolfer(x: number, z: number, bearing: number, visible: boolean): void {
     this.golfer.visible = visible;
     if (!visible) return;
-    this.golfer.position.set(x, this.terrain.height(x, z), z);
-    this.golfer.rotation.y = -bearing;
+    // Stand to the left of the target line, far enough that the club head meets the ball.
+    const reach = golferAtlas.ballOffsetMetres * GOLFER_SCALE;
+    const gx = x - Math.cos(bearing) * reach;
+    const gz = z - Math.sin(bearing) * reach;
+    this.golfer.position.set(gx, this.terrain.height(gx, gz), gz);
   }
 
   /** swing: -1 = top of backswing, 0 = address, +1 = full follow-through. */
   setSwingPose(swing: number): void {
-    this.clubPivot.rotation.x = swing < 0 ? swing * 2.5 : swing * 2.3;
+    if (this.mood === "celebrate") return this.showFrame(FRAME.celebrate);
+    if (this.mood === "walk") return this.showFrame(FRAME.walk);
+    if (swing < -0.55) this.showFrame(FRAME.top);
+    else if (swing < -0.12) this.showFrame(FRAME.halfway);
+    else if (swing <= 0) this.showFrame(FRAME.address);
+    else if (swing >= 0.72) this.showFrame(FRAME.finish);
+    else if (this.fire) this.showFrame(FRAME.fire[Math.min(3, Math.floor((swing / 0.72) * 4))] ?? FRAME.impact);
+    else if (swing < 0.22) this.showFrame(FRAME.downswing);
+    else if (swing < 0.46) this.showFrame(FRAME.impact);
+    else this.showFrame(FRAME.through);
+  }
+
+  /** After the hole: a fist pump, a walk-off, or back to normal. */
+  setGolferMood(mood: "celebrate" | "walk" | null): void {
+    this.mood = mood;
   }
 
   /** Dotted aim line from the ball, and an optional landing ring. */

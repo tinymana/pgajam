@@ -316,6 +316,7 @@ export class Game {
     this.clubIndex = CLUBS.indexOf(club);
     this.aimAtDefault();
     this.shot = null;
+    this.view.setGolferMood(null);
     this.flyover = null;
     this.follow = 0;
     this.tracker.cancel();
@@ -665,6 +666,7 @@ export class Game {
     if (isIceCold(this.momentum) && !wasCold) this.say(pickLine("cold"), "ice");
 
     saveCareer(this.initials, c);
+    this.view.setGolferMood(toPar < 0 ? "celebrate" : "walk");
     void before;
     this.phase = "holeOut";
     this.holeOutTime = 0;
@@ -1062,7 +1064,7 @@ export class Game {
     shot.time += dt * shot.speed;
 
     // Golfer follow-through.
-    if (this.follow > 0 && this.follow < 1) this.follow = Math.min(1, this.follow + dt * 5);
+    if (this.follow > 0 && this.follow < 1) this.follow = Math.min(1, this.follow + dt * 2.4);
     this.view.setSwingPose(this.follow);
 
     const time = Math.min(shot.time, r.stats.duration);
@@ -1145,6 +1147,7 @@ export class Game {
 
   private updateHoleOut(dt: number): void {
     this.holeOutTime += dt;
+    this.view.setSwingPose(0);
     this.orbit += dt * 0.35;
     const pin = this.hole.pin;
     const y = this.terrain.height(pin.x, pin.z);
