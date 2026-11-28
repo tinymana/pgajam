@@ -35,7 +35,7 @@ import {
   type Terrain,
 } from "@pgajam/engine";
 import { AudioKit } from "./audio";
-import { EMPTY_CAREER, attributes, loadCareer, nickname, saveCareer, type Attributes, type CareerStats } from "./career";
+import { EMPTY_CAREER, attributes, loadBoard, loadCareer, nickname, saveBoard, saveCareer, type Attributes, type BoardEntry, type CareerStats } from "./career";
 import { pickLine, type LineKind } from "./lines";
 import { SceneView } from "./SceneView";
 import { Store } from "./store";
@@ -94,6 +94,8 @@ export interface HudState {
   holeOutTitle: string;
   holeOutDetail: string;
   holeOutTone: Tone;
+  /** Local high-score board for the attract screen. */
+  board: BoardEntry[];
 }
 
 const { YARD } = units;
@@ -160,6 +162,7 @@ export class Game {
   private calloutId = 0;
   private clock = 0;
   private dirty = true;
+  private board: BoardEntry[] = loadBoard();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -272,6 +275,11 @@ export class Game {
     const speed = this.windMph * units.MPH;
     this.env = { airDensity: 1.225, windX: speed * Math.sin(this.windBearing * DEG), windZ: -speed * Math.cos(this.windBearing * DEG) };
     this.ticker = null;
+    // Anything still queued about the last hole is stale now, except momentum news.
+    for (let i = this.calloutQueue.length - 1; i >= 0; i--) {
+      const tone = this.calloutQueue[i]?.tone;
+      if (tone !== "fire" && tone !== "ice") this.calloutQueue.splice(i, 1);
+    }
     this.prepareShot();
     this.phase = "intro";
     this.introTime = 0;
@@ -531,15 +539,27 @@ export class Game {
     if (c.bestRoundToPar === null || total < c.bestRoundToPar) c.bestRoundToPar = total;
     saveCareer(this.initials, c);
     this.phase = "summary";
+    this.calloutQueue.length = 0;
+    this.callout = null;
+    this.registerOnBoard(total);
     this.view.setBall(0, 0, 0, false);
     this.view.setGolfer(0, 0, 0, false);
     this.publish();
+  }
+
+  private registerOnBoard(toPar: number): void {
+    const strokes = this.scores.reduce<number>((sum, s) => sum + (s ?? 0), 0);
+    this.board = [...this.board, { initials: this.initials, toPar, strokes }]
+      .sort((a, b) => a.strokes - b.strokes)
+      .slice(0, 8);
+    saveBoard(this.board);
   }
 
   // --- Announcer --------------------------------------------------------------------
 
   private say(text: string, tone: Tone, speak = true): void {
     this.calloutQueue.push({ text, tone, speak });
+    if (this.calloutQueue.length > 3) this.calloutQueue.shift();
   }
 
   private updateCallouts(): void {
@@ -729,10 +749,11 @@ export class Game {
 
   private readonly frame = (timeMs: number): void => {
     if (this.disposed) return;
-    const dt = Math.min(0.05, this.lastFrame ? (timeMs - this.lastFrame) / 1000 : 0.016);
+    const dt = Math.min(0.1, this.lastFrame ? (timeMs - this.lastFrame) / 1000 : 0.016);
     this.lastFrame = timeMs;
     this.clock += dt;
     let glide = 4;
+    this.view.cutWhenFar = this.phase === "aim" || this.phase === "holeOut";
 
     switch (this.phase) {
       case "intro":
@@ -782,11 +803,12 @@ export class Game {
       const ahead = Math.min(9, distance(b, this.hole.pin));
       const lx = b.x + fx * ahead;
       const lz = b.z + fz * ahead;
-      this.view.setCamera(b.x - fx * 4.4 + rx * 0.55, by + 2.1, b.z - fz * 4.4 + rz * 0.55, lx, this.terrain.height(lx, lz) + 0.2, lz, snap);
+      this.view.setCamera(b.x - fx * 4.6 + rx * 0.9, by + 2.2, b.z - fz * 4.6 + rz * 0.9, lx + rx * 1.2, this.terrain.height(lx, lz) + 0.1, lz + rz * 1.2, snap);
     } else {
-      const lx = b.x + fx * 60;
-      const lz = b.z + fz * 60;
-      this.view.setCamera(b.x - fx * 8.5 + rx * 1.0, by + 3.3, b.z - fz * 8.5 + rz * 1.0, lx, this.terrain.height(lx, lz) + 3, lz, snap);
+      // Look a little right of the line so the golfer stands in the left third and the ball is in the clear.
+      const lx = b.x + fx * 60 + rx * 9;
+      const lz = b.z + fz * 60 + rz * 9;
+      this.view.setCamera(b.x - fx * 9 + rx * 1.4, by + 3.6, b.z - fz * 9 + rz * 1.4, lx, this.terrain.height(b.x + fx * 60, b.z + fz * 60) - 1, lz, snap);
     }
   }
 
@@ -848,28 +870,13 @@ export class Game {
     if (!shot) return 4;
     const r = shot.result;
     shot.time += dt * shot.speed;
-    const s = r.samples;
 
     // Golfer follow-through.
     if (this.follow > 0 && this.follow < 1) this.follow = Math.min(1, this.follow + dt * 5);
     this.view.setSwingPose(this.follow);
 
-    // Interpolate the precomputed trajectory.
-    const count = s.length / 4;
-    let lo = 0;
-    let hi = count - 1;
     const time = Math.min(shot.time, r.stats.duration);
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if ((s[mid * 4] ?? 0) <= time) lo = mid;
-      else hi = mid;
-    }
-    const t0 = s[lo * 4] ?? 0;
-    const t1 = s[hi * 4] ?? t0;
-    const f = t1 > t0 ? Math.min(1, Math.max(0, (time - t0) / (t1 - t0))) : 1;
-    const x = (s[lo * 4 + 1] ?? 0) + ((s[hi * 4 + 1] ?? 0) - (s[lo * 4 + 1] ?? 0)) * f;
-    const y = (s[lo * 4 + 2] ?? 0) + ((s[hi * 4 + 2] ?? 0) - (s[lo * 4 + 2] ?? 0)) * f;
-    const z = (s[lo * 4 + 3] ?? 0) + ((s[hi * 4 + 3] ?? 0) - (s[lo * 4 + 3] ?? 0)) * f;
+    const [x, y, z] = this.sampleAt(r, time);
 
     // Events the playback has reached.
     while (shot.nextEvent < r.events.length && (r.events[shot.nextEvent]?.t ?? Infinity) <= shot.time) {
@@ -901,7 +908,7 @@ export class Game {
     }
 
     this.view.setBall(x, y, z, !shot.ballHidden);
-    if (!shot.ballHidden && shot.time <= r.stats.duration) this.view.pushTrail(x, y, z);
+    if (!shot.ballHidden && shot.speed > 0 && shot.time <= r.stats.duration) this.view.pushTrail(x, y, z);
 
     // Camera: hold the address view for the launch, then chase.
     const a = (shot.input.aimCdeg / 100) * DEG;
@@ -927,6 +934,23 @@ export class Game {
     const tail = r.outcome === "water" || r.outcome === "ob" ? 1.5 : r.outcome === "holed" ? 0.5 : 0.9;
     if (shot.time >= r.stats.duration + tail) this.finishShot();
     return glide;
+  }
+
+  /** Ball position at a moment in a shot, interpolated from the precomputed trajectory. */
+  private sampleAt(r: ShotResult, time: number): [number, number, number] {
+    const s = r.samples;
+    let lo = 0;
+    let hi = s.length / 4 - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if ((s[mid * 4] ?? 0) <= time) lo = mid;
+      else hi = mid;
+    }
+    const t0 = s[lo * 4] ?? 0;
+    const t1 = s[hi * 4] ?? t0;
+    const f = t1 > t0 ? Math.min(1, Math.max(0, (time - t0) / (t1 - t0))) : 1;
+    const at = (k: number): number => (s[lo * 4 + k] ?? 0) + ((s[hi * 4 + k] ?? 0) - (s[lo * 4 + k] ?? 0)) * f;
+    return [at(1), at(2), at(3)];
   }
 
   private updateHoleOut(dt: number): void {
@@ -1005,6 +1029,7 @@ export class Game {
       holeOutTitle: this.holeOut.title,
       holeOutDetail: this.holeOut.detail,
       holeOutTone: this.holeOut.tone,
+      board: this.board,
     };
   }
 
@@ -1046,6 +1071,12 @@ export class Game {
       if (this.shot) {
         this.shot.speed = 0;
         this.shot.time = this.shot.result.stats.duration * fraction;
+        // Rebuild the trail leading up to this moment so a frozen frame looks like a moving one.
+        this.view.clearTrail();
+        for (let i = 43; i >= 0; i--) {
+          const [x, y, z] = this.sampleAt(this.shot.result, Math.max(0, this.shot.time - i * 0.022));
+          this.view.pushTrail(x, y, z);
+        }
       }
     },
     setMomentum: (birdies: number): void => {

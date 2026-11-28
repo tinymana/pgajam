@@ -46,7 +46,23 @@ function Portrait() {
   );
 }
 
-function Title() {
+function Board({ hud }: { hud: HudState }) {
+  return (
+    <div className="board">
+      <h2 className="board__title">TODAY'S BEST · MANA SPRINGS</h2>
+      {hud.board.slice(0, 5).map((entry, i) => (
+        <div className="board__row" key={i}>
+          <span>{i + 1}</span>
+          <span>{entry.initials}</span>
+          <span>{entry.strokes}</span>
+          <span className={entry.toPar < 0 ? "under" : entry.toPar > 0 ? "over" : ""}>{toPar(entry.toPar)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Title({ hud }: { hud: HudState }) {
   return (
     <div className="screen screen--title">
       <div className="logo">
@@ -55,6 +71,7 @@ function Title() {
         <span className="logo__main logo__main--b">GOLF</span>
         <span className="logo__tag">REAL GOLF UNDERNEATH · OUTRAGEOUS ON TOP</span>
       </div>
+      {hud.board.length > 0 && <Board hud={hud} />}
       <div className="blink start">PRESS START</div>
       <div className="smallprint">ENTER / CLICK · PHASE 1 DEMO · WORKING TITLE</div>
     </div>
@@ -110,42 +127,46 @@ function Summary({ hud }: { hud: HudState }) {
   const strokes = hud.scores.reduce<number>((a, s) => a + (s ?? 0), 0);
   return (
     <div className="screen screen--panel">
-      <h1 className="headline">FINAL</h1>
-      <table className="scorecard">
-        <tbody>
-          <tr>
-            <th>HOLE</th>
-            {hud.pars.map((_, i) => (
-              <td key={i}>{i + 1}</td>
-            ))}
-            <td className="scorecard__total">TOT</td>
-          </tr>
-          <tr>
-            <th>PAR</th>
-            {hud.pars.map((p, i) => (
-              <td key={i}>{p}</td>
-            ))}
-            <td className="scorecard__total">{hud.pars.reduce((a, b) => a + b, 0)}</td>
-          </tr>
-          <tr className="scorecard__you">
-            <th>{hud.initials}</th>
-            {hud.scores.map((s, i) => {
-              const d = (s ?? 0) - (hud.pars[i] ?? 0);
-              return (
-                <td key={i} className={d < 0 ? "under" : d > 0 ? "over" : ""}>
-                  {s ?? "-"}
-                </td>
-              );
-            })}
-            <td className="scorecard__total">{strokes}</td>
-          </tr>
-        </tbody>
-      </table>
-      <div className={`bigscore ${hud.totalToPar < 0 ? "bigscore--good" : hud.totalToPar > 0 ? "bigscore--bad" : ""}`}>{toPar(hud.totalToPar)}</div>
-      <div className="card card--compact">
-        <div className="card__right">
-          <div className="card__nick">{hud.nickname}</div>
-          <Dots attributes={hud.attributes} />
+      <h1 className="headline headline--small">FINAL · {hud.courseName.toUpperCase()}</h1>
+      <div className="summary">
+        <div className="summary__score">
+          <table className="scorecard">
+            <tbody>
+              <tr>
+                <th>HOLE</th>
+                {hud.pars.map((_, i) => (
+                  <td key={i}>{i + 1}</td>
+                ))}
+                <td className="scorecard__total">TOT</td>
+              </tr>
+              <tr>
+                <th>PAR</th>
+                {hud.pars.map((p, i) => (
+                  <td key={i}>{p}</td>
+                ))}
+                <td className="scorecard__total">{hud.pars.reduce((a, b) => a + b, 0)}</td>
+              </tr>
+              <tr className="scorecard__you">
+                <th>{hud.initials}</th>
+                {hud.scores.map((s, i) => {
+                  const d = (s ?? 0) - (hud.pars[i] ?? 0);
+                  return (
+                    <td key={i} className={d < 0 ? "under" : d > 0 ? "over" : ""}>
+                      {s ?? "-"}
+                    </td>
+                  );
+                })}
+                <td className="scorecard__total">{strokes}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div className={`bigscore ${hud.totalToPar < 0 ? "bigscore--good" : hud.totalToPar > 0 ? "bigscore--bad" : ""}`}>{toPar(hud.totalToPar)}</div>
+        </div>
+        <div className="card card--compact">
+          <div className="card__right">
+            <div className="card__nick">{hud.nickname}</div>
+            <Dots attributes={hud.attributes} />
+          </div>
         </div>
       </div>
       <div className="blink start">PRESS START TO RUN IT BACK</div>
@@ -196,6 +217,8 @@ function Play({ hud }: { hud: HudState }) {
       <div className="plate plate--player">
         <span className="plate__name">{hud.initials}</span>
         <span className={`plate__score ${hud.totalToPar < 0 ? "under" : hud.totalToPar > 0 ? "over" : ""}`}>{toPar(hud.totalToPar)}</span>
+      </div>
+      <div className="momentum-slot">
         <Momentum hud={hud} />
       </div>
       <div className="plate plate--hole">
@@ -277,7 +300,7 @@ export function Overlay({ game }: { game: Game }) {
           <div className="smallprint">{hud.error}</div>
         </div>
       )}
-      {hud.phase === "title" && <Title />}
+      {hud.phase === "title" && <Title hud={hud} />}
       {hud.phase === "initials" && <Initials hud={hud} />}
       {hud.phase === "card" && <Card hud={hud} />}
       {hud.phase === "summary" && <Summary hud={hud} />}

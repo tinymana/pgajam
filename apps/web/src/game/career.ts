@@ -53,6 +53,8 @@ export interface Attributes {
 }
 
 const dots = (value: number): number => Math.max(1, Math.min(10, Math.round(value)));
+/** Pull a rating toward the middle until there is enough evidence behind it. */
+const settle = (rating: number, samples: number, needed: number): number => (rating * samples + 5 * needed) / (samples + needed);
 const scale = (value: number, low: number, high: number): number => 1 + (9 * (value - low)) / (high - low);
 
 /** Ten-dot ratings from demonstrated performance. New players start in the middle. */
@@ -65,12 +67,12 @@ export function attributes(c: CareerStats): Attributes {
     spread = Math.sqrt(c.holeScores.reduce((a, b) => a + (b - mean) * (b - mean), 0) / c.holeScores.length);
   }
   return {
-    power: c.driveCount ? dots(scale(avgDrive * 0.6 + c.longestDrive * 0.4, 190, 300)) : rookie,
-    accuracy: c.fairwayChances ? dots(scale(c.fairwaysHit / c.fairwayChances, 0.15, 0.95)) : rookie,
-    ballControl: c.holes ? dots(scale(c.greensInRegulation / c.holes, 0.1, 0.9)) : rookie,
-    recovery: c.recoveryChances ? dots(scale(c.recoveries / c.recoveryChances, 0.1, 0.8)) : rookie,
-    putting: c.holes ? dots(scale(2.6 - c.putts / c.holes, 0, 1.3)) : rookie,
-    consistency: c.holeScores.length >= 3 ? dots(scale(2.2 - spread, 0, 1.9)) : rookie,
+    power: c.driveCount ? dots(settle(scale(avgDrive * 0.6 + c.longestDrive * 0.4, 190, 300), c.driveCount, 2)) : rookie,
+    accuracy: c.fairwayChances ? dots(settle(scale(c.fairwaysHit / c.fairwayChances, 0.15, 0.95), c.fairwayChances, 4)) : rookie,
+    ballControl: c.holes ? dots(settle(scale(c.greensInRegulation / c.holes, 0.1, 0.9), c.holes, 6)) : rookie,
+    recovery: c.recoveryChances ? dots(settle(scale(c.recoveries / c.recoveryChances, 0.1, 0.8), c.recoveryChances, 4)) : rookie,
+    putting: c.holes ? dots(settle(scale(2.6 - c.putts / c.holes, 0, 1.3), c.holes, 6)) : rookie,
+    consistency: c.holeScores.length >= 3 ? dots(settle(scale(2.2 - spread, 0, 1.9), c.holeScores.length, 6)) : rookie,
   };
 }
 
@@ -106,5 +108,32 @@ export function saveCareer(initials: string, career: CareerStats): void {
     window.localStorage.setItem(`${KEY}:${initials}`, JSON.stringify(career));
   } catch {
     // Ignore: see loadCareer.
+  }
+}
+
+export interface BoardEntry {
+  initials: string;
+  toPar: number;
+  strokes: number;
+}
+
+const BOARD_KEY = "arcade-golf-board-v1";
+
+/** Best rounds played on this machine, for the attract screen. */
+export function loadBoard(): BoardEntry[] {
+  try {
+    const raw = window.localStorage.getItem(BOARD_KEY);
+    if (raw) return JSON.parse(raw) as BoardEntry[];
+  } catch {
+    // No storage: the board simply starts empty.
+  }
+  return [];
+}
+
+export function saveBoard(board: BoardEntry[]): void {
+  try {
+    window.localStorage.setItem(BOARD_KEY, JSON.stringify(board));
+  } catch {
+    // Ignore: see loadBoard.
   }
 }

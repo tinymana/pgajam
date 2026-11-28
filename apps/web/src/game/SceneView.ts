@@ -5,7 +5,7 @@ import * as THREE from "three/webgpu";
  * Everything drawn in 3D. Presentation only: it reads course data and is told
  * where the ball is; nothing here feeds back into the simulation.
  */
-const SKY = 0x58b8ff;
+const SKY = 0xa6e0ff;
 const TRAIL_LENGTH = 44;
 const AIM_DOTS = 28;
 
@@ -20,11 +20,14 @@ export class SceneView {
   private readonly trailPoints: THREE.Vector3[] = [];
   private readonly aimDots: THREE.InstancedMesh;
   private readonly landingRing: THREE.Mesh;
+  private readonly beacon: THREE.Mesh;
   private readonly golfer = new THREE.Group();
   private readonly clubPivot = new THREE.Group();
   private readonly splashRing: THREE.Mesh;
   private splashAge = 99;
   private fire = false;
+  /** When set, a camera move of more than 45 m cuts instead of gliding. */
+  cutWhenFar = false;
 
   private readonly camTarget = new THREE.Vector3(300, 160, 700);
   private readonly lookTarget = new THREE.Vector3(300, 0, 350);
@@ -48,6 +51,8 @@ export class SceneView {
     const scene = this.scene;
     scene.background = new THREE.Color(SKY);
     scene.fog = new THREE.Fog(SKY, 380, 1500);
+
+    scene.add(this.buildSky());
 
     const sun = new THREE.DirectionalLight(0xfff4dc, 2.4);
     sun.position.set(-0.5, 1, 0.35);
@@ -88,7 +93,12 @@ export class SceneView {
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }),
     );
     this.landingRing.visible = false;
-    scene.add(this.landingRing);
+    this.beacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(1, 1, 28, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    this.beacon.visible = false;
+    scene.add(this.landingRing, this.beacon);
 
     this.splashRing = new THREE.Mesh(
       new THREE.RingGeometry(0.6, 1, 32).rotateX(-Math.PI / 2),
@@ -106,6 +116,27 @@ export class SceneView {
   }
 
   // --- Course ---------------------------------------------------------------
+
+  /** Gradient sky dome: deep blue overhead, pale at the horizon. */
+  private buildSky(): THREE.Mesh {
+    const geometry = new THREE.SphereGeometry(2200, 24, 12);
+    const position = geometry.getAttribute("position");
+    const colors = new Float32Array(position.count * 3);
+    const top = new THREE.Color(0x1f6fe0);
+    const horizon = new THREE.Color(0xa6e0ff);
+    for (let i = 0; i < position.count; i++) {
+      const t = Math.min(1, Math.max(0, position.getY(i) / 1500));
+      this.tmpColor.copy(horizon).lerp(top, Math.sqrt(t));
+      colors[i * 3] = this.tmpColor.r;
+      colors[i * 3 + 1] = this.tmpColor.g;
+      colors[i * 3 + 2] = this.tmpColor.b;
+    }
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    const sky = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+    sky.position.set(300, -60, 350);
+    sky.renderOrder = -1;
+    return sky;
+  }
 
   private buildTerrain(): THREE.Mesh {
     const c = this.terrain.course;
@@ -324,7 +355,7 @@ export class SceneView {
     if (!visible) return;
     // Exaggerate the ball with distance so it stays readable, arcade-style.
     const distance = this.camera.position.distanceTo(this.tmpVec.set(x, y, z));
-    const size = Math.min(0.9, Math.max(0.045, distance * 0.0052));
+    const size = Math.min(1.6, Math.max(0.07, distance * 0.0085));
     this.ball.scale.setScalar(size);
     this.ball.position.set(x, y + size, z);
     const ground = this.terrain.height(x, z);
@@ -389,6 +420,7 @@ export class SceneView {
   setAim(fromX: number, fromZ: number, toX: number, toZ: number, ring: boolean, visible: boolean): void {
     this.landingRing.visible = visible && ring;
     if (!visible) {
+      this.beacon.visible = false;
       this.aimDots.count = 0;
       return;
     }
@@ -399,7 +431,7 @@ export class SceneView {
       const f = (i + 1) / (AIM_DOTS + 1);
       const x = fromX + (toX - fromX) * f;
       const z = fromZ + (toZ - fromZ) * f;
-      const size = Math.max(0.05, Math.min(1.1, 0.04 + length * f * 0.0042));
+      const size = Math.max(0.1, Math.min(2.2, 0.08 + length * f * 0.0095));
       scale.set(size, 1, size);
       this.tmpVec.set(x, this.terrain.height(x, z) + 0.09, z);
       this.tmpMatrix.compose(this.tmpVec, q, scale);
@@ -407,10 +439,15 @@ export class SceneView {
     }
     this.aimDots.count = AIM_DOTS;
     this.aimDots.instanceMatrix.needsUpdate = true;
+    this.beacon.visible = ring;
     if (ring) {
-      const r = Math.max(1.2, length * 0.022);
+      const r = Math.max(2, length * 0.034);
+      const y = this.terrain.height(toX, toZ);
       this.landingRing.scale.set(r, 1, r);
-      this.landingRing.position.set(toX, this.terrain.height(toX, toZ) + 0.12, toZ);
+      this.landingRing.position.set(toX, y + 0.15, toZ);
+      // A beam of light so the landing spot reads from 250 yards away.
+      this.beacon.scale.set(r * 0.16, 1, r * 0.16);
+      this.beacon.position.set(toX, y + 14, toZ);
     }
   }
 
@@ -426,6 +463,8 @@ export class SceneView {
     const floor = this.terrain.height(px, pz) + 1.2;
     this.camTarget.set(px, Math.max(py, floor), pz);
     this.lookTarget.set(lx, ly, lz);
+    // A long way to travel is a cut, not a glide.
+    if (!snap && this.cutWhenFar && this.camera.position.distanceTo(this.camTarget) > 45) snap = true;
     if (snap) {
       this.camera.position.copy(this.camTarget);
       this.look.copy(this.lookTarget);
