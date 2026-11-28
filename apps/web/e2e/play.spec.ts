@@ -57,21 +57,30 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await page.waitForTimeout(1500);
   await shot(page, "05-tee-shot-aim");
 
-  // The three-press gauge and the impact-point picker respond to the keyboard.
-  await page.keyboard.press("k");
-  await page.keyboard.press("k");
-  await page.keyboard.press("l");
-  expect((await state(page)).spinY).toBeCloseTo(0.5, 5);
+  // Shot shaping: set the power on the click meter, then hold arrow keys.
   await page.keyboard.press("Space");
   await page.waitForTimeout(450);
-  expect((await state(page)).meterStage).toBe("power");
+  await page.keyboard.press("ArrowLeft"); // before power is set, arrows still aim
+  expect((await state(page)).shaping).toBe(false);
   await page.keyboard.press("Space");
-  await page.waitForTimeout(150);
   expect((await state(page)).meterStage).toBe("accuracy");
-  await shot(page, "05b-power-gauge", 0);
+  expect((await state(page)).shaping).toBe(true);
+  await page.keyboard.down("ArrowLeft");
+  await page.keyboard.down("ArrowDown");
+  await page.waitForTimeout(700);
+  const shaped = await state(page);
+  expect(shaped.spinX).toBeLessThan(-0.6);
+  expect(shaped.spinY).toBeGreaterThan(0.6);
+  await shot(page, "05b-shaping-draw-spin", 0);
+  await page.keyboard.up("ArrowLeft");
+  await page.keyboard.up("ArrowDown");
   await page.keyboard.press("Escape");
-  await page.keyboard.press("o");
-  expect((await state(page)).meterStage).toBe("idle");
+  await page.waitForTimeout(500);
+  const released = await state(page);
+  expect(released.meterStage).toBe("idle");
+  expect(released.spinX).toBe(0);
+  expect(released.spinY).toBe(0);
+  await page.keyboard.press("c");
   await page.keyboard.press("v");
   await shot(page, "05c-top-view", 1500);
   await page.keyboard.press("v");
@@ -85,9 +94,13 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await page.mouse.down();
   for (let i = 1; i <= 12; i++) await page.mouse.move(cx, cy + i * 18);
   await shot(page, "06-backswing", 120);
+  await page.keyboard.down("ArrowRight"); // fade, held through the downswing
+  await page.waitForTimeout(450);
   const loaded = await state(page);
+  expect(loaded.spinX).toBeGreaterThan(0.6);
   for (let i = 1; i <= 8; i++) await page.mouse.move(cx, cy + 216 - i * 34);
   await page.mouse.up();
+  await page.keyboard.up("ArrowRight");
   await page.waitForTimeout(300);
   const mouseSwingWorked = (await phase(page)) === "flight";
   console.log(`mouse swing: stage=${loaded.swingStage} back=${loaded.swingBack.toFixed(2)} launched=${mouseSwingWorked}`);

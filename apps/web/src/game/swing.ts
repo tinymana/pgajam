@@ -136,82 +136,53 @@ export class SwingTracker {
 }
 
 /**
- * Classic three-press power gauge, in the style of PC golf games of the 2000s.
- *
- * Press once: the marker leaves the impact line and runs up the bar.
- * Press again: that is your power, and the marker turns back.
- * Press a third time as it crosses the impact line: that is your accuracy.
- * Early and the face is open (the ball leaks right); late and it is closed
- * (it pulls left). Let it run off the end and you get the worst of it.
+ * Three-press meter: an alternative to the mouse swing for trackpads and
+ * players who prefer it. Press once to start, again to set power, again to
+ * set accuracy.
  */
 export class ClickMeter {
-  /** How far past the impact line the marker runs before the swing happens on its own. */
-  static readonly OVERRUN = 0.12;
-  /** Half-width of the perfect-impact zone, in bar units. */
-  static readonly SWEET = 0.022;
-
   stage: "idle" | "power" | "accuracy" = "idle";
-  /** Marker position: 0 is the impact line, 1 is full power. */
-  pos = 0;
-  /** Power locked in by the second press. */
   power = 0;
-  private direction = 1;
-  private readonly speed = 1 / 1.2;
+  accuracy = 0;
+  private t = 0;
 
-  /** Returns the swing on the third press. */
   press(): SwingOutcome | null {
     if (this.stage === "idle") {
       this.stage = "power";
-      this.pos = 0;
+      this.t = 0;
       this.power = 0;
-      this.direction = 1;
       return null;
     }
     if (this.stage === "power") {
       this.stage = "accuracy";
-      this.power = Math.max(0.02, this.pos);
-      this.direction = -1;
+      this.t = 0;
+      this.accuracy = -1;
       return null;
     }
-    return this.finish();
+    this.stage = "idle";
+    const a = Math.abs(this.accuracy) < 0.07 ? 0 : this.accuracy;
+    return {
+      powerMil: Math.round(Math.max(0.02, this.power) * 1000),
+      pathCdeg: 0,
+      faceCdeg: Math.round(a * 550),
+      strikeMil: Math.round(1000 - Math.abs(a) * 320),
+    };
   }
 
   cancel(): void {
     this.stage = "idle";
-    this.pos = 0;
     this.power = 0;
   }
 
-  /** Advance the marker. Returns a swing if it ran off the end of the bar. */
-  update(dt: number): SwingOutcome | null {
-    if (this.stage === "idle") return null;
-    this.pos += this.direction * this.speed * dt;
+  update(dt: number): void {
+    if (this.stage === "idle") return;
+    this.t += dt;
     if (this.stage === "power") {
-      if (this.pos >= 1) {
-        this.pos = 1;
-        this.direction = -1;
-      } else if (this.direction < 0 && this.pos <= 0) {
-        this.cancel(); // never set a power: back to address
-      }
-      return null;
+      const phase = (this.t / 1.25) % 2;
+      this.power = phase < 1 ? phase : 2 - phase;
+    } else {
+      const phase = (this.t / 0.85) % 2;
+      this.accuracy = (phase < 1 ? phase : 2 - phase) * 2 - 1;
     }
-    if (this.pos <= -ClickMeter.OVERRUN) {
-      this.pos = -ClickMeter.OVERRUN;
-      return this.finish();
-    }
-    return null;
-  }
-
-  private finish(): SwingOutcome {
-    const raw = Math.max(-1, Math.min(1, this.pos / 0.1));
-    const error = Math.abs(this.pos) <= ClickMeter.SWEET ? 0 : raw;
-    const power = this.power;
-    this.stage = "idle";
-    return {
-      powerMil: Math.round(power * 1000),
-      pathCdeg: 0,
-      faceCdeg: Math.round(error * 550),
-      strikeMil: Math.round(1000 - Math.abs(error) * 320),
-    };
   }
 }

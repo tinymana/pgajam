@@ -2,12 +2,13 @@
 
 ## Unreleased
 
-### Controls: power gauge, spin, top view
+### Controls: shot shaping on the arrow keys
 
-- Classic three-press horizontal power gauge (Space): start, set power, then stop the marker on the impact line. Early leaks right, late pulls left, and letting it run off the end is the worst outcome.
-- Ball impact point: click the ball on the HUD or use I J K L to choose run / bite and draw / fade; O resets.
+- The original swing controls are back as the only way to swing: the mouse pull-and-push, and the three-press click meter. The horizontal power gauge and the click-the-ball spin presets were removed at the creative director's request.
+- **Shot shaping:** once power is set, hold arrow keys to bend the shot — left draws, right fades, up rolls out, down spins and bites. The effect builds over about a third of a second of holding and directions combine. A ball icon on the HUD shows what is being applied.
+- Before the swing starts the arrow keys still aim and change club; A D and W S always do.
 - Number keys 1–9 jump straight to a club. V toggles an overhead view of the shot.
-- **Engine:** new optional `spinBiasMil` shot input. Tuning data changed, so the engine version hash changes.
+- **Engine:** new optional `spinBiasMil` shot input (roll / spin); draw and fade use the existing face angle. Tuning data changed, so the engine version hash changes.
 - **Engine fix:** a second bounce was being either almost stopped or boosted depending on a sign flip, which made run-out jump unpredictably between similar shots (a 9 iron could out-roll an 8 iron on a green). Run-out is now smooth and ordered by club. This changes shot results, so the `m2` golden hash was regenerated; `m0` and `m1` are unchanged.
 
 ### 16-bit arcade art pass

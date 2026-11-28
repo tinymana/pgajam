@@ -81,12 +81,13 @@ export interface HudState {
   swingStage: "idle" | "back" | "forward";
   swingBack: number;
   meterStage: "idle" | "power" | "accuracy";
-  /** Gauge marker: 0 = impact line, 1 = full power, slightly negative = past the line. */
-  meterPos: number;
   meterPower: number;
-  /** Ball impact point: x −1 (draw) to 1 (fade), y −1 (run) to 1 (bite). */
+  meterAccuracy: number;
+  /** Shot shaping held on the arrow keys: x −1 (draw) to 1 (fade), y −1 (roll) to 1 (spin). */
   spinX: number;
   spinY: number;
+  /** True once power is set and the arrow keys are shaping the shot. */
+  shaping: boolean;
   topView: boolean;
   powerReadout: string;
   momentum: MomentumLevel;
@@ -317,16 +318,33 @@ export class Game {
     this.previewDirty = true;
   }
 
-  /** Choose where the ball is struck. x: −1 draw … 1 fade. y: −1 run … 1 bite. */
-  setSpin(x: number, y: number): void {
-    if (this.phase !== "aim") return;
-    const clamp = (v: number): number => Math.max(-1, Math.min(1, Math.round(v * 20) / 20));
-    this.spinX = clamp(x);
-    this.spinY = clamp(y);
-    this.audio.blip();
-    this.previewDirty = true;
-    this.dirty = true;
-    this.publish();
+  /**
+   * Shot shaping. Once the power is set — the backswing is loaded on the mouse,
+   * or the meter has moved on to accuracy — holding the arrow keys bends the shot:
+   * left draws it, right fades it, up makes it roll out, down makes it spin and bite.
+   * The longer a key is held before impact, the stronger the effect, up to full.
+   */
+  private get canShape(): boolean {
+    if (this.phase !== "aim" || this.club.putter) return false;
+    return this.tracker.stage !== "idle" || this.meter.stage === "accuracy";
+  }
+
+  private updateShaping(dt: number): void {
+    const shaping = this.canShape;
+    const wantX = shaping ? (this.keys.has("ArrowRight") ? 1 : 0) - (this.keys.has("ArrowLeft") ? 1 : 0) : 0;
+    const wantY = shaping ? (this.keys.has("ArrowDown") ? 1 : 0) - (this.keys.has("ArrowUp") ? 1 : 0) : 0;
+    const toward = (value: number, target: number): number => {
+      // Builds over about a third of a second; lets go a little faster.
+      const rate = (target === 0 ? 4.5 : 3.2) * dt;
+      return Math.abs(target - value) <= rate ? target : value + Math.sign(target - value) * rate;
+    };
+    const x = toward(this.spinX, wantX);
+    const y = toward(this.spinY, wantY);
+    if (x !== this.spinX || y !== this.spinY) {
+      this.spinX = x;
+      this.spinY = y;
+      this.dirty = true;
+    }
   }
 
   private changeClub(delta: number): void {
@@ -411,6 +429,8 @@ export class Game {
       pendingLaunchLine: launchLine,
     };
     this.phase = "flight";
+    this.spinX = 0;
+    this.spinY = 0;
     this.topView = false;
     this.follow = 0.001;
     this.ticker = null;
@@ -665,6 +685,10 @@ export class Game {
       case "aim":
         this.keys.add(key);
         if (event.repeat) break;
+        if (this.canShape) {
+          // Mid-swing the arrow keys shape the shot instead (see updateShaping); only Space and Escape act.
+          if (key !== " " && key !== "Escape") break;
+        }
         if (key === "ArrowUp" || key === "w") this.changeClub(-1);
         else if (key === "ArrowDown" || key === "s") this.changeClub(1);
         else if (key === "f") {
@@ -682,10 +706,6 @@ export class Game {
           this.topView = !this.topView;
           this.audio.blip();
           this.dirty = true;
-        } else if (key === "i" || key === "k" || key === "j" || key === "l") {
-          this.setSpin(this.spinX + (key === "l" ? 0.25 : key === "j" ? -0.25 : 0), this.spinY + (key === "k" ? 0.25 : key === "i" ? -0.25 : 0));
-        } else if (key === "o") {
-          this.setSpin(0, 0);
         } else if (/^[1-9]$/.test(key)) {
           // Number keys jump straight to a club, longest first.
           this.changeClub(Number(key) - 1 - this.clubIndex);
@@ -893,8 +913,9 @@ export class Game {
   }
 
   private updateAim(dt: number): void {
-    const left = this.keys.has("ArrowLeft") || this.keys.has("a");
-    const right = this.keys.has("ArrowRight") || this.keys.has("d");
+    const steering = !this.canShape;
+    const left = steering && (this.keys.has("ArrowLeft") || this.keys.has("a"));
+    const right = steering && (this.keys.has("ArrowRight") || this.keys.has("d"));
     if (left !== right) {
       const fine = this.keys.has("Shift") || this.club.putter;
       this.aimDeg += (right ? 1 : -1) * (fine ? 7 : 26) * dt;
@@ -902,17 +923,14 @@ export class Game {
       this.dirty = true;
     }
     if (this.meter.stage !== "idle") {
-      const overrun = this.meter.update(dt);
+      this.meter.update(dt);
       this.dirty = true;
-      if (overrun) {
-        this.fireSwing(overrun);
-        return;
-      }
     }
+    this.updateShaping(dt);
     if (this.previewDirty) this.updatePreview();
     const b = this.ball;
     this.placeAtAddress();
-    const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.stage === "power" ? Math.max(0, this.meter.pos) : this.meter.power;
+    const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.power;
     this.view.setSwingPose(-back);
     this.view.setAim(b.x, b.z, this.preview.x, this.preview.z, !this.club.putter, true);
     if (this.topView) {
@@ -1039,7 +1057,7 @@ export class Game {
     const rise = ready && hole ? this.terrain.height(hole.pin.x, hole.pin.z) - this.terrain.height(this.ball.x, this.ball.z) : 0;
     const riseText =
       Math.abs(rise) < 0.15 ? "LEVEL" : `${rise > 0 ? "UP" : "DOWN"} ${short ? `${Math.abs(feet(rise)).toFixed(1)} FT` : `${Math.abs(yards(rise)).toFixed(0)} YDS`}`;
-    const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.stage === "power" ? Math.max(0, this.meter.pos) : this.meter.power;
+    const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.stage !== "idle" ? this.meter.power : 0;
     const swinging = this.tracker.stage !== "idle" || this.meter.stage !== "idle";
     const powerReadout = !swinging
       ? ""
@@ -1080,10 +1098,11 @@ export class Game {
       swingStage: this.tracker.stage,
       swingBack: this.tracker.back,
       meterStage: this.meter.stage,
-      meterPos: this.meter.pos,
       meterPower: this.meter.power,
+      meterAccuracy: this.meter.accuracy,
       spinX: this.spinX,
       spinY: this.spinY,
+      shaping: this.canShape,
       topView: this.topView,
       powerReadout,
       momentum: momentumLevel(this.momentum),
