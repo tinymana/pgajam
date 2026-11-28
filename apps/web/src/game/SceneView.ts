@@ -796,9 +796,11 @@ export class SceneView {
     this.ball.visible = visible;
     this.ballShadow.visible = visible;
     if (!visible) return;
-    // Exaggerate the ball with distance so it stays readable, arcade-style.
+    // In the air the ball is drawn larger with distance so its flight can be followed. On or near
+    // the ground it stays close to life size, so it never dwarfs the cup and pin beside it.
     const distance = this.camera.position.distanceTo(this.tmpVec.set(x, y, z));
-    const size = Math.min(0.9, Math.max(0.026, distance * 0.0044));
+    const airborne = Math.min(1, Math.max(0, (y - this.terrain.height(x, z) - 0.2) / 2.5));
+    const size = Math.min(0.9, Math.max(0.0235, distance * (0.0012 + 0.0028 * airborne)));
     this.ball.scale.setScalar(size);
     this.ball.position.set(x, y + size, z);
     const ground = this.terrain.height(x, z);

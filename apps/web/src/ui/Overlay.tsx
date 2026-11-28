@@ -236,6 +236,8 @@ function Meter({ hud }: { hud: HudState }) {
     <div className={`gauge${active ? " gauge--active" : ""}${hud.shaping ? " gauge--shaping" : ""}`}>
       <img className="gauge__base" src={gaugeBlank} alt="" />
       <img className="gauge__lit" src={gaugeLit} alt="" style={{ maskImage: sweep, WebkitMaskImage: sweep }} />
+      {hud.powerTarget >= 0 && <i className="gauge__target" style={{ transform: `rotate(${225 + hud.powerTarget * 270}deg)` }} />}
+      <span className="gauge__full">{hud.powerFull}</span>
       {!hud.isPutter && <i className="gauge__dot" style={{ left: `${50 + hud.spinX * 13}%`, top: `${46.5 + hud.spinY * 13}%` }} />}
       {!hud.isPutter && (
         <>

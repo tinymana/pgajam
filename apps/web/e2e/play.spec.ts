@@ -154,6 +154,10 @@ test("a full round can be played, start to finish", async ({ page, browserName }
       if (s.isPutter && !puttShot) {
         puttShot = true;
         await page.waitForTimeout(1500);
+        // On the green a full swing is scaled to the putt, so the notch for the hole sits two-thirds round the gauge.
+        const putt = await state(page);
+        if (putt.powerTarget < 0.95) expect(putt.powerTarget).toBeCloseTo(2 / 3, 1);
+        expect(putt.powerFull).toContain("FT");
         await shot(page, "08-putting");
       }
       if (s.holeNumber === 2 && s.momentum === "fire" && !fireShot) {

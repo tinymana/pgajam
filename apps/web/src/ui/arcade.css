@@ -386,3 +386,8 @@
 .airspin__pips i.on { background: var(--gold); border-color: #fff; box-shadow: 0 0 8px rgba(255, 210, 26, 0.9); }
 .airspin__hint { color: #dfe6ff; }
 .airspin--open .airspin__hint { animation: none; opacity: 0.85; }
+
+/* Power gauge: a white notch on the ring marks the power that reaches the pin; the caption says what a full swing gives. */
+.gauge__target { position: absolute; inset: 0; transform-origin: 50% 46.5%; pointer-events: none; }
+.gauge__target::after { content: ""; position: absolute; left: calc(50% - 2.5px); top: 5%; width: 5px; height: 15%; background: #fff; border-radius: 2px; box-shadow: 0 0 0 2px var(--ink), 0 0 8px 2px rgba(255, 255, 255, 0.9); }
+.gauge__full { position: absolute; left: 50%; bottom: -14%; transform: translateX(-50%); font-size: clamp(7px, 0.72vw, 10px); color: #fff; white-space: nowrap; text-shadow: var(--outline); }

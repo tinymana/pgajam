@@ -132,6 +132,10 @@ export interface HudState {
   airSpinOpen: boolean;
   topView: boolean;
   powerReadout: string;
+  /** Where the pin's distance sits on the power gauge, 0 to 1; −1 when out of reach. */
+  powerTarget: number;
+  /** What a full swing gives for this shot, as text. */
+  powerFull: string;
   momentum: MomentumLevel;
   iceCold: boolean;
   boostOn: boolean;
@@ -330,6 +334,37 @@ export class Game {
   private get ball(): Point2 {
     return this.holeState.ball;
   }
+  /**
+   * What a full swing means for this shot. When the pin is well inside the club's reach (every
+   * putt, and chips and pitches), a full swing is scaled to one and a half times the distance to
+   * the pin, so short shots use the whole gauge and can be judged finely. Otherwise a full swing
+   * is the club's full power.
+   *
+   * span: the share of the club's full power a full swing gives. target: where on the gauge
+   * (0 to 1) the power for the pin's distance sits, or −1 if the pin is out of reach.
+   */
+  private get powerSpan(): { span: number; target: number; reach: number } {
+    const club = this.club;
+    const d = distance(this.ball, this.hole.pin);
+    let needed: number;
+    if (club.putter) {
+      let lo = 0;
+      let hi = 1;
+      for (let i = 0; i < 20; i++) {
+        const mid = (lo + hi) / 2;
+        if (puttDistance(mid * 1000) < d) lo = mid;
+        else hi = mid;
+      }
+      needed = hi;
+    } else {
+      needed = Math.pow(Math.min(4, d / fullCarry(club)), 1 / 1.35);
+    }
+    const reachAt = (power: number): number => (club.putter ? puttDistance(power * 1000) : fullCarry(club) * Math.pow(power, 1.35));
+    if (needed * 1.5 >= 1) return { span: 1, target: needed <= 1 ? needed : -1, reach: reachAt(1) };
+    const span = Math.max(club.putter ? 0.1 : 0.22, needed * 1.5);
+    return { span, target: needed / span, reach: reachAt(span) };
+  }
+
   /** Which of the four club models (and pictures) the current club uses. */
   private get clubKind(): "driver" | "iron" | "wedge" | "putter" {
     const id = this.club.id;
@@ -793,7 +828,7 @@ export class Game {
     this.fireInput({
       clubId: this.club.id,
       aimCdeg: this.aimCdeg,
-      powerMil: outcome.powerMil,
+      powerMil: Math.round(outcome.powerMil * this.powerSpan.span),
       pathCdeg: outcome.pathCdeg,
       // The chosen impact point leans the face (draw / fade) and sets the spin bias (run / bite).
       faceCdeg: Math.max(-800, Math.min(800, outcome.faceCdeg + (this.club.putter ? 0 : Math.round(this.spinX * 300)))),
@@ -1610,11 +1645,12 @@ export class Game {
       Math.abs(rise) < (short ? 0.15 : 0.46) ? "LEVEL" : `${rise > 0 ? "UP" : "DOWN"} ${short ? `${Math.abs(feet(rise)).toFixed(1)} FT` : `${Math.abs(yards(rise)).toFixed(0)} ${Math.abs(yards(rise)) < 1.5 ? "YD" : "YDS"}`}`;
     const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.stage !== "idle" ? this.meter.power : 0;
     const swinging = this.tracker.stage !== "idle" || this.meter.stage !== "idle";
+    const span = ready && hole ? this.powerSpan : { span: 1, target: -1, reach: 0 };
     const powerReadout = !swinging
       ? ""
       : club.putter
-        ? `${feet(puttDistance(back * 1000)).toFixed(0)} FT PUTT`
-        : `${Math.round(back * 100)}% · ~${yards(fullCarry(club) * Math.pow(back, 1.35)).toFixed(0)} YDS`;
+        ? `${feet(puttDistance(back * span.span * 1000)).toFixed(0)} FT PUTT`
+        : `~${yards(fullCarry(club) * Math.pow(back * span.span, 1.35)).toFixed(0)} YDS`;
     let total = 0;
     this.scores.forEach((s, i) => {
       if (s !== null) total += s - (this.roundPars[i] ?? 0);
@@ -1663,6 +1699,8 @@ export class Game {
       airSpinOpen: this.airSpinOpen,
       topView: this.topView,
       powerReadout,
+      powerTarget: span.target,
+      powerFull: !ready ? "" : club.putter ? `FULL ${feet(span.reach).toFixed(0)} FT` : `FULL ${yards(span.reach).toFixed(0)} YDS`,
       momentum: momentumLevel(this.momentum),
       iceCold: isIceCold(this.momentum),
       boostOn: this.boostOn,
