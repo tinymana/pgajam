@@ -98,6 +98,7 @@ Headwind costs more than tailwind gives, as in real golf.
 - **Roll.** Slope accelerates the ball as it would a rolling sphere; each surface resists with its own rolling friction, plus extra resistance at speed so a skidding ball slows quickly. Putting break is not a separate system: it is this roll on the green's contours.
 - **Cup.** The ball drops if it passes close enough, slowly enough; the further off-centre, the slower it must be. A ball can also land in the cup on the fly.
 - **Spin bias.** An optional input for where the ball is struck: low for more backspin, a higher flight and less run; high for the opposite. Draw and fade come from the face angle, as before.
+- **In-air spin.** A second optional input, set by taps while the ball is flying. It has no effect on the flight and acts once, at the first landing: roll multiplies the forward speed kept; spin-back reduces it in proportion to the backspin the ball still carries, and past a point reverses it. Measured on a green: a pitching wedge with full spin-back finishes behind its landing spot; a driver on fairway does not come back.
 - **Hazards.** Landing in or rolling into water or out of bounds ends the shot there.
 
 Measured behaviour (all enforced by tests):

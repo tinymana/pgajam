@@ -1,21 +1,18 @@
 import { SURFACE, type Terrain } from "@pgajam/engine";
-import { float, floor, pass, screenCoordinate, vec4 } from "three/tsl";
 import * as THREE from "three/webgpu";
-import { bayer, drawCrowdStrip, drawHorizonStrip, drawOakSprite, drawPineSprite } from "./pixelArt";
+import { drawCrowdStrip, drawHorizonStrip, drawOakSprite, drawPineSprite } from "./pixelArt";
 
 /**
  * Everything drawn in 3D. Presentation only: it reads course data and is told
  * where the ball is; nothing here feeds back into the simulation.
  *
- * Art direction: 16-bit arcade. The scene is rendered at about 240 lines and
- * scaled up with hard pixels, colours are reduced with ordered dithering,
- * scenery and spectators are cut-out sprites with black outlines, and textures
- * are drawn pixel by pixel rather than filtered smooth.
+ * Art direction: 90s arcade. The scene is rendered at about 240 lines and
+ * scaled up with hard pixels; scenery and spectators are cut-out sprites with
+ * black outlines. There is no dithering or scanline effect: the creative
+ * director found the stipple read as screen static.
  */
 /** Target number of rendered lines; the canvas is scaled up from this by a whole number. */
 const TARGET_LINES = 240;
-/** Colour steps per channel after dithering. */
-const COLOR_STEPS = 6;
 const SKY = 0xa6e0ff;
 const TRAIL_LENGTH = 44;
 const AIM_DOTS = 28;
@@ -37,7 +34,6 @@ export class SceneView {
   private readonly splashRing: THREE.Mesh;
   private splashAge = 99;
   private fire = false;
-  private pipeline: THREE.RenderPipeline | undefined;
   private crowdTexture: THREE.CanvasTexture | undefined;
   private crowd: THREE.Mesh | undefined;
   private excitement = 0;
@@ -137,7 +133,6 @@ export class SceneView {
     scene.add(this.golfer);
 
     this.camera.position.copy(this.camTarget);
-    this.pipeline = this.buildPipeline();
     window.addEventListener("resize", this.onResize);
     this.resize();
   }
@@ -163,27 +158,6 @@ export class SceneView {
     sky.position.set(300, -60, 350);
     sky.renderOrder = -1;
     return sky;
-  }
-
-  /** Colour reduction with a 4×4 ordered dither: the banded, stippled look of 16-bit hardware. */
-  private buildPipeline(): THREE.RenderPipeline | undefined {
-    try {
-      const pipeline = new THREE.RenderPipeline(this.renderer);
-      const color = pass(this.scene, this.camera).getTextureNode();
-      const pixel = floor(screenCoordinate.xy);
-      const low = pixel.mod(2);
-      const high = floor(pixel.div(2)).mod(2);
-      const b2 = (v: typeof low) => v.x.mul(2).add(v.y.mul(3)).sub(v.x.mul(v.y).mul(4));
-      const threshold = b2(low).mul(4).add(b2(high)).add(0.5).div(16);
-      const steps = float(COLOR_STEPS);
-      // Quantise in a roughly perceptual space so dark tones keep their steps.
-      const stepped = floor(color.rgb.sqrt().mul(steps).add(threshold)).div(steps);
-      pipeline.outputNode = vec4(stepped.mul(stepped), 1);
-      return pipeline;
-    } catch (error) {
-      console.warn("Colour-reduction pass unavailable; rendering without it.", error);
-      return undefined;
-    }
   }
 
   /** A ring of distant ridges and treeline around the course, like a parallax backdrop. */
@@ -319,10 +293,7 @@ export class SceneView {
     return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: texture }));
   }
 
-  /**
-   * Paints the surface map as a two-tone, ordered-dither texture: two pixels
-   * per metre, each surface drawn from a light and a dark shade only.
-   */
+  /** Paints the surface map: two pixels per metre, each surface shaded between a dark and a light tone. */
   private paintSurfaceTexture(): HTMLCanvasElement {
     const c = this.terrain.course;
     const scale = 2;
@@ -376,11 +347,12 @@ export class SceneView {
         else if (surface === SURFACE.ROUGH || surface === SURFACE.OB) v = 0.12 + blotch(mx, mz, 7) * 0.8;
         else v = 0.3 + blotch(mx, mz, 6) * 0.4;
         const pair = tones[surface] ?? tones[SURFACE.ROUGH]!;
-        const tone = v > bayer(x, y) ? pair[1] : pair[0];
+        // Blend smoothly between the surface's dark and light shade: no stipple.
+        const t = Math.min(1, Math.max(0, v));
         const k = (y * w + x) * 4;
-        data[k] = tone[0];
-        data[k + 1] = tone[1];
-        data[k + 2] = tone[2];
+        data[k] = pair[0][0] + (pair[1][0] - pair[0][0]) * t;
+        data[k + 1] = pair[0][1] + (pair[1][1] - pair[0][1]) * t;
+        data[k + 2] = pair[0][2] + (pair[1][2] - pair[0][2]) * t;
         data[k + 3] = 255;
       }
     }
@@ -679,8 +651,7 @@ export class SceneView {
   }
 
   render(): void {
-    if (this.pipeline) this.pipeline.render();
-    else this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
   }
 
   start(loop: (timeMs: number) => void): void {

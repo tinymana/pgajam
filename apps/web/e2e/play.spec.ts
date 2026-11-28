@@ -106,7 +106,18 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   console.log(`mouse swing: stage=${loaded.swingStage} back=${loaded.swingBack.toFixed(2)} launched=${mouseSwingWorked}`);
   if (!mouseSwingWorked) await page.evaluate(() => window.__arcadeGolf!.autoShot());
   await waitPhase(page, ["flight"]);
-  await page.evaluate(() => window.__arcadeGolf!.seek(0.45));
+  // While the ball is in the air, tapping Down adds spin-back and Up takes it off again.
+  if (mouseSwingWorked) {
+    expect((await state(page)).airSpinOpen).toBe(true);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown"); // a fourth tap is ignored
+    expect((await state(page)).airSpin).toBe(3);
+    await page.keyboard.press("ArrowUp");
+    expect((await state(page)).airSpin).toBe(2);
+  }
+  await page.evaluate(() => window.__arcadeGolf!.seek(0.3));
   await page.waitForTimeout(1800);
   await shot(page, "07-drive-in-flight");
   await page.evaluate(() => window.__arcadeGolf!.settle());

@@ -34,6 +34,7 @@ These were needed to build the Phase 1 demo. Each is easy to change and none is 
 | On Fire bonus | +5 yards of carry, shown on the HUD, on by default, toggled with F. Fire state ends on any hole that is not a birdie or better. | D-02 |
 | Swing mapping | Backswing length sets most of the power; forward speed adds up to the last 26% (8% for the putter). | D-06 |
 | Shot shaping | Hold arrow keys after power is set: left draw, right fade, up roll, down spin. Full hold is 3° of face angle and ±40% backspin. | — |
+| In-air spin | Tap Up / Down while the ball is flying, three taps for full roll or spin-back. This is player control after impact, which the master prompt did not anticipate; it stays deterministic because the taps are recorded as shot input and only affect the landing. | — |
 | Mouse input | Plain click-and-drag by default. Raw pointer-lock input is opt-in (R key): it failed under browser automation and is restricted inside embedded frames. | TA §3.3 |
 | Announcer voice | The browser's built-in speech synthesis as a stand-in. | D-10 |
 | Aim aids | Aim line, landing ring and beacon always shown. | D-14 |

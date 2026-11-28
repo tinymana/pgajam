@@ -108,6 +108,10 @@ export class AudioKit {
   start(): void {
     [392, 523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.14, "square", 0.11, undefined, i * 0.07));
   }
+  /** Rising pips for spin-back, falling for roll. */
+  spinTap(taps: number): void {
+    this.tone(taps > 0 ? 500 + taps * 180 : 500 + taps * 90, 0.09, "square", 0.13);
+  }
   swing(power: number): void {
     this.noise(0.22, 500, 1.2, 0.12 + 0.2 * power, 3200);
   }

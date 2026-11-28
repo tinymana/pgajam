@@ -31,6 +31,7 @@ import {
   type MomentumState,
   type Point2,
   type ShotInput,
+  type ShotContext,
   type ShotResult,
   type Terrain,
 } from "@pgajam/engine";
@@ -88,6 +89,10 @@ export interface HudState {
   spinY: number;
   /** True once power is set and the arrow keys are shaping the shot. */
   shaping: boolean;
+  /** In-air spin taps on the current shot: −3 (full roll) to 3 (full spin back). */
+  airSpin: number;
+  /** True while the ball is in the air and taps still count. */
+  airSpinOpen: boolean;
   topView: boolean;
   powerReadout: string;
   momentum: MomentumLevel;
@@ -120,6 +125,11 @@ interface ActiveShot {
   ballHidden: boolean;
   hazardCalled: boolean;
   pendingLaunchLine: LineKind | null;
+  /** Everything needed to re-resolve the shot when the player adds spin in the air. */
+  ctx: ShotContext;
+  airSpin: number;
+  /** When the ball first lands; in-air taps count until then. */
+  landTime: number;
 }
 
 export class Game {
@@ -318,6 +328,30 @@ export class Game {
     this.previewDirty = true;
   }
 
+  private get airSpinOpen(): boolean {
+    const shot = this.shot;
+    return this.phase === "flight" && !!shot && !shot.club.putter && shot.landTime > 0 && shot.time < shot.landTime;
+  }
+
+  /**
+   * In-air spin. While the ball is flying, each tap of Up adds roll and each
+   * tap of Down adds spin-back, three taps for the full effect. The flight is
+   * unchanged; the shot is re-resolved with the new value, which only alters
+   * what happens from the first landing on. The value becomes part of the
+   * shot's recorded input, so a server can replay it exactly.
+   */
+  private tapAirSpin(direction: number): void {
+    const shot = this.shot;
+    if (!shot || !this.airSpinOpen) return;
+    const taps = Math.max(-3, Math.min(3, shot.airSpin + direction));
+    if (taps === shot.airSpin) return;
+    shot.airSpin = taps;
+    shot.input = { ...shot.input, landingSpinMil: Math.round((taps * 1000) / 3) };
+    shot.result = simulateShot(this.terrain, shot.ctx, shot.input);
+    this.audio.spinTap(taps);
+    this.dirty = true;
+  }
+
   /**
    * Shot shaping. Once the power is set — the backswing is loaded on the mouse,
    * or the meter has moved on to accuracy — holding the arrow keys bends the shot:
@@ -408,7 +442,8 @@ export class Game {
     this.aimDeg = input.aimCdeg / 100;
     const seed = hashString(`${this.initials}:${this.roundNumber}:${this.holeIndex}:${this.holeState.strokes}`);
     const carryBonus = this.fireActive ? momentumCarryBonus(this.momentum) : 0;
-    const result = simulateShot(this.terrain, { ball: this.ball, pin: this.hole.pin, env: this.env, carryBonus, seed }, input);
+    const ctx: ShotContext = { ball: this.ball, pin: this.hole.pin, env: this.env, carryBonus, seed };
+    const result = simulateShot(this.terrain, ctx, input);
 
     let launchLine: LineKind | null = null;
     if (!club.putter) {
@@ -427,6 +462,9 @@ export class Game {
       ballHidden: false,
       hazardCalled: false,
       pendingLaunchLine: launchLine,
+      ctx,
+      airSpin: 0,
+      landTime: result.events.find((e) => e.type === "land")?.t ?? 0,
     };
     this.phase = "flight";
     this.spinX = 0;
@@ -681,6 +719,8 @@ export class Game {
         break;
       case "flight":
         if (confirm && this.shot) this.shot.speed = 5;
+        else if (!event.repeat && key === "ArrowUp") this.tapAirSpin(-1);
+        else if (!event.repeat && key === "ArrowDown") this.tapAirSpin(1);
         break;
       case "aim":
         this.keys.add(key);
@@ -1103,6 +1143,8 @@ export class Game {
       spinX: this.spinX,
       spinY: this.spinY,
       shaping: this.canShape,
+      airSpin: this.shot?.airSpin ?? 0,
+      airSpinOpen: this.airSpinOpen,
       topView: this.topView,
       powerReadout,
       momentum: momentumLevel(this.momentum),

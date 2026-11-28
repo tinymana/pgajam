@@ -35,6 +35,13 @@ export interface ShotInput {
    * Absent or 0 is a neutral strike.
    */
   readonly spinBiasMil?: number;
+  /**
+   * Optional: spin applied by the player while the ball is in the air, −1000
+   * to 1000. It changes nothing about the flight; it takes effect at the first
+   * landing. Negative releases the ball forward so it rolls out; positive
+   * makes it check and, with enough backspin on the ball, spin back.
+   */
+  readonly landingSpinMil?: number;
 }
 
 /** Ball state the instant it leaves the club face. */

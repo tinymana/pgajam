@@ -19,7 +19,6 @@
 .stage { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; user-select: none; -webkit-user-select: none; }
 .stage__canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; image-rendering: crisp-edges; image-rendering: pixelated; }
 .overlay { position: absolute; inset: 0; pointer-events: none; font-family: var(--font); font-size: clamp(8px, 1.15vw, 14px); line-height: 1.5; color: #fff; text-transform: uppercase; -webkit-font-smoothing: none; font-smooth: never; text-shadow: var(--outline); }
-.scanlines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 2px, transparent 2px 4px); }
 
 .under { color: #ff6a4a; }
 .over { color: #8fd0ff; }
@@ -51,7 +50,7 @@
 
 /* --- Screens -------------------------------------------------------------------------- */
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3vh, 34px); padding: 4vh 4vw; text-align: center; }
-.screen--title { background: repeating-linear-gradient(0deg, rgba(6, 8, 40, 0.5) 0 4px, rgba(6, 8, 40, 0.3) 4px 8px); }
+.screen--title { background: rgba(6, 8, 40, 0.4); }
 .screen--panel { background: linear-gradient(180deg, #060830 0 25%, #0a0c44 25% 50%, #120a50 50% 75%, #1c0848 75%); }
 
 .logo { display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
@@ -147,6 +146,18 @@
 .hints b { color: var(--gold); font-weight: 400; }
 .ticker { position: absolute; left: 50%; bottom: 68px; transform: translateX(-50%); padding: 6px 14px; background: var(--panel-dark); border-color: #d6a8ff #1e0640 #1e0640 #d6a8ff; font-size: clamp(7px, 1vw, 13px); white-space: nowrap; }
 [data-phase="flight"] .ticker { bottom: 44px; }
+
+/* In-air spin taps. */
+.airspin { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 14px; white-space: nowrap; background: var(--panel); border: 4px solid; border-color: #a8baff #0e1760 #0e1760 #a8baff; box-shadow: 0 0 0 4px var(--ink), 8px 8px 0 rgba(0, 0, 0, 0.55); }
+.airspin--back { background: linear-gradient(180deg, #f04a3a 0 34%, #cc2f22 34% 67%, #9c1d14 67%); border-color: #ffb0a8 #7a0e06 #7a0e06 #ffb0a8; }
+.airspin--roll { background: linear-gradient(180deg, #3ad86a 0 34%, #22b04c 34% 67%, #148a36 67%); border-color: #b0ffc4 #06601e #06601e #b0ffc4; }
+.airspin__label { font-size: clamp(9px, 1.4vw, 18px); color: var(--gold); }
+.airspin__pips { display: flex; gap: 5px; }
+.airspin__pips i { width: clamp(9px, 1.2vw, 16px); height: clamp(9px, 1.2vw, 16px); background: #0a0e3a; border: 2px solid var(--ink); }
+.airspin__pips i.on { background: var(--gold); box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.65); }
+.airspin__hint { font-size: clamp(6px, 0.8vw, 10px); color: #fff; }
+.airspin--open .airspin__hint { animation: blink 0.6s steps(1) infinite; }
+[data-phase="flight"] .ticker { display: none; }
 
 /* --- Big moments ---------------------------------------------------------------------------------- */
 .intro { position: absolute; left: 0; right: 0; top: 30%; display: flex; flex-direction: column; align-items: center; gap: 12px; animation: slam 0.3s steps(4) both; }

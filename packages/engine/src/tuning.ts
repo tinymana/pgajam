@@ -71,6 +71,15 @@ export interface GroundTuning {
   readonly cupMaxSpeed: number;
   /** Putter: ball speed at full power, m/s. */
   readonly putterMaxSpeed: number;
+  /** In-air spin: full "roll" multiplies forward speed after the first landing by 1 + landingRoll. */
+  readonly landingRoll: number;
+  /**
+   * In-air spin: full "spin back" multiplies forward speed after the first landing by
+   * 1 − landingSpinBack × grip, where grip is how much backspin the ball still carries
+   * (its surface speed over landingSpinRef, capped at 1). Below zero the ball comes back.
+   */
+  readonly landingSpinBack: number;
+  readonly landingSpinRef: number;
 }
 
 export interface Tuning {
@@ -120,6 +129,9 @@ export const TUNING: Tuning = {
     cupRadius: 0.06,
     cupMaxSpeed: 2.2,
     putterMaxSpeed: 7,
+    landingRoll: 0.9,
+    landingSpinBack: 1.7,
+    landingSpinRef: 14,
   },
   // Order matches SURFACE ids: tee, fairway, fringe, green, rough, sand, water, out of bounds.
   surfaces: [

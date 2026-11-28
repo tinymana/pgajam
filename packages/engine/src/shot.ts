@@ -145,6 +145,10 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
     return Math.sqrt(dx * dx + dz * dz);
   };
 
+  let landingSpin = (input.landingSpinMil ?? 0) / 1000;
+  if (landingSpin > 1) landingSpin = 1;
+  else if (landingSpin < -1) landingSpin = -1;
+
   // --- Impact -------------------------------------------------------------
   const lie = tuning.surfaces[startSurface]!;
   const lieRng = new Rng(ctx.seed, 0x11e);
@@ -232,6 +236,7 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
       // The turf takes more of the forward speed the steeper the ball comes in...
       const steep = speed > 0 ? -vn / speed : 0;
       let keep = 1 - surf.grab * steep;
+      let backSurface = 0; // backspin still on the ball at landing, as surface speed
       // ...and backspin checks it further (topspin releases it slightly).
       if (tSpeed > 0.01) {
         const sx = launch.spinAxis.x * flight.landing.spinRate;
@@ -242,6 +247,7 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
         const cy = (tz * nx - tx * nz) / tSpeed;
         const cz = (tx * ny - ty * nx) / tSpeed;
         const back = (sx * cx + sy * cy + sz * cz) * r;
+        if (back > 0) backSurface = back;
         // Backspin checks the ball; topspin (including the roll it picks up after a first bounce) releases it a little.
         let spinKeep = back >= 0 ? 1 / (1 + (surf.check * back) / (tSpeed + 1)) : 1 + (0.15 * -back) / (tSpeed + 1);
         if (spinKeep > 1.15) spinKeep = 1.15;
@@ -249,6 +255,15 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
         keep *= spinKeep;
       }
       if (keep < 0) keep = 0;
+      // Spin the player added in the air acts once, at the first landing.
+      if (bounces === 0 && landingSpin !== 0) {
+        if (landingSpin < 0) keep *= 1 + g.landingRoll * -landingSpin;
+        else {
+          let grip = backSurface / g.landingSpinRef;
+          if (grip > 1) grip = 1;
+          keep *= 1 - g.landingSpinBack * landingSpin * grip; // may go negative: the ball spins back
+        }
+      }
       tx *= keep;
       ty *= keep;
       tz *= keep;

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### In-air spin; screen effects removed
+
+- **In-air spin:** while the ball is flying, tap Up for roll or Down for spin-back, up to three taps each way. The flight is unchanged; the effect is applied at the first landing. Spin-back only brings the ball back if it is carrying real backspin, so wedges zip back on a green and a driver merely stops sooner.
+- **Engine:** new optional `landingSpinMil` shot input. The shot is re-resolved when the player taps, and the final value is part of the recorded input, so replays and server validation stay exact. Existing golden hashes are unchanged.
+- **Graphics:** removed the dither colour-reduction pass, the scanline overlay and the stippled ground textures, which read as screen static.
+
 ### Controls: shot shaping on the arrow keys
 
 - The original swing controls are back as the only way to swing: the mouse pull-and-push, and the three-press click meter. The horizontal power gauge and the click-the-ball spin presets were removed at the creative director's request.

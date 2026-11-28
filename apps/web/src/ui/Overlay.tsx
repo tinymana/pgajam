@@ -289,6 +289,9 @@ function Play({ hud }: { hud: HudState }) {
               <b>ARROWS IN SWING</b> DRAW / FADE / ROLL / SPIN
             </span>
             <span>
+              <b>UP / DOWN IN THE AIR</b> ROLL / SPIN BACK
+            </span>
+            <span>
               <b>A D</b> AIM
             </span>
             <span>
@@ -307,6 +310,17 @@ function Play({ hud }: { hud: HudState }) {
         </>
       )}
       {hud.ticker && hud.phase !== "holeOut" && <div className="ticker">{hud.ticker}</div>}
+      {hud.phase === "flight" && (hud.airSpinOpen || hud.airSpin !== 0) && (
+        <div className={`airspin${hud.airSpinOpen ? " airspin--open" : ""}${hud.airSpin > 0 ? " airspin--back" : hud.airSpin < 0 ? " airspin--roll" : ""}`}>
+          <span className="airspin__label">{hud.airSpin > 0 ? "SPIN BACK" : hud.airSpin < 0 ? "ROLL" : "IN THE AIR"}</span>
+          <span className="airspin__pips">
+            {[1, 2, 3].map((n) => (
+              <i key={n} className={Math.abs(hud.airSpin) >= n ? "on" : ""} />
+            ))}
+          </span>
+          {hud.airSpinOpen && <span className="airspin__hint">TAP UP: ROLL · TAP DOWN: SPIN BACK</span>}
+        </div>
+      )}
       {hud.phase === "flight" && <div className="hints hints--solo">SPACE / CLICK TO FAST-FORWARD</div>}
     </>
   );
@@ -317,7 +331,6 @@ export function Overlay({ game }: { game: Game }) {
   const inPlay = hud.phase === "intro" || hud.phase === "aim" || hud.phase === "flight" || hud.phase === "holeOut";
   return (
     <div className={`overlay${hud.clutch ? " overlay--clutch" : ""}`} data-phase={hud.phase}>
-      <div className="scanlines" />
       {hud.phase === "loading" && <div className="screen screen--title"><div className="blink start">LOADING</div></div>}
       {hud.phase === "error" && (
         <div className="screen screen--panel">

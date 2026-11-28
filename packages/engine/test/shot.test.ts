@@ -130,6 +130,49 @@ describe("spin bias (ball impact point)", () => {
   });
 });
 
+describe("in-air spin (applied at the first landing)", () => {
+  const firstLanding = (r: ReturnType<typeof simulateShot>): number => r.events.find((e) => e.type === "land")!.t;
+
+  it("does not change the flight at all, only what happens after landing", () => {
+    const plain = simulateShot(green, ctx(), full("pw"));
+    for (const landingSpinMil of [-1000, 1000]) {
+      const spun = simulateShot(green, ctx(), full("pw", { landingSpinMil }));
+      const land = firstLanding(plain);
+      expect(firstLanding(spun)).toBe(land);
+      expect(spun.stats.carry).toBe(plain.stats.carry);
+      for (let i = 0; i < plain.samples.length && plain.samples[i]! <= land; i += 4) {
+        expect(spun.samples[i + 1]).toBe(plain.samples[i + 1]);
+        expect(spun.samples[i + 2]).toBe(plain.samples[i + 2]);
+        expect(spun.samples[i + 3]).toBe(plain.samples[i + 3]);
+      }
+    }
+  });
+
+  it("a wedge spins back off a green; roll makes it release", () => {
+    const plain = simulateShot(green, ctx(), full("pw")).stats;
+    const back = simulateShot(green, ctx(), full("pw", { landingSpinMil: 1000 })).stats;
+    const roll = simulateShot(green, ctx(), full("pw", { landingSpinMil: -1000 })).stats;
+    expect(back.total).toBeLessThan(back.carry - 0.5); // finishes behind where it landed
+    expect(roll.total - roll.carry).toBeGreaterThan((plain.total - plain.carry) * 1.4);
+  });
+
+  it("more taps, more effect, in order", () => {
+    let previous = Infinity;
+    for (const landingSpinMil of [-1000, -667, -333, 0, 333, 667, 1000]) {
+      const total = simulateShot(green, ctx(), full("9i", { landingSpinMil })).stats.total;
+      expect(total).toBeLessThan(previous);
+      previous = total;
+    }
+  });
+
+  it("a driver has too little backspin to come back: it just stops sooner", () => {
+    const plain = simulateShot(fairway, ctx(), full("1w")).stats;
+    const back = simulateShot(fairway, ctx(), full("1w", { landingSpinMil: 1000 })).stats;
+    expect(back.total).toBeGreaterThan(back.carry);
+    expect(back.total).toBeLessThan(plain.total);
+  });
+});
+
 describe("putting", () => {
   it("green speed: a ball rolled at Stimpmeter speed travels about 9–10 feet", () => {
     const { stats } = simulateShot(green, ctx(), putt(Math.round((1.83 / 7) * 1000)));
