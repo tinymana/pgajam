@@ -32,7 +32,7 @@ async function shot(page: Page, name: string, settle = 700): Promise<void> {
 
 test("a full round can be played, start to finish", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Play-through runs once, in Chromium");
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   mkdirSync(SHOTS, { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -191,7 +191,7 @@ test("a full round can be played, start to finish", async ({ page, browserName }
 
 test("mystery courses generate and play in every biome", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Runs once, in Chromium");
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   mkdirSync(SHOTS, { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

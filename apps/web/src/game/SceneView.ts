@@ -1,7 +1,15 @@
 import { SURFACE, type Terrain } from "@pgajam/engine";
-import { texture as textureNode, uv as uvNode } from "three/tsl";
+import { color as colorNode, texture as textureNode, uv as uvNode, vec4 } from "three/tsl";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
+import bunkerSandTile from "../assets/ground/bunkerSand.jpg";
+import deadGrassTile from "../assets/ground/deadGrass.jpg";
+import dyingGrassTile from "../assets/ground/dyingGrass.jpg";
+import healthyGrassTile from "../assets/ground/healthyGrass.jpg";
+import lightFairwayTile from "../assets/ground/lightFairway.jpg";
+import puttingGreenTile from "../assets/ground/puttingGreen.jpg";
+import roughGrassTile from "../assets/ground/roughGrass.jpg";
+import waterTile from "../assets/ground/water.jpg";
 import golferAtlas from "../assets/golfer.json";
 import backswingMesh from "../assets/golfer3d/backswing.bin?url";
 import backswingSkin from "../assets/golfer3d/backswing.jpg";
@@ -100,7 +108,8 @@ export class SceneView {
   private readonly onResize = (): void => this.resize();
 
   static async create(canvas: HTMLCanvasElement, terrain: Terrain, forceWebGL: boolean): Promise<SceneView> {
-    const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL });
+    // Automated test browsers render in software, where anti-aliasing is very slow; skip it there.
+    const renderer = new THREE.WebGPURenderer({ canvas, antialias: !navigator.webdriver, forceWebGL });
     await renderer.init();
     return new SceneView(renderer, canvas, terrain);
   }
@@ -372,39 +381,41 @@ export class SceneView {
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     geometry.computeVertexNormals();
 
-    const texture = new THREE.CanvasTexture(this.paintSurfaceTexture(look));
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.flipY = false;
-    texture.anisotropy = 8;
-    texture.needsUpdate = true;
-    // The surface map gives colour and shape at half-metre detail. A repeating grain, laid over
-    // it at two scales so the repeat never shows, gives the turf texture up close.
-    const grain = grainTexture();
+    // Four ground textures from the studio's set (art/source/ground), mixed by a map of which
+    // surface is where. The map's fourth channel carries light and dark: mowing stripes and
+    // broad patches of wear. A faint large-scale mottle hides the textures' repeat.
+    const map = this.surfaceMap();
+    const layer = (ground: GroundLayer) =>
+      textureNode(groundTile(ground.tile), uvNode().mul(width / ground.metres)).rgb.mul(colorNode(new THREE.Color(ground.tint)));
+    const weights = textureNode(map, uvNode());
+    const sandWeight = weights.r.add(weights.g).add(weights.b).oneMinus().clamp();
+    const mottle = textureNode(grainTexture(), uvNode().mul(width / 47)).g.mul(0.24).add(0.88);
     const material = new THREE.MeshLambertNodeMaterial();
-    const fine = textureNode(grain, uvNode().mul(width / 3.2)).r;
-    const broad = textureNode(grain, uvNode().mul(width / 41)).g;
-    material.colorNode = textureNode(texture, uvNode()).mul(fine.mul(0.5).add(0.75)).mul(broad.mul(0.3).add(0.85));
+    material.colorNode = vec4(
+      layer(look.ground.rough)
+        .mul(weights.r)
+        .add(layer(look.ground.fairway).mul(weights.g))
+        .add(layer(look.ground.green).mul(weights.b))
+        .add(layer(look.ground.sand).mul(sandWeight))
+        .mul(weights.a.mul(2))
+        .mul(mottle),
+      1,
+    );
     return new THREE.Mesh(geometry, material);
   }
 
   /**
-   * Paints the surface map, two pixels per metre. Each surface is shaded
-   * between a dark and a light natural tone: broad patches of wear, soft
-   * mowing stripes on fairways and greens, ripples in sand. Edges between
-   * surfaces are blended.
+   * The surface map, two texels per metre. Red, green and blue say how much of
+   * the rough, fairway and green textures to show (what is left over is sand);
+   * alpha is a brightness, one half meaning unchanged. Edges between surfaces
+   * are blended across a metre.
    */
-  private paintSurfaceTexture(look: BiomeLook): HTMLCanvasElement {
+  private surfaceMap(): THREE.DataTexture {
     const c = this.terrain.course;
     const scale = 2;
     const w = c.surfaceCols * scale;
     const h = c.surfaceRows * scale;
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return canvas;
-    const image = ctx.createImageData(w, h);
-    const data = image.data;
+    const data = new Uint8Array(w * h * 4);
     const hash = (i: number, j: number): number => {
       let n = Math.imul(i, 374761393) ^ Math.imul(j, 668265263);
       n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -423,22 +434,29 @@ export class SceneView {
       const bottom = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * sx;
       return top + (bottom - top) * sz;
     };
-    const smooth = (t: number): number => 0.5 + 0.5 * Math.sin(t * Math.PI * 2);
-    const shade = (surface: number, mx: number, mz: number): number => {
-      if (surface === SURFACE.FAIRWAY) return 0.36 + smooth((mx + mz) / 14) * 0.26 + (blotch(mx, mz, 11) - 0.5) * 0.24;
-      if (surface === SURFACE.GREEN) return 0.44 + smooth((mx - mz) / 6) * 0.16 + (blotch(mx, mz, 8) - 0.5) * 0.14;
-      if (surface === SURFACE.SAND) return 0.5 + Math.sin((mx + blotch(mx, mz, 6) * 5) * 1.6) * 0.1 + (blotch(mx, mz, 14) - 0.5) * 0.4;
-      if (surface === SURFACE.WATER) return 0.3 + blotch(mx, mz, 5) * 0.4;
-      if (surface === SURFACE.ROUGH || surface === SURFACE.OB) return 0.15 + blotch(mx, mz, 9) * 0.5 + blotch(mx, mz, 2.5) * 0.25;
-      return 0.42 + blotch(mx, mz, 7) * 0.28;
-    };
-    const rgb: [number, number, number] = [0, 0, 0];
+    const stripe = (t: number): number => Math.sin(t * Math.PI * 2);
+    // [rough, fairway, green, brightness] for one surface at one spot.
+    const out: [number, number, number, number] = [0, 0, 0, 0];
     const add = (surface: number, mx: number, mz: number, weight: number): void => {
-      const pair = look.tones[surface] ?? look.tones[SURFACE.ROUGH]!;
-      const t = Math.min(1, Math.max(0, shade(surface, mx, mz)));
-      rgb[0] += (pair[0][0] + (pair[1][0] - pair[0][0]) * t) * weight;
-      rgb[1] += (pair[0][1] + (pair[1][1] - pair[0][1]) * t) * weight;
-      rgb[2] += (pair[0][2] + (pair[1][2] - pair[0][2]) * t) * weight;
+      let layer = 3;
+      let shade = 0.5;
+      if (surface === SURFACE.FAIRWAY) {
+        layer = 1;
+        shade = 0.5 + stripe((mx + mz) / 14) * 0.07 + (blotch(mx, mz, 11) - 0.5) * 0.08;
+      } else if (surface === SURFACE.TEE || surface === SURFACE.FRINGE) {
+        layer = 1;
+        shade = (surface === SURFACE.TEE ? 0.56 : 0.47) + (blotch(mx, mz, 7) - 0.5) * 0.06;
+      } else if (surface === SURFACE.GREEN) {
+        layer = 2;
+        shade = 0.52 + stripe((mx - mz) / 6) * 0.04 + (blotch(mx, mz, 8) - 0.5) * 0.05;
+      } else if (surface === SURFACE.SAND) {
+        shade = 0.5 + (blotch(mx, mz, 14) - 0.5) * 0.1;
+      } else {
+        layer = 0;
+        shade = (surface === SURFACE.OB ? 0.4 : surface === SURFACE.WATER ? 0.34 : 0.48) + (blotch(mx, mz, 9) - 0.5) * 0.16;
+      }
+      if (layer < 3) out[layer]! += weight;
+      out[3] += shade * weight;
     };
     const at = (i: number, j: number): number =>
       c.surfaces[Math.min(c.surfaceRows - 1, Math.max(0, j)) * c.surfaceCols + Math.min(c.surfaceCols - 1, Math.max(0, i))] ?? SURFACE.ROUGH;
@@ -446,7 +464,6 @@ export class SceneView {
       for (let x = 0; x < w; x++) {
         const mx = (x + 0.5) / scale;
         const mz = (y + 0.5) / scale;
-        // Blend the four nearest surface cells so edges between surfaces are soft, not stepped.
         const i0 = Math.floor(mx - 0.5);
         const j0 = Math.floor(mz - 0.5);
         const tx = mx - 0.5 - i0;
@@ -455,7 +472,7 @@ export class SceneView {
         const s10 = at(i0 + 1, j0);
         const s01 = at(i0, j0 + 1);
         const s11 = at(i0 + 1, j0 + 1);
-        rgb[0] = rgb[1] = rgb[2] = 0;
+        out[0] = out[1] = out[2] = out[3] = 0;
         if (s00 === s10 && s00 === s01 && s00 === s11) add(s00, mx, mz, 1);
         else {
           add(s00, mx, mz, (1 - tx) * (1 - tz));
@@ -464,18 +481,26 @@ export class SceneView {
           add(s11, mx, mz, tx * tz);
         }
         const k = (y * w + x) * 4;
-        data[k] = rgb[0];
-        data[k + 1] = rgb[1];
-        data[k + 2] = rgb[2];
-        data[k + 3] = 255;
+        data[k] = Math.round(out[0] * 255);
+        data[k + 1] = Math.round(out[1] * 255);
+        data[k + 2] = Math.round(out[2] * 255);
+        data[k + 3] = Math.round(Math.min(1, Math.max(0, out[3])) * 255);
       }
     }
-    ctx.putImageData(image, 0, 0);
-    return canvas;
+    const texture = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+    return texture;
   }
 
   private buildWater(look: BiomeLook, group: THREE.Group): void {
-    const material = new THREE.MeshPhongMaterial({ color: look.water, specular: 0xffffff, shininess: 120, transparent: true, opacity: 0.9, depthWrite: false });
+    const map = groundTile("water").clone();
+    map.repeat.set(5, 5);
+    map.needsUpdate = true;
+    const material = new THREE.MeshPhongMaterial({ map, color: new THREE.Color(look.water).lerp(new THREE.Color(0xffffff), 0.75), specular: 0xffffff, shininess: 120, transparent: true, opacity: 0.94, depthWrite: false });
     for (const pond of this.terrain.course.ponds) {
       const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), material);
       mesh.scale.set(pond.rx * 1.08, 1, pond.rz * 1.08);
@@ -928,6 +953,38 @@ function softDiscTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas);
 }
 
+const GROUND_TILES = {
+  roughGrass: roughGrassTile,
+  lightFairway: lightFairwayTile,
+  puttingGreen: puttingGreenTile,
+  bunkerSand: bunkerSandTile,
+  dyingGrass: dyingGrassTile,
+  healthyGrass: healthyGrassTile,
+  deadGrass: deadGrassTile,
+  water: waterTile,
+};
+type GroundTile = keyof typeof GROUND_TILES;
+/** One ground texture in use: which tile, a colour to multiply it by, and how many metres one repeat covers. */
+interface GroundLayer {
+  tile: GroundTile;
+  tint: number;
+  metres: number;
+}
+const loadedTiles = new Map<GroundTile, THREE.Texture>();
+
+/** A ground texture from the studio's set, loaded once and repeated across the course. */
+function groundTile(tile: GroundTile): THREE.Texture {
+  let texture = loadedTiles.get(tile);
+  if (!texture) {
+    texture = new THREE.TextureLoader().load(GROUND_TILES[tile]);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 8;
+    loadedTiles.set(tile, texture);
+  }
+  return texture;
+}
+
 type SceneryShape = "oak" | "pine" | "cactus" | "bush" | "rock";
 
 /** One piece of a scenery model: a shape, where it sits, and its colour (darker toward its underside). */
@@ -1019,6 +1076,8 @@ interface BiomeLook {
   /** Dark and light tone for each surface, indexed by SURFACE id. */
   tones: Record<number, [Tone, Tone]>;
   horizon: HorizonStyle;
+  /** Ground textures for rough, fairway (also tees and fringes), greens and sand. */
+  ground: { rough: GroundLayer; fairway: GroundLayer; green: GroundLayer; sand: GroundLayer };
   /** Scenery models: how tall each stands relative to the course's tree heights, and how wide a shadow it throws. */
   scenery: { shape: SceneryShape; height: number; shade: number }[];
 }
@@ -1045,6 +1104,12 @@ const LOOKS: Record<string, BiomeLook> = {
       [SURFACE.OB]: [[26, 62, 32], [44, 86, 44]],
     },
     horizon: { far: [[96, 120, 176], [134, 158, 206]], near: [[28, 78, 46], [48, 106, 58]], farHeight: 0.85, farPeaks: 5, nearHeight: 1, mesas: false },
+    ground: {
+      rough: { tile: "roughGrass", tint: 0xffffff, metres: 5 },
+      fairway: { tile: "lightFairway", tint: 0xb4c8ac, metres: 4 },
+      green: { tile: "puttingGreen", tint: 0xffffff, metres: 3 },
+      sand: { tile: "bunkerSand", tint: 0xffffff, metres: 4 },
+    },
     scenery: [
       { shape: "oak", height: 1.15, shade: 0.5 },
       { shape: "pine", height: 1.3, shade: 0.32 },
@@ -1072,6 +1137,12 @@ const LOOKS: Record<string, BiomeLook> = {
       [SURFACE.OB]: [[120, 110, 68], [162, 148, 94]],
     },
     horizon: { far: [[110, 128, 150], [140, 156, 174]], near: [[150, 138, 92], [188, 174, 118]], farHeight: 0.3, farPeaks: 4, nearHeight: 0.7, mesas: false },
+    ground: {
+      rough: { tile: "dyingGrass", tint: 0xffffff, metres: 6 },
+      fairway: { tile: "healthyGrass", tint: 0xffffff, metres: 5 },
+      green: { tile: "puttingGreen", tint: 0xffffff, metres: 3 },
+      sand: { tile: "bunkerSand", tint: 0xffffff, metres: 4 },
+    },
     scenery: [{ shape: "bush", height: 0.3, shade: 0.6 }],
   },
   // Ribbons of green through red-orange sand, mesas on the horizon, hard bright light.
@@ -1095,6 +1166,12 @@ const LOOKS: Record<string, BiomeLook> = {
       [SURFACE.OB]: [[176, 130, 90], [212, 170, 120]],
     },
     horizon: { far: [[150, 82, 58], [200, 122, 84]], near: [[168, 124, 84], [206, 162, 112]], farHeight: 0.9, farPeaks: 6, nearHeight: 0.5, mesas: true },
+    ground: {
+      rough: { tile: "bunkerSand", tint: 0xe8b89c, metres: 6 },
+      fairway: { tile: "lightFairway", tint: 0xb4c8ac, metres: 4 },
+      green: { tile: "puttingGreen", tint: 0xffffff, metres: 3 },
+      sand: { tile: "bunkerSand", tint: 0xffffff, metres: 4 },
+    },
     scenery: [
       { shape: "cactus", height: 0.6, shade: 0.14 },
       { shape: "bush", height: 0.22, shade: 0.6 },
