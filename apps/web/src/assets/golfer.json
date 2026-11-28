@@ -1,0 +1,161 @@
+{
+  "cellWidth": 176,
+  "cellHeight": 144,
+  "anchorX": 64,
+  "metresPerPixel": 0.017788461538461538,
+  "ballOffsetMetres": 1.1082211538461537,
+  "frames": [
+    {
+      "index": 0,
+      "row": 0,
+      "col": 0,
+      "width": 84,
+      "height": 104,
+      "feetX": 17.7
+    },
+    {
+      "index": 1,
+      "row": 0,
+      "col": 1,
+      "width": 84,
+      "height": 104,
+      "feetX": 17.7
+    },
+    {
+      "index": 2,
+      "row": 0,
+      "col": 2,
+      "width": 84,
+      "height": 104,
+      "feetX": 17.5
+    },
+    {
+      "index": 3,
+      "row": 1,
+      "col": 0,
+      "width": 56,
+      "height": 106,
+      "feetX": 22.3
+    },
+    {
+      "index": 4,
+      "row": 1,
+      "col": 1,
+      "width": 73,
+      "height": 115,
+      "feetX": 47.8
+    },
+    {
+      "index": 5,
+      "row": 1,
+      "col": 2,
+      "width": 154,
+      "height": 107,
+      "feetX": 74.1
+    },
+    {
+      "index": 6,
+      "row": 1,
+      "col": 3,
+      "width": 48,
+      "height": 93,
+      "feetX": 19.8
+    },
+    {
+      "index": 7,
+      "row": 2,
+      "col": 0,
+      "width": 91,
+      "height": 95,
+      "feetX": 22.1
+    },
+    {
+      "index": 8,
+      "row": 2,
+      "col": 1,
+      "width": 111,
+      "height": 95,
+      "feetX": 50.5
+    },
+    {
+      "index": 9,
+      "row": 2,
+      "col": 2,
+      "width": 113,
+      "height": 95,
+      "feetX": 55.7
+    },
+    {
+      "index": 10,
+      "row": 2,
+      "col": 3,
+      "width": 87,
+      "height": 95,
+      "feetX": 21.3
+    },
+    {
+      "index": 11,
+      "row": 3,
+      "col": 0,
+      "width": 125,
+      "height": 99,
+      "feetX": 41.8
+    },
+    {
+      "index": 12,
+      "row": 3,
+      "col": 1,
+      "width": 126,
+      "height": 99,
+      "feetX": 41.9
+    },
+    {
+      "index": 13,
+      "row": 3,
+      "col": 2,
+      "width": 131,
+      "height": 99,
+      "feetX": 43.9
+    },
+    {
+      "index": 14,
+      "row": 3,
+      "col": 3,
+      "width": 131,
+      "height": 99,
+      "feetX": 43.4
+    },
+    {
+      "index": 15,
+      "row": 4,
+      "col": 0,
+      "width": 90,
+      "height": 101,
+      "feetX": 61.7
+    },
+    {
+      "index": 16,
+      "row": 4,
+      "col": 1,
+      "width": 86,
+      "height": 103,
+      "feetX": 65.3
+    },
+    {
+      "index": 17,
+      "row": 4,
+      "col": 2,
+      "width": 80,
+      "height": 96,
+      "feetX": 27.4
+    },
+    {
+      "index": 18,
+      "row": 4,
+      "col": 3,
+      "width": 65,
+      "height": 99,
+      "feetX": 45.9
+    }
+  ]
+}

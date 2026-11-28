@@ -2,11 +2,11 @@
 
 ## Unreleased
 
-### 3D golfer
+### Sprite golfer
 
-- The golfer is now the creative director's 3D character, from four posed models (address, backswing, impact, celebration), each reduced from about 1.3 million triangles to 8,000 with a 512-pixel texture.
-- New pipeline: `tools/convert_golfer.mjs` (read, weld, simplify) and `tools/normalise_golfer.py` (common scale by leg length, feet on the origin, ball under the club head).
-- A sprite version of the same character was built first from the supplied sprite sheet and then superseded; its tool and source sheet are kept for reference.
+- The golfer is a sprite cut from the sheet the creative director supplied: address, two backswing frames, downswing, impact, follow-through, finish, four on-fire frames, a fist pump for birdies and a walk-off otherwise.
+- `tools/slice_golfer.py` builds the atlas from `art/source/golfer-sheet.jpg`; colours are lifted to match the brighter second version of the sheet.
+- A 3D version from four supplied pose models was built and then reverted at the creative director's request. Its reduced meshes and tools are kept under `art/golfer3d/` and `tools/` but are not part of the game.
 
 ### In-air spin; screen effects removed
 
