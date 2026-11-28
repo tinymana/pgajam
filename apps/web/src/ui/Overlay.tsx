@@ -232,7 +232,7 @@ function Play({ hud }: { hud: HudState }) {
           <b>{hud.holeYards}</b> YDS
         </span>
         <span className="plate__stroke">
-          SHOT <b>{hud.strokes + 1}</b>
+          {hud.phase === "holeOut" ? "SHOTS" : "SHOT"} <b>{hud.phase === "holeOut" ? hud.strokes : hud.strokes + 1}</b>
         </span>
       </div>
       <div className="plate plate--wind">
