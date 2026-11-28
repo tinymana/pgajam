@@ -218,8 +218,8 @@ export class Game {
   private spinX = 0;
   private spinY = 0;
   private topView = false;
-  /** Controls list: shown until the first swing, then only when asked for with H. */
-  private help = true;
+  /** Controls list: hidden unless asked for with H, to keep the screen clear. */
+  private help = false;
   /** Hole flyover in progress: metres travelled along the hole, and the hole's remaining length. */
   private flyover: { travelled: number; length: number; hold: number } | null = null;
   private clubIndex = 0;

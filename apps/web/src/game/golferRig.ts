@@ -193,7 +193,19 @@ export class GolferRig {
     let pose: Pose;
     if (mood === "celebrate") pose = POSES.celebrate;
     else if (mood === "walk") pose = blend(this.address, POSES.celebrate, 0.25);
-    else if (swing <= 0) pose = blend(this.address, POSES.top, ease(Math.min(1, -swing)));
+    else if (this.club === "putter") {
+      // A putt is a pendulum: the hands and putter rock back and through, the body stays still.
+      const t = Math.max(-1, Math.min(1, swing));
+      const a = this.address;
+      const rock = t < 0 ? -0.13 * ease(-t) : 0.16 * ease(t);
+      pose = {
+        ...a,
+        spine: [a.spine[0] ?? 0, rock * 45, 0],
+        handL: [(a.handL[0] ?? 0) + rock, a.handL[1] ?? 0, a.handL[2] ?? 0],
+        handR: [(a.handR[0] ?? 0) + rock, a.handR[1] ?? 0, a.handR[2] ?? 0],
+        club: [rock * 1.7, a.club[1] ?? -1, a.club[2] ?? 0],
+      };
+    } else if (swing <= 0) pose = blend(this.address, POSES.top, ease(Math.min(1, -swing)));
     else if (swing < 0.45) pose = blend(this.address, POSES.through, ease(swing / 0.45));
     else pose = blend(POSES.through, POSES.finish, ease(Math.min(1, (swing - 0.45) / 0.55)));
     this.solve(pose);

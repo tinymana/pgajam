@@ -21,6 +21,8 @@
 - **Shot shape before the swing:** Left and Right step draw and fade (three steps each way) before the swing; roll and spin are in-air taps only. Hold-to-shape during the swing is removed.
 - **Studio crowd:** fifteen 3D spectator models replace the flat crowd, instanced around greens and tees, facing play, jumping when excited.
 - **Golfer texture:** the studio's own texture, unpainted (the painted-outfit test is kept in `art/props/body_painted_test.jpg`).
+- **Minimal HUD:** no portrait in play, no shot-result banner, controls list hidden until H, soft clutch vignette.
+- **Golfer fixes:** club held in the palm; driver head lies flat; head rests behind the ball; pendulum putting stroke; smaller ball. Pin re-centred on its cup (it was 18 cm off) and drawn larger with distance.
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.

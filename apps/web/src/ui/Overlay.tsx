@@ -336,7 +336,6 @@ function Play({ hud }: { hud: HudState }) {
         </>
       )}
       {hud.stamp && <img key={hud.stamp} className="stamp" src={hud.stamp === "perfect" ? perfectStamp : whoopsStamp} alt={hud.stamp === "perfect" ? "Perfect!" : "Whoops!"} />}
-      {hud.ticker && hud.phase !== "holeOut" && <div className="ticker">{hud.ticker}</div>}
       {hud.phase === "flight" && (hud.airSpinOpen || hud.airSpin !== 0) && (
         <div className={`airspin${hud.airSpinOpen ? " airspin--open" : ""}${hud.airSpin > 0 ? " airspin--back" : hud.airSpin < 0 ? " airspin--roll" : ""}`}>
           <span className="airspin__label">{hud.airSpin > 0 ? "SPIN BACK" : hud.airSpin < 0 ? "ROLL" : "IN THE AIR"}</span>

@@ -360,3 +360,8 @@
 .momentum { border-radius: 999px; border-width: 2px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); font-style: italic; font-weight: 800; }
 .dots__track i, .dots__track span { border-radius: 3px; }
 @media (prefers-reduced-motion: reduce) { .menu__item { transition: none; } }
+
+/* Minimal HUD: the clutch moment is a soft vignette, and the controls prompt is a quiet chip. */
+.clutch { background: radial-gradient(ellipse at 50% 55%, transparent 45%, rgba(0, 0, 0, 0.45) 100%); animation: none; }
+.help-tip { opacity: 0.6; }
+.help { bottom: clamp(120px, 20vh, 190px); }
