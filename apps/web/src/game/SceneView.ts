@@ -21,7 +21,7 @@ import { drawCrowdStrip, drawHorizonStrip, drawOakSprite, drawPineSprite } from 
  * director found the stipple read as screen static.
  */
 /** The golfer is drawn a little larger than life so he reads at arcade resolution. */
-const GOLFER_SCALE = 1.2;
+const GOLFER_SCALE = 1.3;
 type Pose = "idle" | "backswing" | "impact" | "celebration";
 /** The studio's 3D golfer: one model per pose, reduced by tools/convert_golfer.mjs and tools/normalise_golfer.py. */
 const POSES: Record<Pose, { mesh: string; skin: string }> = {
@@ -465,7 +465,7 @@ export class SceneView {
     for (const pose of Object.keys(POSES) as Pose[]) {
       const texture = loader.load(POSES[pose].skin);
       texture.colorSpace = THREE.SRGBColorSpace;
-      const material = new THREE.MeshLambertMaterial({ map: texture, emissive: 0x1a1a1a });
+      const material = new THREE.MeshLambertMaterial({ map: texture, emissive: 0x3a3a3a });
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
       mesh.visible = false;
       mesh.frustumCulled = false;
@@ -527,7 +527,7 @@ export class SceneView {
     for (const mesh of Object.values(this.poses)) {
       const material = mesh?.material as THREE.MeshLambertMaterial | undefined;
       material?.color.setHex(on ? 0xffb070 : 0xffffff);
-      material?.emissive.setHex(on ? 0x7a2a00 : 0x1a1a1a);
+      material?.emissive.setHex(on ? 0x7a2a00 : 0x3a3a3a);
     }
   }
 
