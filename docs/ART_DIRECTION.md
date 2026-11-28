@@ -27,9 +27,11 @@ A 3D version of the same character was tried, from four posed models the creativ
 
 The sheet's "PGA JAM" title art is not used in the game. The title remains open under D-15.
 
-## Open direction
+## Scenery
 
-The creative director has since said the look is still too cartoony and wants it closer to a classic arcade golf cabinet: photo-sourced textures, photographic trees and a realistically proportioned, filmed golfer. That pass has not been started. It needs a decision on head size and, for the full effect, supplied footage and photographs. Until then the rules above describe what is built, not the final target.
+Following the "too cartoony" note, the scenery was redrawn toward a more natural look to sit beside the golfer sprite: muted, real-turf palettes; grainy ground textures with soft mowing lines instead of bold checks; trees, cacti, scrub and rocks shaded in four or five tones with dark-green outlines; cumulus clouds; a more detailed crowd. Each biome has its own palette, light, horizon and vegetation. It is all still drawn in code. Photographed or generated art in the golfer's style, cut the same way as the golfer sheet, would be the next step up.
+
+The title screen is the creative director's painted art, which is a different, smoother style from the in-game pixel look.
 
 ## Not yet done
 

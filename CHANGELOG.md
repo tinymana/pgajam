@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Phase 2 — Procedural courses, title screen, scenery pass
+
+- **Generator:** `generateCourse(seed, biome)` builds a validated nine-hole course in three loops. Holes are routed, hazards are placed at landing zones and around greens, ponds are carries or lateral trouble, sloped pins are repaired, and every loop is test-played by two scripted golfers before it is accepted.
+- **Biomes:** parkland, links and desert, differing in trees, water, bunkers, wind, air density and what lies off the fairway.
+- **Mystery Course and Course Vault:** generate a new course (with a progress screen) or replay a saved one; play 3, 6 or 9 holes; best scores kept per length. The vault stores the recipe, not the terrain (see `docs/PROCEDURAL_GENERATION.md`).
+- **Title screen:** the creative director's title art, with live hotspots over its painted menu. Multiplayer and Options are placeholders.
+- **Scenery pass:** natural palettes per biome, redrawn trees, cacti, scrub, rocks, clouds and crowd, grainier ground textures, biome-specific horizons and light.
+- **Engine:** course builder speed-up (results unchanged), desert waste, biome on course data, short-hitter option for the bot. New `m3` determinism corpus; `m0`–`m2` unchanged.
+
 ### Sprite golfer
 
 - The golfer is a sprite cut from the sheet the creative director supplied: address, two backswing frames, downswing, impact, follow-through, finish, four on-fire frames, a fist pump for birdies and a walk-off otherwise.

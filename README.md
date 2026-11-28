@@ -9,9 +9,11 @@ Browser-based 3D arcade golf from Tiny Mana Studios. Real golf underneath, outra
 
 ## Status
 
-Phase 1 playable demo: a three-hole Quick Play round on Mana Springs (par 4, par 3, par 5) with the full golf engine underneath and a first pass of the arcade presentation on top.
+Playable in the browser: the built-in three-hole course (Mana Springs), plus **Mystery Course**, which generates a new validated nine-hole course in one of three biomes, and the **Course Vault** to replay them. Rounds are 3, 6 or 9 holes.
 
-Still to do in Phase 1: server-side shot verification, and tuning how the swing feels.
+Not built yet: server-side shot verification, accounts, multiplayer.
+
+How courses are generated: [`docs/PROCEDURAL_GENERATION.md`](docs/PROCEDURAL_GENERATION.md).
 
 Engine reference and calibration results: [`docs/GOLF_ENGINE.md`](docs/GOLF_ENGINE.md).
 

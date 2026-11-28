@@ -1469,7 +1469,7 @@ export class Game {
     const short = onGreen || club.putter || toPinM < 27;
     const rise = ready && hole ? this.terrain.height(hole.pin.x, hole.pin.z) - this.terrain.height(this.ball.x, this.ball.z) : 0;
     const riseText =
-      Math.abs(rise) < 0.15 ? "LEVEL" : `${rise > 0 ? "UP" : "DOWN"} ${short ? `${Math.abs(feet(rise)).toFixed(1)} FT` : `${Math.abs(yards(rise)).toFixed(0)} YDS`}`;
+      Math.abs(rise) < (short ? 0.15 : 0.46) ? "LEVEL" : `${rise > 0 ? "UP" : "DOWN"} ${short ? `${Math.abs(feet(rise)).toFixed(1)} FT` : `${Math.abs(yards(rise)).toFixed(0)} YDS`}`;
     const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.stage !== "idle" ? this.meter.power : 0;
     const swinging = this.tracker.stage !== "idle" || this.meter.stage !== "idle";
     const powerReadout = !swinging

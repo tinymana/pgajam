@@ -20,6 +20,7 @@ Background for each item is in `docs/TECHNICAL_ASSESSMENT.md` (TA) or `docs/PHAS
 | D-13 | Arcade exaggeration: should drives fly real-world distances or further? | Start at real distances, add a named multiplier during feel-tuning. | Phase 1, M6 | P1 §4.4 |
 | D-14 | Which aim aids (aim line, carry arc, slope grid) are shown in competitive modes. | Defer until the prototype is playable. | Phase 3 | P1 §7 |
 | D-15 | Shipped game title and public naming, independent of the working names used internally. | Needs an original title and a proper legal check before anything is public. | Before any public release | TA §3.9 |
+| D-18 | The title art and menu use the name "PGA JAM". "PGA" is a trademark of an existing golf organisation, and the name echoes a licensed sports-game title. | Fine for private development. Before anything public, either obtain a licence or rename; the title art would need regenerating. | Before any public release | D-15 |
 | D-16 | Art direction: 16-bit arcade (low-res pixels, dither, sprites, bitmap font) instead of the master prompt's "Dreamcast-era, modernised" 3D. | Confirm, since it contradicts §16 of the master prompt. Rules are in `docs/ART_DIRECTION.md`. | Now | ART_DIRECTION |
 | D-17 (settled 2026-11-27: sprites from the creative director's sheet, normal proportions; a 3D version was tried and dropped) | How the golfer is made: digitised photos of a real performer, commissioned pixel art, or keep the outlined 3D figure. | Digitised performer is truest to the reference; it needs a shoot and a likeness release. | Phase 3 | ART_DIRECTION |
 
@@ -35,6 +36,9 @@ These were needed to build the Phase 1 demo. Each is easy to change and none is 
 | Swing mapping | Backswing length sets most of the power; forward speed adds up to the last 26% (8% for the putter). | D-06 |
 | Shot shaping | Hold arrow keys after power is set: left draw, right fade, up roll, down spin. Full hold is 3° of face angle and ±40% backspin. | — |
 | In-air spin | Tap Up / Down while the ball is flying, three taps for full roll or spin-back. This is player control after impact, which the master prompt did not anticipate; it stays deterministic because the taps are recorded as shot input and only affect the landing. | — |
+| Loops and round lengths (D-03) | 3 holes: any one loop, player's choice. 6 holes: front and middle. 9 holes: all three. Best scores kept per length. | D-03 |
+| Biomes at Phase 2 (D-09) | Three: parkland, links, desert. | D-09 |
+| Course Vault storage | Recipe only (seed, biome, generator version), in the browser. Full-layout storage waits for the server. | TA §3.5 |
 | Mouse input | Plain click-and-drag by default. Raw pointer-lock input is opt-in (R key): it failed under browser automation and is restricted inside embedded frames. | TA §3.3 |
 | Announcer voice | The browser's built-in speech synthesis as a stand-in. | D-10 |
 | Aim aids | Aim line, landing ring and beacon always shown. | D-14 |
