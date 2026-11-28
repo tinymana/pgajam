@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import type { HudState } from "../src/game/Game";
 
 /**
  * Plays a full three-hole round in a real browser and captures screenshots
@@ -8,28 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
  */
 const SHOTS = "test-results/shots";
 
-interface DebugState {
-  phase: string;
-  isPutter: boolean;
-  holeNumber: number;
-  strokes: number;
-  scores: (number | null)[];
-  momentum: string;
-  initials: string;
-}
-
-declare global {
-  interface Window {
-    __arcadeGolf?: {
-      state(): DebugState;
-      start(initials: string): void;
-      autoShot(): boolean;
-      settle(): void;
-      seek(fraction: number): void;
-      setMomentum(birdies: number): void;
-    };
-  }
-}
+type DebugState = HudState;
 
 const phase = (page: Page): Promise<string> => page.evaluate(() => window.__arcadeGolf?.state().phase ?? "none");
 const state = (page: Page): Promise<DebugState> => page.evaluate(() => window.__arcadeGolf!.state());
