@@ -210,8 +210,8 @@
 }
 
 /* --- Title art with live menu hotspots ------------------------------------------------- */
-.title { position: absolute; inset: 0; display: grid; place-items: center; background: #05030f; text-shadow: none; }
-.title__art { position: relative; width: min(100%, calc(100vh * 1672 / 941)); aspect-ratio: 1672 / 941; background-size: 100% 100%; }
+.title { position: absolute; inset: 0; display: grid; place-items: center; background: #05030f; text-shadow: none; container-type: size; overflow: hidden; }
+.title__art { position: relative; width: min(100%, calc(100vh * 1672 / 941)); width: min(100cqw, calc(100cqh * 1672 / 941)); aspect-ratio: 1672 / 941; background-size: 100% 100%; }
 .title__hot { position: absolute; left: 35.2%; width: 29.6%; height: 4.5%; padding: 0; background: transparent; border: 0; border-radius: 999px; pointer-events: auto; cursor: pointer; }
 .title__hot--on { background: rgba(255, 224, 0, 0.2); box-shadow: 0 0 0 3px var(--gold), 0 0 18px 4px rgba(255, 180, 0, 0.75); animation: hop 0.5s steps(2) infinite; }
 .title__press { position: absolute; left: 32.6%; width: 35%; top: 66.4%; height: 6.4%; border-radius: 999px; box-shadow: 0 0 0 3px #fff, 0 0 26px 8px rgba(255, 200, 0, 0.9); animation: blink 0.8s steps(1) infinite; }

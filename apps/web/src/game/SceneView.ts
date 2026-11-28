@@ -497,9 +497,11 @@ export class SceneView {
   }
 
   private buildWater(look: BiomeLook, group: THREE.Group): void {
-    const map = groundTile("water").clone();
+    // Its own copy of the water texture, so it can repeat at its own rate.
+    const map = new THREE.TextureLoader().load(GROUND_TILES.water);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.repeat.set(5, 5);
-    map.needsUpdate = true;
     const material = new THREE.MeshPhongMaterial({ map, color: new THREE.Color(look.water).lerp(new THREE.Color(0xffffff), 0.75), specular: 0xffffff, shininess: 120, transparent: true, opacity: 0.94, depthWrite: false });
     for (const pond of this.terrain.course.ponds) {
       const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), material);
