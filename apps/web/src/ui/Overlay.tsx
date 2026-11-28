@@ -2,7 +2,10 @@ import type { Attributes } from "../game/career";
 import { FACES, type Face, type Game, type HudState } from "../game/Game";
 import titleArt from "../assets/title.jpg";
 import portraitsUrl from "../assets/portraits.png";
-import windArrow from "../assets/ui/arrow.png";
+import windArrow from "../assets/ui2/arrow.webp";
+import gaugeBlank from "../assets/ui2/circle_blank.webp";
+import gaugeLit from "../assets/ui2/circle_power.webp";
+import fireBadge from "../assets/ui2/fire.webp";
 import perfectStamp from "../assets/ui/perfect.png";
 import whoopsStamp from "../assets/ui/whoops.png";
 import { useStore } from "../game/store";
@@ -201,9 +204,11 @@ function Summary({ hud }: { hud: HudState }) {
 function Momentum({ hud }: { hud: HudState }) {
   if (hud.momentum === "fire")
     return (
-      <div className={`momentum momentum--fire${hud.boostOn ? "" : " momentum--off"}`}>
-        ON FIRE <span className="momentum__pips">{"●".repeat(hud.fireShots)}</span>
-        <small>BIG SWEET SPOT{hud.boostOn ? " · +5 YDS" : ""} · B</small>
+      <div className={`fire-badge${hud.boostOn ? "" : " fire-badge--off"}`}>
+        <img src={fireBadge} alt="On fire" />
+        <div className="fire-badge__note">
+          <span className="momentum__pips">{"●".repeat(hud.fireShots)}</span> BIG SWEET SPOT{hud.boostOn ? " · +5 YDS" : ""} · B
+        </div>
       </div>
     );
   if (hud.momentum === "heating") return <div className="momentum momentum--heating">HEATING UP</div>;
@@ -212,19 +217,28 @@ function Momentum({ hud }: { hud: HudState }) {
   return null;
 }
 
+/**
+ * The studio's round power gauge. The lit ring is uncovered clockwise as power builds, and the
+ * ball in the middle shows where the shot shape is set (left draw, right fade, up roll, down spin).
+ */
 function Meter({ hud }: { hud: HudState }) {
   const usingMeter = hud.meterStage !== "idle";
   const fill = usingMeter ? hud.meterPower : hud.swingBack;
   const active = usingMeter || hud.swingStage !== "idle";
+  const sweep = `conic-gradient(from 225deg, #000 0deg ${Math.round(fill * 270)}deg, transparent ${Math.round(fill * 270)}deg)`;
   return (
-    <div className={`meter${active ? " meter--active" : ""}`}>
-      <div className="meter__label">{hud.swingStage === "forward" ? "SWING!" : "POWER"}</div>
-      <div className="meter__bar">
-        <div className="meter__fill" style={{ height: `${Math.round(fill * 100)}%` }} />
-        {[25, 50, 75].map((tick) => (
-          <i key={tick} style={{ bottom: `${tick}%` }} />
-        ))}
-      </div>
+    <div className={`gauge${active ? " gauge--active" : ""}${hud.shaping ? " gauge--shaping" : ""}`}>
+      <img className="gauge__base" src={gaugeBlank} alt="" />
+      <img className="gauge__lit" src={gaugeLit} alt="" style={{ maskImage: sweep, WebkitMaskImage: sweep }} />
+      {!hud.isPutter && <i className="gauge__dot" style={{ left: `${50 + hud.spinX * 13}%`, top: `${46.5 + hud.spinY * 13}%` }} />}
+      {hud.shaping && (
+        <>
+          <span className="gauge__label gauge__label--t">ROLL</span>
+          <span className="gauge__label gauge__label--b">SPIN</span>
+          <span className="gauge__label gauge__label--l">DRAW</span>
+          <span className="gauge__label gauge__label--r">FADE</span>
+        </>
+      )}
     </div>
   );
 }
@@ -243,22 +257,6 @@ const CONTROLS: [string, string][] = [
   ["M", "SOUND"],
   ["H", "HIDE THIS"],
 ];
-
-/** Shows the shot shape being held on the arrow keys. */
-function ShapeBall({ hud }: { hud: HudState }) {
-  const on = (active: boolean): string => `impact__label${active ? " impact__label--on" : ""}`;
-  return (
-    <div className={`impact${hud.shaping ? " impact--live" : ""}`}>
-      <span className={`${on(hud.spinY < -0.05)} impact__label--t`}>ROLL</span>
-      <span className={`${on(hud.spinY > 0.05)} impact__label--b`}>SPIN</span>
-      <span className={`${on(hud.spinX < -0.05)} impact__label--l`}>DRAW</span>
-      <span className={`${on(hud.spinX > 0.05)} impact__label--r`}>FADE</span>
-      <div className="impact__ball">
-        <i className="impact__dot" style={{ left: `${50 + hud.spinX * 34}%`, top: `${50 + hud.spinY * 34}%` }} />
-      </div>
-    </div>
-  );
-}
 
 function Play({ hud }: { hud: HudState }) {
   const aiming = hud.phase === "aim";
@@ -287,7 +285,7 @@ function Play({ hud }: { hud: HudState }) {
         </span>
       </div>
       <div className="plate plate--wind">
-        <img className="wind__arrow" src={windArrow} alt="" style={{ transform: `rotate(${hud.windRelative + 90}deg)` }} />
+        <img className="wind__arrow" src={windArrow} alt="" style={{ transform: `rotate(${hud.windRelative - 90}deg)` }} />
         <div className="wind__speed">
           <b>{hud.windMph}</b> MPH
         </div>
@@ -309,7 +307,6 @@ function Play({ hud }: { hud: HudState }) {
                 {hud.isPutter ? "ROLL IT" : `CARRY ${hud.clubCarryYards}`} · {hud.lie}
               </div>
             </div>
-            {!hud.isPutter && <ShapeBall hud={hud} />}
             <div className="dock__gap" />
             <div className="plate plate--pin">
               <div className="pin__distance">{hud.toPin}</div>
@@ -322,8 +319,8 @@ function Play({ hud }: { hud: HudState }) {
               {hud.powerReadout && <div className="swingline__read">{hud.powerReadout}</div>}
               {hud.meterStage === "accuracy" && (
                 <div className="accuracy">
-                  <div className={`accuracy__sweet${hud.momentum === "fire" ? " accuracy__sweet--fire" : ""}`} style={{ left: `${50 - hud.sweet * 50}%`, width: `${hud.sweet * 100}%` }} />
-                  <div className="accuracy__mark" style={{ left: `${50 + hud.meterAccuracy * 50}%` }} />
+                  <div className={`accuracy__sweet${hud.momentum === "fire" ? " accuracy__sweet--fire" : ""}`} style={{ left: `${50 - hud.sweet * 44}%`, width: `${hud.sweet * 88}%` }} />
+                  <div className="accuracy__mark" style={{ left: `${50 + hud.meterAccuracy * 44}%` }} />
                 </div>
               )}
               {hud.shaping && <div className="shape-hint blink">HOLD ARROWS: LEFT DRAW · RIGHT FADE · UP ROLL · DOWN SPIN</div>}

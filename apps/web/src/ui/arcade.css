@@ -270,3 +270,24 @@
 .accuracy__sweet { transition: none; }
 .accuracy__sweet--fire { background: linear-gradient(180deg, #ffe000, #ff7a00); box-shadow: 0 0 10px 2px rgba(255, 150, 0, 0.9); }
 .stamp { position: absolute; left: 50%; top: 30%; width: clamp(200px, 30vw, 420px); transform: translateX(-50%); animation: slam 0.2s steps(4) both; pointer-events: none; }
+
+/* --- Studio UI set, second batch (art/source/ui-3d): round power gauge, alignment bar, arrow, fire badge --- */
+.gauge { position: relative; flex: none; width: clamp(96px, 11vw, 168px); aspect-ratio: 1; filter: drop-shadow(4px 5px 0 rgba(0, 0, 0, 0.45)); }
+.gauge img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gauge__dot { position: absolute; width: 7%; aspect-ratio: 1; margin: -3.5% 0 0 -3.5%; border-radius: 50%; background: var(--hot); box-shadow: 0 0 0 2px var(--ink); }
+.gauge--shaping .gauge__dot { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--gold); }
+.gauge__label { position: absolute; font-size: clamp(6px, 0.62vw, 9px); color: var(--gold); white-space: nowrap; }
+.gauge__label--t { top: -12%; left: 50%; transform: translateX(-50%); }
+.gauge__label--b { bottom: -12%; left: 50%; transform: translateX(-50%); }
+.gauge__label--l { left: -4%; top: 46%; transform: translate(-100%, -50%); }
+.gauge__label--r { right: -4%; top: 46%; transform: translate(100%, -50%); }
+.accuracy { width: clamp(260px, 34vw, 460px); height: auto; aspect-ratio: 560 / 90; border: 0; box-shadow: none; background: url("../assets/ui2/horizontal.webp") center / 100% 100% no-repeat; filter: drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.45)); }
+.accuracy__sweet { top: 18%; bottom: 17%; background: rgba(255, 255, 255, 0.28); box-shadow: inset 0 0 0 2px #fff; border-radius: 3px; }
+.accuracy__sweet--fire { background: rgba(255, 170, 0, 0.45); box-shadow: inset 0 0 0 2px #ffe000, 0 0 10px 2px rgba(255, 150, 0, 0.9); }
+.accuracy__mark { top: 6%; bottom: 6%; width: 5px; background: #fff; box-shadow: 0 0 0 2px var(--ink), 0 0 8px 2px rgba(255, 255, 255, 0.8); }
+.wind__arrow { width: clamp(20px, 2.3vw, 34px); }
+.fire-badge { width: clamp(150px, 17vw, 250px); animation: hop 0.36s steps(2) infinite; }
+.fire-badge img { display: block; width: 100%; height: auto; filter: drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.45)); }
+.fire-badge__note { margin-top: -4px; text-align: center; font-size: clamp(6px, 0.62vw, 9px); color: #fff; white-space: nowrap; }
+.fire-badge--off { filter: grayscale(1); animation: none; }
+@media (prefers-reduced-motion: reduce) { .fire-badge { animation: none; } }
