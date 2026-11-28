@@ -45,13 +45,19 @@ interface Pose {
 type PoseName = "address" | "top" | "through" | "finish" | "celebrate";
 const POSES = poseData as Record<PoseName, Pose>;
 
-/** Each club: its model, how long it is drawn, and which end of the model is the head. */
-const CLUBS: Record<ClubKind, { mesh: string; skin: string; length: number; headAtTop: boolean }> = {
-  driver: { mesh: driverMesh, skin: driverSkin, length: 1.14, headAtTop: true },
-  iron: { mesh: ironMesh, skin: ironSkin, length: 1.05, headAtTop: true },
-  wedge: { mesh: wedgeMesh, skin: wedgeSkin, length: 1.02, headAtTop: true },
-  putter: { mesh: putterMesh, skin: putterSkin, length: 1.0, headAtTop: false },
+/**
+ * Each club: its model, how long it is drawn, which end of the model is the head, whether the
+ * head's broad side lies flat on the ground (a driver) or stands facing the target (irons and the
+ * putter), and how far in front of the head's middle the ball sits.
+ */
+const CLUBS: Record<ClubKind, { mesh: string; skin: string; length: number; headAtTop: boolean; flat: boolean; ballAhead: number }> = {
+  driver: { mesh: driverMesh, skin: driverSkin, length: 1.14, headAtTop: true, flat: true, ballAhead: 0.12 },
+  iron: { mesh: ironMesh, skin: ironSkin, length: 1.05, headAtTop: true, flat: false, ballAhead: 0.06 },
+  wedge: { mesh: wedgeMesh, skin: wedgeSkin, length: 1.02, headAtTop: true, flat: false, ballAhead: 0.06 },
+  putter: { mesh: putterMesh, skin: putterSkin, length: 1.0, headAtTop: false, flat: false, ballAhead: 0.07 },
 };
+/** The club is held in the palm, this far beyond the wrist joint. */
+const PALM = 0.085;
 /** How much of the club sticks out above the hands. */
 const BUTT = 0.1;
 const DEG = Math.PI / 180;
@@ -146,8 +152,8 @@ export class GolferRig {
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: skin, side: THREE.DoubleSide }));
       mesh.visible = false;
       mesh.frustumCulled = false;
-      // Drawn half as thick again as life, so the shaft and head still read at game distance.
-      mesh.scale.set(spec.length * 1.5, spec.length, spec.length * 1.5);
+      // Drawn a little thicker than life, so the shaft still reads at game distance.
+      mesh.scale.set(spec.length * 1.2, spec.length, spec.length * 1.2);
       this.clubs[kind] = mesh;
       this.group.add(mesh);
       void loadStatic(spec.mesh).then((geometry) => {
@@ -172,7 +178,8 @@ export class GolferRig {
     const reach = CLUBS[kind].length - BUTT;
     const drop = Math.min(0.985, Math.max(0.2, (this.grip.y - 0.02) / reach));
     this.address = { ...POSES.address, club: [0, -drop, Math.sqrt(1 - drop * drop)] };
-    this.ball.x = this.grip.x;
+    // The head rests just behind the ball, which sits on the target side of it.
+    this.ball.x = this.grip.x + CLUBS[kind].ballAhead;
     this.ball.z = this.grip.z + Math.sqrt(1 - drop * drop) * reach;
     this.last = Number.NaN;
     this.setSwing(0, null);
@@ -271,7 +278,9 @@ export class GolferRig {
       this.rot[t]!.copy(this.rot[f]!);
       this.pos[t]!.copy(REST[t]!).sub(REST[f]!).applyQuaternion(this.rot[f]!).add(this.pos[f]!);
     }
-    this.grip.copy(this.pos[INDEX["LeftHand"]!]!);
+    // The grip sits in the left palm: a little beyond the wrist, along the forearm.
+    const wrist = this.pos[INDEX["LeftHand"]!]!;
+    this.grip.copy(wrist).sub(this.pos[INDEX["LeftForeArm"]!]!).normalize().multiplyScalar(PALM).add(wrist);
     this.clubDir.set(pose.club[0] ?? 0, pose.club[1] ?? -1, pose.club[2] ?? 0).normalize();
   }
 
@@ -280,13 +289,20 @@ export class GolferRig {
     const spec = CLUBS[this.club];
     const mesh = this.clubs[this.club];
     const along = this.v1.copy(this.clubDir);
-    // The head's long side points away from the golfer (his +z), as near as the shaft allows.
-    const away = this.v2.set(0, 0, 1).addScaledVector(along, -along.z);
-    if (away.lengthSq() < 1e-6) away.set(1, 0, 0).addScaledVector(along, -along.x);
-    away.normalize();
     const up = this.v3.copy(along).multiplyScalar(spec.headAtTop ? 1 : -1);
-    const third = this.v4.crossVectors(away, up);
-    this.basis.makeBasis(away, up, third);
+    if (spec.flat) {
+      // A driver's head lies with its broad side up: turn the model's flat side as near to the sky as the shaft allows.
+      const sky = this.v4.set(0, 1, 0).addScaledVector(up, -up.y);
+      if (sky.lengthSq() < 1e-6) sky.set(0, 0, 1).addScaledVector(up, -up.z);
+      sky.normalize();
+      this.basis.makeBasis(this.v2.crossVectors(up, sky), up, sky);
+    } else {
+      // An iron or putter head runs away from the golfer (his +z), its face toward the target.
+      const away = this.v2.set(0, 0, 1).addScaledVector(along, -along.z);
+      if (away.lengthSq() < 1e-6) away.set(1, 0, 0).addScaledVector(along, -along.x);
+      away.normalize();
+      this.basis.makeBasis(away, up, this.v4.crossVectors(away, up));
+    }
     mesh.quaternion.setFromRotationMatrix(this.basis);
     // Models with the head at the top start at the grip; the putter's model starts at its head.
     mesh.position.copy(this.grip).addScaledVector(along, spec.headAtTop ? -BUTT : spec.length - BUTT);

@@ -261,7 +261,6 @@ function Play({ hud }: { hud: HudState }) {
   return (
     <>
       <div className="plate plate--player">
-        <Portrait face={hud.face} small />
         <span className="plate__name">{hud.initials}</span>
         <span className={`plate__score ${hud.totalToPar < 0 ? "under" : hud.totalToPar > 0 ? "over" : ""}`}>{toPar(hud.totalToPar)}</span>
       </div>

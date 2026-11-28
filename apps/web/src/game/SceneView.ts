@@ -84,6 +84,8 @@ export class SceneView {
   private readonly splashRing: THREE.Mesh;
   private splashAge = 99;
   private fire = false;
+  /** Every pin on the course, with the height of the green under it. */
+  private pins: { mesh: THREE.Mesh; ground: number }[] = [];
   /** One instanced mesh per kind of spectator. */
   private crowdKinds: THREE.InstancedMesh[] = [];
   private excitement = 0;
@@ -562,6 +564,7 @@ export class SceneView {
 
   /** The studio's pin and cup in every hole, and a pair of the studio's tee posts either side of every tee. */
   private buildPins(group: THREE.Group): void {
+    this.pins = [];
     const cup = new THREE.MeshBasicMaterial({ color: 0x0a1a0a });
     // Tee posts are colour-coded by par, the way tee boxes are on a real course.
     const posts: Record<number, Prop> = { 3: PROPS.postRed, 4: PROPS.postWhite, 5: PROPS.postBlue };
@@ -572,6 +575,8 @@ export class SceneView {
       // regulation. It is sunk so the cup's rim sits just proud of the green.
       const pin = propMesh(PROPS.pin, PIN_HEIGHT);
       pin.position.set(hole.pin.x, y - PIN_HEIGHT * 0.055, hole.pin.z);
+      (pin.material as THREE.MeshLambertMaterial).emissive.setHex(0x3a3a3a);
+      this.pins.push({ mesh: pin, ground: y });
       const disc = new THREE.Mesh(new THREE.CircleGeometry(PIN_HEIGHT * 0.024, 20).rotateX(-Math.PI / 2), cup);
       disc.position.set(hole.pin.x, y + 0.02, hole.pin.z);
       group.add(pin, disc);
@@ -665,7 +670,7 @@ export class SceneView {
     if (!visible) return;
     // Exaggerate the ball with distance so it stays readable, arcade-style.
     const distance = this.camera.position.distanceTo(this.tmpVec.set(x, y, z));
-    const size = Math.min(0.9, Math.max(0.045, distance * 0.0048));
+    const size = Math.min(0.9, Math.max(0.026, distance * 0.0044));
     this.ball.scale.setScalar(size);
     this.ball.position.set(x, y + size, z);
     const ground = this.terrain.height(x, z);
@@ -829,6 +834,13 @@ export class SceneView {
     // Crowd: two-frame animation. Idle fans shuffle now and then; excited fans jump.
     this.crowdClock += dt;
     this.excitement = Math.max(0, this.excitement - dt * 0.45);
+    // A true-size pin is a hair's width from the fairway. Up close it is life size; further off it
+    // is drawn larger, the way the ball is, so the target can always be seen.
+    for (const pin of this.pins) {
+      const scale = Math.min(5, Math.max(1, this.camera.position.distanceTo(pin.mesh.position) / 28));
+      pin.mesh.scale.setScalar(PIN_HEIGHT * scale);
+      pin.mesh.position.y = pin.ground - PIN_HEIGHT * scale * 0.055;
+    }
     // Excited fans jump, each kind on its own beat.
     this.crowdKinds.forEach((mesh, i) => {
       const hop = this.excitement > 0.05 ? Math.abs(Math.sin(this.crowdClock * (7 + (i % 4)) + i * 1.7)) : 0;
