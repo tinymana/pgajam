@@ -291,3 +291,4 @@
 .fire-badge__note { margin-top: -4px; text-align: center; font-size: clamp(6px, 0.62vw, 9px); color: #fff; white-space: nowrap; }
 .fire-badge--off { filter: grayscale(1); animation: none; }
 @media (prefers-reduced-motion: reduce) { .fire-badge { animation: none; } }
+.gauge { margin: 0 clamp(30px, 3.4vw, 50px) 8px clamp(22px, 2.6vw, 40px); }
