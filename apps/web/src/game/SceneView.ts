@@ -1,4 +1,5 @@
 import { SURFACE, type Terrain } from "@pgajam/engine";
+import { texture as textureNode, uv as uvNode } from "three/tsl";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
 import golferAtlas from "../assets/golfer.json";
@@ -11,16 +12,7 @@ import idleMesh from "../assets/golfer3d/idle.bin?url";
 import idleSkin from "../assets/golfer3d/idle.jpg";
 import impactMesh from "../assets/golfer3d/impact.bin?url";
 import impactSkin from "../assets/golfer3d/impact.jpg";
-import {
-  drawCactusSprite,
-  drawCloudSprite,
-  drawCrowdStrip,
-  drawHorizonStrip,
-  drawOakSprite,
-  drawPineSprite,
-  drawScrubSprite,
-  type HorizonStyle,
-} from "./pixelArt";
+import { drawCloudSprite, drawCrowdStrip, drawHorizonStrip, type HorizonStyle } from "./pixelArt";
 
 /**
  * Everything drawn in 3D. Presentation only: it reads course data and is told
@@ -56,8 +48,8 @@ const FRAME = {
   finish: 17,
   walk: 18,
 } as const;
-/** Target number of rendered lines; the canvas is scaled up from this by a whole number. */
-const TARGET_LINES = 240;
+/** The course is drawn at the screen's own resolution, up to this many device pixels per CSS pixel. */
+const MAX_PIXEL_RATIO = 2;
 const TRAIL_LENGTH = 44;
 const AIM_DOTS = 28;
 
@@ -87,7 +79,7 @@ export class SceneView {
   private modelRig: THREE.Group | undefined;
   private readonly poses: Partial<Record<Pose, THREE.Mesh>> = {};
   private pose: Pose = "idle";
-  private golferStyle: "sprite" | "model" = "sprite";
+  private golferStyle: "sprite" | "model" = "model";
   private golferAt = { x: 0, z: 0, bearing: 0 };
   private mood: "celebrate" | "walk" | null = null;
   private readonly splashRing: THREE.Mesh;
@@ -108,7 +100,7 @@ export class SceneView {
   private readonly onResize = (): void => this.resize();
 
   static async create(canvas: HTMLCanvasElement, terrain: Terrain, forceWebGL: boolean): Promise<SceneView> {
-    const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL });
+    const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL });
     await renderer.init();
     return new SceneView(renderer, canvas, terrain);
   }
@@ -132,8 +124,6 @@ export class SceneView {
       new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false }),
     );
-    this.ball.add(new THREE.Mesh(this.ball.geometry, SceneView.INK).translateZ(0));
-    this.ball.children[0]?.scale.setScalar(1.28);
     scene.add(this.ball, this.ballShadow);
 
     this.trail = new THREE.InstancedMesh(
@@ -177,6 +167,7 @@ export class SceneView {
 
     this.buildGolfer();
     scene.add(this.golfer);
+    this.setGolferStyle("model");
 
     this.camera.position.copy(this.camTarget);
     window.addEventListener("resize", this.onResize);
@@ -384,16 +375,23 @@ export class SceneView {
     const texture = new THREE.CanvasTexture(this.paintSurfaceTexture(look));
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.flipY = false;
-    // Hard-edged texels up close; mipmaps keep the distance from shimmering.
-    texture.magFilter = THREE.NearestFilter;
+    texture.anisotropy = 8;
     texture.needsUpdate = true;
-    return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: texture }));
+    // The surface map gives colour and shape at half-metre detail. A repeating grain, laid over
+    // it at two scales so the repeat never shows, gives the turf texture up close.
+    const grain = grainTexture();
+    const material = new THREE.MeshLambertNodeMaterial();
+    const fine = textureNode(grain, uvNode().mul(width / 3.2)).r;
+    const broad = textureNode(grain, uvNode().mul(width / 41)).g;
+    material.colorNode = textureNode(texture, uvNode()).mul(fine.mul(0.5).add(0.75)).mul(broad.mul(0.3).add(0.85));
+    return new THREE.Mesh(geometry, material);
   }
 
   /**
    * Paints the surface map, two pixels per metre. Each surface is shaded
-   * between a dark and a light natural tone: broad patches of wear, fine
-   * grain, soft mowing stripes on fairways and greens, ripples in sand.
+   * between a dark and a light natural tone: broad patches of wear, soft
+   * mowing stripes on fairways and greens, ripples in sand. Edges between
+   * surfaces are blended.
    */
   private paintSurfaceTexture(look: BiomeLook): HTMLCanvasElement {
     const c = this.terrain.course;
@@ -425,25 +423,50 @@ export class SceneView {
       const bottom = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * sx;
       return top + (bottom - top) * sz;
     };
+    const smooth = (t: number): number => 0.5 + 0.5 * Math.sin(t * Math.PI * 2);
+    const shade = (surface: number, mx: number, mz: number): number => {
+      if (surface === SURFACE.FAIRWAY) return 0.36 + smooth((mx + mz) / 14) * 0.26 + (blotch(mx, mz, 11) - 0.5) * 0.24;
+      if (surface === SURFACE.GREEN) return 0.44 + smooth((mx - mz) / 6) * 0.16 + (blotch(mx, mz, 8) - 0.5) * 0.14;
+      if (surface === SURFACE.SAND) return 0.5 + Math.sin((mx + blotch(mx, mz, 6) * 5) * 1.6) * 0.1 + (blotch(mx, mz, 14) - 0.5) * 0.4;
+      if (surface === SURFACE.WATER) return 0.3 + blotch(mx, mz, 5) * 0.4;
+      if (surface === SURFACE.ROUGH || surface === SURFACE.OB) return 0.15 + blotch(mx, mz, 9) * 0.5 + blotch(mx, mz, 2.5) * 0.25;
+      return 0.42 + blotch(mx, mz, 7) * 0.28;
+    };
+    const rgb: [number, number, number] = [0, 0, 0];
+    const add = (surface: number, mx: number, mz: number, weight: number): void => {
+      const pair = look.tones[surface] ?? look.tones[SURFACE.ROUGH]!;
+      const t = Math.min(1, Math.max(0, shade(surface, mx, mz)));
+      rgb[0] += (pair[0][0] + (pair[1][0] - pair[0][0]) * t) * weight;
+      rgb[1] += (pair[0][1] + (pair[1][1] - pair[0][1]) * t) * weight;
+      rgb[2] += (pair[0][2] + (pair[1][2] - pair[0][2]) * t) * weight;
+    };
+    const at = (i: number, j: number): number =>
+      c.surfaces[Math.min(c.surfaceRows - 1, Math.max(0, j)) * c.surfaceCols + Math.min(c.surfaceCols - 1, Math.max(0, i))] ?? SURFACE.ROUGH;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const surface = c.surfaces[Math.floor(y / scale) * c.surfaceCols + Math.floor(x / scale)] ?? SURFACE.ROUGH;
-        const mx = x / scale;
-        const mz = y / scale;
-        const grain = (hash(x, y) - 0.5) * 0.22;
-        let v: number;
-        if (surface === SURFACE.FAIRWAY) v = (Math.floor((mx + mz) / 7) % 2 === 0 ? 0.62 : 0.4) + (blotch(mx, mz, 11) - 0.5) * 0.3 + grain * 0.6;
-        else if (surface === SURFACE.GREEN) v = (Math.floor((mx - mz) / 3) % 2 === 0 ? 0.6 : 0.46) + (blotch(mx, mz, 8) - 0.5) * 0.18 + grain * 0.4;
-        else if (surface === SURFACE.SAND) v = 0.5 + Math.sin((mx + blotch(mx, mz, 6) * 5) * 1.6) * 0.14 + (blotch(mx, mz, 14) - 0.5) * 0.5 + grain;
-        else if (surface === SURFACE.WATER) v = 0.3 + blotch(mx, mz, 5) * 0.4;
-        else if (surface === SURFACE.ROUGH || surface === SURFACE.OB) v = 0.1 + blotch(mx, mz, 9) * 0.55 + blotch(mx, mz, 2.5) * 0.3 + grain;
-        else v = 0.4 + blotch(mx, mz, 7) * 0.3 + grain * 0.6;
-        const pair = look.tones[surface] ?? look.tones[SURFACE.ROUGH]!;
-        const t = Math.min(1, Math.max(0, v));
+        const mx = (x + 0.5) / scale;
+        const mz = (y + 0.5) / scale;
+        // Blend the four nearest surface cells so edges between surfaces are soft, not stepped.
+        const i0 = Math.floor(mx - 0.5);
+        const j0 = Math.floor(mz - 0.5);
+        const tx = mx - 0.5 - i0;
+        const tz = mz - 0.5 - j0;
+        const s00 = at(i0, j0);
+        const s10 = at(i0 + 1, j0);
+        const s01 = at(i0, j0 + 1);
+        const s11 = at(i0 + 1, j0 + 1);
+        rgb[0] = rgb[1] = rgb[2] = 0;
+        if (s00 === s10 && s00 === s01 && s00 === s11) add(s00, mx, mz, 1);
+        else {
+          add(s00, mx, mz, (1 - tx) * (1 - tz));
+          add(s10, mx, mz, tx * (1 - tz));
+          add(s01, mx, mz, (1 - tx) * tz);
+          add(s11, mx, mz, tx * tz);
+        }
         const k = (y * w + x) * 4;
-        data[k] = pair[0][0] + (pair[1][0] - pair[0][0]) * t;
-        data[k + 1] = pair[0][1] + (pair[1][1] - pair[0][1]) * t;
-        data[k + 2] = pair[0][2] + (pair[1][2] - pair[0][2]) * t;
+        data[k] = rgb[0];
+        data[k + 1] = rgb[1];
+        data[k + 2] = rgb[2];
         data[k + 3] = 255;
       }
     }
@@ -452,7 +475,7 @@ export class SceneView {
   }
 
   private buildWater(look: BiomeLook, group: THREE.Group): void {
-    const material = new THREE.MeshBasicMaterial({ color: look.water, transparent: true, opacity: 0.86, depthWrite: false });
+    const material = new THREE.MeshPhongMaterial({ color: look.water, specular: 0xffffff, shininess: 120, transparent: true, opacity: 0.9, depthWrite: false });
     for (const pond of this.terrain.course.ponds) {
       const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), material);
       mesh.scale.set(pond.rx * 1.08, 1, pond.rz * 1.08);
@@ -461,35 +484,49 @@ export class SceneView {
     }
   }
 
-  /** Scenery is cut-out sprites on crossed panels, the way 90s arcade courses drew them. What grows depends on the biome. */
+  /**
+   * Scenery is simple 3D models (stand-ins until the studio's arrive): a few
+   * shapes per biome, instanced across the course with small differences in
+   * size, turn and tone, each with a soft shadow on the ground.
+   */
   private buildScenery(look: BiomeLook, group: THREE.Group): void {
     const trees = this.terrain.course.trees;
-    if (trees.length === 0) return;
-    const kinds = look.scenery();
-    const geometry = crossedPanels();
+    if (trees.length === 0 || look.scenery.length === 0) return;
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
-    kinds.forEach((kind, v) => {
-      const mine = trees.filter((_, i) => i % kinds.length === v);
-      const mesh = new THREE.InstancedMesh(
-        geometry,
-        new THREE.MeshBasicMaterial({ map: pixelTexture(kind.canvas), alphaTest: 0.5, side: THREE.DoubleSide }),
-        mine.length,
-      );
+    const shadows = new THREE.InstancedMesh(
+      new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }),
+      trees.length,
+    );
+    let shadowCount = 0;
+    look.scenery.forEach((kind, v) => {
+      const mine = trees.filter((_, i) => i % look.scenery.length === v);
+      const mesh = new THREE.InstancedMesh(sceneryGeometry(kind.shape), new THREE.MeshLambertMaterial({ vertexColors: true }), mine.length);
       mine.forEach((tree, i) => {
         const height = tree.height * kind.height;
-        q.setFromAxisAngle(up, (i * 2.399) % Math.PI);
-        this.tmpMatrix.compose(
-          new THREE.Vector3(tree.x, this.terrain.height(tree.x, tree.z) + height / 2 - 0.15, tree.z),
-          q,
-          new THREE.Vector3(height * 0.8, height, height * 0.8),
-        );
+        const ground = this.terrain.height(tree.x, tree.z);
+        const wide = height * (0.85 + ((i * 37) % 30) / 100);
+        q.setFromAxisAngle(up, (i * 2.399) % (Math.PI * 2));
+        this.tmpMatrix.compose(new THREE.Vector3(tree.x, ground - 0.15, tree.z), q, new THREE.Vector3(wide, height, wide));
         mesh.setMatrixAt(i, this.tmpMatrix);
+        const tone = 0.82 + ((i * 53) % 36) / 100;
+        mesh.setColorAt(i, this.tmpColor.setRGB(tone, tone, tone * 0.96));
+        // The sun is to the west and a little south, so shadows fall east and north.
+        const reach = wide * kind.shade;
+        this.tmpMatrix.compose(new THREE.Vector3(tree.x + reach * 0.35, ground + 0.07, tree.z - reach * 0.2), q.identity(), new THREE.Vector3(reach, 1, reach * 0.8));
+        shadows.setMatrixAt(shadowCount++, this.tmpMatrix);
       });
       mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.frustumCulled = false;
       group.add(mesh);
     });
+    shadows.count = shadowCount;
+    shadows.instanceMatrix.needsUpdate = true;
+    shadows.frustumCulled = false;
+    shadows.renderOrder = 1;
+    group.add(shadows);
   }
 
   private buildPins(group: THREE.Group): void {
@@ -625,8 +662,6 @@ export class SceneView {
     (this.ballShadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.1, 0.34 - above * 0.004);
   }
   private readonly tmpVec = new THREE.Vector3();
-  /** Inverted-hull outline material: gives 3D pieces the hard black edge of a cut-out sprite. */
-  private static readonly INK = new THREE.MeshBasicMaterial({ color: 0x08080f, side: THREE.BackSide });
 
   setFire(on: boolean): void {
     this.fire = on;
@@ -806,10 +841,8 @@ export class SceneView {
   resize(): void {
     const width = this.canvas.clientWidth || 1;
     const height = this.canvas.clientHeight || 1;
-    // Render small and let the browser scale up with hard pixels (see .stage__canvas in the CSS).
-    const scale = Math.max(1, Math.round(height / TARGET_LINES));
-    this.renderer.setPixelRatio(1);
-    this.renderer.setSize(Math.ceil(width / scale), Math.ceil(height / scale), false);
+    this.renderer.setPixelRatio(Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1));
+    this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
@@ -821,34 +854,154 @@ export class SceneView {
   }
 }
 
-/** A canvas as a hard-pixel texture: no smoothing when magnified. */
+/** A drawn canvas as a texture for backdrop pieces (horizon, clouds, crowd), smoothed when scaled. */
 function pixelTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
   texture.generateMipmaps = false;
   return texture;
 }
 
-/** Two unit panels crossed at right angles, so a flat sprite has volume from any side. */
-function crossedPanels(): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-  for (let panel = 0; panel < 2; panel++) {
-    const base = positions.length / 3;
-    for (const [sx, sy] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] as const) {
-      positions.push(panel === 0 ? sx : 0, sy, panel === 0 ? 0 : sx);
-      uvs.push(sx + 0.5, sy + 0.5);
+/** Repeating turf grain: fine speckle in red, broad mottling in green. Both average about one half. */
+function grainTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const texture = new THREE.CanvasTexture(canvas);
+  if (!ctx) return texture;
+  const image = ctx.createImageData(size, size);
+  const hash = (i: number, j: number, salt: number): number => {
+    let n = Math.imul(i & (size - 1), 374761393) ^ Math.imul(j & (size - 1), 668265263) ^ Math.imul(salt, 362437);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  };
+  // Value noise that wraps at the texture edge, so the tile has no seams.
+  const noise = (x: number, y: number, cell: number, salt: number): number => {
+    const period = size / cell;
+    const fx = x / cell;
+    const fy = y / cell;
+    const i = Math.floor(fx);
+    const j = Math.floor(fy);
+    const tx = fx - i;
+    const ty = fy - j;
+    const sx = tx * tx * (3 - 2 * tx);
+    const sy = ty * ty * (3 - 2 * ty);
+    const g = (a: number, b: number): number => hash(((a % period) + period) % period, ((b % period) + period) % period, salt + cell);
+    const top = g(i, j) + (g(i + 1, j) - g(i, j)) * sx;
+    const bottom = g(i, j + 1) + (g(i + 1, j + 1) - g(i, j + 1)) * sx;
+    return top + (bottom - top) * sy;
+  };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const fine = noise(x, y, 2, 1) * 0.5 + noise(x, y, 4, 2) * 0.3 + noise(x, y, 16, 3) * 0.2;
+      const broad = noise(x, y, 32, 4) * 0.6 + noise(x, y, 64, 5) * 0.4;
+      const k = (y * size + x) * 4;
+      image.data[k] = Math.round(255 * Math.min(1, Math.max(0, 0.5 + (fine - 0.5) * 1.5)));
+      image.data[k + 1] = Math.round(255 * Math.min(1, Math.max(0, 0.5 + (broad - 0.5) * 1.6)));
+      image.data[k + 2] = 128;
+      image.data[k + 3] = 255;
     }
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
-  return geometry;
+  ctx.putImageData(image, 0, 0);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** A soft-edged disc, for shadows on the ground. */
+function softDiscTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const gradient = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
+    gradient.addColorStop(0, "rgba(255,255,255,1)");
+    gradient.addColorStop(0.6, "rgba(255,255,255,0.7)");
+    gradient.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  return new THREE.CanvasTexture(canvas);
+}
+
+type SceneryShape = "oak" | "pine" | "cactus" | "bush" | "rock";
+
+/** One piece of a scenery model: a shape, where it sits, and its colour (darker toward its underside). */
+interface Part {
+  geometry: THREE.BufferGeometry;
+  at: [number, number, number];
+  scale: [number, number, number];
+  color: number;
+}
+
+/** A scenery model one unit tall with its base on the ground, built from a few simple shapes. */
+function sceneryGeometry(shape: SceneryShape): THREE.BufferGeometry {
+  const blob = (): THREE.BufferGeometry => new THREE.IcosahedronGeometry(1, 1);
+  const trunk = (): THREE.BufferGeometry => new THREE.CylinderGeometry(0.7, 1, 1, 7);
+  const cone = (): THREE.BufferGeometry => new THREE.ConeGeometry(1, 1, 9);
+  const parts: Part[] =
+    shape === "oak"
+      ? [
+          { geometry: trunk(), at: [0, 0.2, 0], scale: [0.05, 0.42, 0.05], color: 0x5a4030 },
+          { geometry: blob(), at: [0, 0.62, 0], scale: [0.36, 0.34, 0.36], color: 0x3f8a3a },
+          { geometry: blob(), at: [0.2, 0.52, 0.08], scale: [0.24, 0.22, 0.24], color: 0x357a34 },
+          { geometry: blob(), at: [-0.18, 0.56, -0.12], scale: [0.26, 0.24, 0.26], color: 0x4a9642 },
+          { geometry: blob(), at: [0.02, 0.8, -0.04], scale: [0.22, 0.2, 0.22], color: 0x58a64a },
+        ]
+      : shape === "pine"
+        ? [
+            { geometry: trunk(), at: [0, 0.12, 0], scale: [0.04, 0.26, 0.04], color: 0x4e3a2c },
+            { geometry: cone(), at: [0, 0.4, 0], scale: [0.27, 0.46, 0.27], color: 0x215e36 },
+            { geometry: cone(), at: [0, 0.62, 0], scale: [0.21, 0.4, 0.21], color: 0x2a6e3e },
+            { geometry: cone(), at: [0, 0.82, 0], scale: [0.14, 0.36, 0.14], color: 0x337c46 },
+          ]
+        : shape === "cactus"
+          ? [
+              { geometry: trunk(), at: [0, 0.5, 0], scale: [0.07, 1, 0.07], color: 0x4f8a4c },
+              { geometry: trunk(), at: [0.17, 0.62, 0], scale: [0.045, 0.34, 0.045], color: 0x478044 },
+              { geometry: blob(), at: [0.1, 0.46, 0], scale: [0.1, 0.045, 0.045], color: 0x478044 },
+              { geometry: trunk(), at: [-0.15, 0.5, 0], scale: [0.04, 0.26, 0.04], color: 0x478044 },
+              { geometry: blob(), at: [-0.09, 0.38, 0], scale: [0.09, 0.04, 0.04], color: 0x478044 },
+            ]
+          : shape === "bush"
+            ? [
+                { geometry: blob(), at: [0, 0.4, 0], scale: [0.5, 0.42, 0.5], color: 0x7a8a4a },
+                { geometry: blob(), at: [0.38, 0.3, 0.1], scale: [0.36, 0.3, 0.36], color: 0x6a7c40 },
+                { geometry: blob(), at: [-0.34, 0.34, -0.14], scale: [0.4, 0.34, 0.4], color: 0x889a54 },
+              ]
+            : [
+                { geometry: blob(), at: [0, 0.34, 0], scale: [0.6, 0.42, 0.5], color: 0xa06a48 },
+                { geometry: blob(), at: [0.4, 0.2, 0.2], scale: [0.34, 0.26, 0.3], color: 0x8e5c40 },
+              ];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const colors: number[] = [];
+  const matrix = new THREE.Matrix4();
+  const tint = new THREE.Color();
+  for (const part of parts) {
+    const geometry = part.geometry.toNonIndexed();
+    geometry.applyMatrix4(matrix.compose(new THREE.Vector3(...part.at), new THREE.Quaternion(), new THREE.Vector3(...part.scale)));
+    const position = geometry.getAttribute("position");
+    const normal = geometry.getAttribute("normal");
+    const low = part.at[1] - part.scale[1];
+    for (let i = 0; i < position.count; i++) {
+      positions.push(position.getX(i), position.getY(i), position.getZ(i));
+      normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
+      // Darker underneath, as if the piece shaded itself.
+      const lift = Math.min(1, Math.max(0, (position.getY(i) - low) / (part.scale[1] * 2)));
+      tint.setHex(part.color).multiplyScalar(0.62 + 0.5 * lift);
+      colors.push(tint.r, tint.g, tint.b);
+    }
+  }
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  merged.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  merged.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  return merged;
 }
 
 type Tone = [number, number, number];
@@ -866,8 +1019,8 @@ interface BiomeLook {
   /** Dark and light tone for each surface, indexed by SURFACE id. */
   tones: Record<number, [Tone, Tone]>;
   horizon: HorizonStyle;
-  /** Scenery sprites, and how tall each stands relative to the course's tree heights. */
-  scenery: () => { canvas: HTMLCanvasElement; height: number }[];
+  /** Scenery models: how tall each stands relative to the course's tree heights, and how wide a shadow it throws. */
+  scenery: { shape: SceneryShape; height: number; shade: number }[];
 }
 
 const LOOKS: Record<string, BiomeLook> = {
@@ -892,12 +1045,10 @@ const LOOKS: Record<string, BiomeLook> = {
       [SURFACE.OB]: [[26, 62, 32], [44, 86, 44]],
     },
     horizon: { far: [[96, 120, 176], [134, 158, 206]], near: [[28, 78, 46], [48, 106, 58]], farHeight: 0.85, farPeaks: 5, nearHeight: 1, mesas: false },
-    scenery: () => [
-      { canvas: drawOakSprite(0), height: 1.15 },
-      { canvas: drawPineSprite(0), height: 1.25 },
-      { canvas: drawOakSprite(1), height: 1.05 },
-      { canvas: drawPineSprite(1), height: 1.1 },
-      { canvas: drawOakSprite(4), height: 1.2 },
+    scenery: [
+      { shape: "oak", height: 1.15, shade: 0.5 },
+      { shape: "pine", height: 1.3, shade: 0.32 },
+      { shape: "oak", height: 1.0, shade: 0.5 },
     ],
   },
   // Seaside: pale firm turf, tawny fescue, grey-blue light, the sea all around.
@@ -921,7 +1072,7 @@ const LOOKS: Record<string, BiomeLook> = {
       [SURFACE.OB]: [[120, 110, 68], [162, 148, 94]],
     },
     horizon: { far: [[110, 128, 150], [140, 156, 174]], near: [[150, 138, 92], [188, 174, 118]], farHeight: 0.3, farPeaks: 4, nearHeight: 0.7, mesas: false },
-    scenery: () => [],
+    scenery: [{ shape: "bush", height: 0.3, shade: 0.6 }],
   },
   // Ribbons of green through red-orange sand, mesas on the horizon, hard bright light.
   desert: {
@@ -944,12 +1095,11 @@ const LOOKS: Record<string, BiomeLook> = {
       [SURFACE.OB]: [[176, 130, 90], [212, 170, 120]],
     },
     horizon: { far: [[150, 82, 58], [200, 122, 84]], near: [[168, 124, 84], [206, 162, 112]], farHeight: 0.9, farPeaks: 6, nearHeight: 0.5, mesas: true },
-    scenery: () => [
-      { canvas: drawCactusSprite(0), height: 0.6 },
-      { canvas: drawScrubSprite(0, false), height: 0.45 },
-      { canvas: drawCactusSprite(1), height: 0.5 },
-      { canvas: drawScrubSprite(1, true), height: 0.5 },
-      { canvas: drawScrubSprite(2, false), height: 0.4 },
+    scenery: [
+      { shape: "cactus", height: 0.6, shade: 0.14 },
+      { shape: "bush", height: 0.22, shade: 0.6 },
+      { shape: "rock", height: 0.2, shade: 0.7 },
+      { shape: "cactus", height: 0.45, shade: 0.14 },
     ],
   },
 };

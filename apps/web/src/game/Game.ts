@@ -245,7 +245,7 @@ export class Game {
   private stampUntil = 0;
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
-  private golfer3d = false;
+  private golfer3d = true;
   private reaction: Face | null = null;
   private reactionUntil = 0;
   private clock = 0;
