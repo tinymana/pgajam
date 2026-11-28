@@ -1,0 +1,1051 @@
+import {
+  CLUBS,
+  ENGINE_VERSION,
+  NO_MOMENTUM,
+  Rng,
+  SURFACE,
+  SURFACE_NAMES,
+  applyShot,
+  bearingCdeg,
+  demoCourse,
+  distance,
+  fullCarry,
+  hashString,
+  isIceCold,
+  momentumAfterHole,
+  momentumCarryBonus,
+  momentumLevel,
+  planShot,
+  puttDistance,
+  scoreName,
+  simulateShot,
+  startHole,
+  suggestClub,
+  targetAlong,
+  units,
+  type Club,
+  type Environment,
+  type HoleData,
+  type HoleState,
+  type MomentumLevel,
+  type MomentumState,
+  type Point2,
+  type ShotInput,
+  type ShotResult,
+  type Terrain,
+} from "@pgajam/engine";
+import { AudioKit } from "./audio";
+import { EMPTY_CAREER, attributes, loadCareer, nickname, saveCareer, type Attributes, type CareerStats } from "./career";
+import { pickLine, type LineKind } from "./lines";
+import { SceneView } from "./SceneView";
+import { Store } from "./store";
+import { ClickMeter, SwingTracker, type SwingOutcome } from "./swing";
+
+export type Phase = "loading" | "title" | "initials" | "card" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
+export type Tone = "good" | "bad" | "fire" | "ice" | "big" | "neutral";
+
+export interface Callout {
+  id: number;
+  text: string;
+  tone: Tone;
+}
+
+export interface HudState {
+  phase: Phase;
+  backend: string;
+  engineVersion: string;
+  error: string | null;
+  initials: string;
+  nickname: string;
+  attributes: Attributes;
+  career: CareerStats;
+  courseName: string;
+  roundNumber: number;
+  holeNumber: number;
+  holeCount: number;
+  par: number;
+  holeYards: number;
+  strokes: number;
+  pars: number[];
+  scores: (number | null)[];
+  totalToPar: number;
+  clubName: string;
+  clubCarryYards: number;
+  isPutter: boolean;
+  lie: string;
+  toPin: string;
+  elevation: string;
+  windMph: number;
+  /** Degrees clockwise from "straight ahead" that the wind is blowing toward. 0 = helping. */
+  windRelative: number;
+  swingStage: "idle" | "back" | "forward";
+  swingBack: number;
+  meterStage: "idle" | "power" | "accuracy";
+  meterPower: number;
+  meterAccuracy: number;
+  powerReadout: string;
+  momentum: MomentumLevel;
+  iceCold: boolean;
+  boostOn: boolean;
+  callout: Callout | null;
+  ticker: string | null;
+  clutch: boolean;
+  muted: boolean;
+  holeOutTitle: string;
+  holeOutDetail: string;
+  holeOutTone: Tone;
+}
+
+const { YARD } = units;
+const DEG = Math.PI / 180;
+const yards = (m: number): number => m / YARD;
+const feet = (m: number): number => m / 0.3048;
+
+interface ActiveShot {
+  result: ShotResult;
+  input: ShotInput;
+  club: Club;
+  time: number;
+  speed: number;
+  nextEvent: number;
+  fromSurface: number;
+  ballHidden: boolean;
+  hazardCalled: boolean;
+  pendingLaunchLine: LineKind | null;
+}
+
+export class Game {
+  readonly store: Store<HudState>;
+  private view!: SceneView;
+  private terrain!: Terrain;
+  private readonly audio = new AudioKit();
+  private readonly tracker = new SwingTracker();
+  private readonly meter = new ClickMeter();
+  private readonly keys = new Set<string>();
+  private disposed = false;
+  private lastFrame = 0;
+
+  private phase: Phase = "loading";
+  private error: string | null = null;
+  private initials = "";
+  private career: CareerStats = { ...EMPTY_CAREER, holeScores: [] };
+  private roundNumber = 0;
+  private roundRng = Rng.fromString("round");
+  private scores: (number | null)[] = [];
+  private holeIndex = 0;
+  private holeState!: HoleState;
+  private env: Environment = { airDensity: 1.225, windX: 0, windZ: 0 };
+  private windMph = 0;
+  private windBearing = 0;
+  private momentum: MomentumState = NO_MOMENTUM;
+  private boostOn = true;
+  private clubIndex = 0;
+  private aimDeg = 0;
+  private previewDirty = true;
+  private preview: Point2 = { x: 0, z: 0 };
+  private shot: ActiveShot | null = null;
+  private follow = 0; // golfer follow-through animation, 0..1
+  private introTime = 0;
+  private holeOutTime = 0;
+  private orbit = 0;
+  private greenHitThisHole = false;
+  private roundPutts = 0;
+  private holeOut = { title: "", detail: "", tone: "neutral" as Tone };
+  private ticker: string | null = null;
+  private callout: Callout | null = null;
+  private calloutUntil = 0;
+  private readonly calloutQueue: { text: string; tone: Tone; speak: boolean }[] = [];
+  private calloutId = 0;
+  private clock = 0;
+  private dirty = true;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly forceWebGL: boolean,
+  ) {
+    this.store = new Store<HudState>(this.snapshot());
+  }
+
+  async init(): Promise<void> {
+    try {
+      this.terrain = demoCourse();
+      this.view = await SceneView.create(this.canvas, this.terrain, this.forceWebGL);
+    } catch (error) {
+      this.phase = "error";
+      this.error = error instanceof Error ? error.message : String(error);
+      this.publish();
+      return;
+    }
+    if (this.disposed) {
+      this.view.dispose();
+      return;
+    }
+    window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
+    this.canvas.addEventListener("pointerdown", this.onPointerDown);
+    this.canvas.addEventListener("pointermove", this.onPointerMove);
+    this.canvas.addEventListener("pointerup", this.onPointerUp);
+    this.canvas.addEventListener("pointercancel", this.onPointerUp);
+    this.canvas.addEventListener("contextmenu", this.onContextMenu);
+    this.phase = "title";
+    this.view.setBall(0, 0, 0, false);
+    this.view.start(this.frame);
+    this.publish();
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keyup", this.onKeyUp);
+    this.canvas.removeEventListener("pointerdown", this.onPointerDown);
+    this.canvas.removeEventListener("pointermove", this.onPointerMove);
+    this.canvas.removeEventListener("pointerup", this.onPointerUp);
+    this.canvas.removeEventListener("pointercancel", this.onPointerUp);
+    this.canvas.removeEventListener("contextmenu", this.onContextMenu);
+    this.audio.dispose();
+    this.view?.dispose();
+  }
+
+  // --- Derived values ----------------------------------------------------------
+
+  private get hole(): HoleData {
+    return this.terrain.course.holes[this.holeIndex]!;
+  }
+  private get club(): Club {
+    return CLUBS[this.clubIndex]!;
+  }
+  private get ball(): Point2 {
+    return this.holeState.ball;
+  }
+  private get fireActive(): boolean {
+    return this.boostOn && momentumLevel(this.momentum) === "fire" && !this.club.putter;
+  }
+  private get aimCdeg(): number {
+    let cdeg = Math.round(this.aimDeg * 100);
+    cdeg -= 36000 * Math.floor(cdeg / 36000);
+    return cdeg;
+  }
+  private get isClutch(): boolean {
+    if (this.phase !== "aim" && this.phase !== "flight") return false;
+    const club = this.shot?.club ?? this.club;
+    if (!club.putter) return false;
+    return this.holeState.strokes + 1 <= this.hole.par - 1 && distance(this.ball, this.hole.pin) < 9;
+  }
+
+  // --- Flow ----------------------------------------------------------------------
+
+  private toInitials(): void {
+    this.audio.unlock();
+    this.audio.start();
+    this.initials = "";
+    this.phase = "initials";
+    this.publish();
+  }
+
+  private toCard(): void {
+    while (this.initials.length < 3) this.initials += "A";
+    this.career = loadCareer(this.initials);
+    this.audio.select();
+    this.phase = "card";
+    this.publish();
+  }
+
+  private startRound(): void {
+    this.audio.unlock();
+    this.audio.start();
+    this.roundNumber += 1;
+    this.roundRng = Rng.fromString(`round-${this.initials}-${this.career.rounds}-${this.roundNumber}`);
+    this.scores = this.terrain.course.holes.map(() => null);
+    this.roundPutts = 0;
+    this.beginHole(0);
+  }
+
+  private beginHole(index: number): void {
+    this.holeIndex = index;
+    this.holeState = startHole(this.hole);
+    this.greenHitThisHole = false;
+    const windRng = this.roundRng.stream(`wind-${index}`);
+    this.windMph = Math.round(windRng.range(0, 14));
+    this.windBearing = windRng.range(0, 360);
+    const speed = this.windMph * units.MPH;
+    this.env = { airDensity: 1.225, windX: speed * Math.sin(this.windBearing * DEG), windZ: -speed * Math.cos(this.windBearing * DEG) };
+    this.ticker = null;
+    this.prepareShot();
+    this.phase = "intro";
+    this.introTime = 0;
+    this.say(`HOLE ${index + 1}`, "neutral", false);
+    this.publish();
+  }
+
+  /** Set up for the next stroke: suggested club, default aim, fresh preview. */
+  private prepareShot(): void {
+    const club = suggestClub(this.terrain, this.hole, this.ball);
+    this.clubIndex = CLUBS.indexOf(club);
+    this.aimAtDefault();
+    this.shot = null;
+    this.follow = 0;
+    this.tracker.cancel();
+    this.meter.cancel();
+    this.view.clearTrail();
+    this.view.setFire(this.fireActive);
+    this.previewDirty = true;
+  }
+
+  private aimAtDefault(): void {
+    const toPin = distance(this.ball, this.hole.pin);
+    const reach = this.club.putter ? Infinity : fullCarry(this.club);
+    const target = toPin <= reach * 1.03 ? this.hole.pin : targetAlong(this.hole, this.ball, reach * 0.98);
+    this.aimDeg = bearingCdeg(this.ball, target) / 100;
+    this.previewDirty = true;
+  }
+
+  private changeClub(delta: number): void {
+    const next = Math.max(0, Math.min(CLUBS.length - 1, this.clubIndex + delta));
+    if (next === this.clubIndex) return;
+    this.clubIndex = next;
+    this.audio.blip();
+    this.view.setFire(this.fireActive);
+    this.previewDirty = true;
+    this.dirty = true;
+  }
+
+  private updatePreview(): void {
+    this.previewDirty = false;
+    const a = this.aimDeg * DEG;
+    const fx = Math.sin(a);
+    const fz = -Math.cos(a);
+    if (this.club.putter) {
+      const reach = Math.min(30, Math.max(2, distance(this.ball, this.hole.pin) * 1.15));
+      this.preview = { x: this.ball.x + fx * reach, z: this.ball.z + fz * reach };
+      return;
+    }
+    // Where a full, centred swing lands in still air — a guide, not a promise.
+    const input: ShotInput = { clubId: this.club.id, aimCdeg: this.aimCdeg, powerMil: 1000, pathCdeg: 0, faceCdeg: 0, strikeMil: 1000, shotType: "full" };
+    const result = simulateShot(
+      this.terrain,
+      { ball: this.ball, pin: this.hole.pin, env: { airDensity: this.env.airDensity, windX: 0, windZ: 0 }, carryBonus: this.fireActive ? momentumCarryBonus(this.momentum) : 0, seed: 0 },
+      input,
+    );
+    const landing = result.events.find((e) => e.type === "land" || e.type === "water" || e.type === "ob");
+    this.preview = landing ? { x: landing.x, z: landing.z } : { x: result.final.x, z: result.final.z };
+  }
+
+  private fireSwing(outcome: SwingOutcome): void {
+    this.fireInput({
+      clubId: this.club.id,
+      aimCdeg: this.aimCdeg,
+      powerMil: outcome.powerMil,
+      pathCdeg: outcome.pathCdeg,
+      faceCdeg: outcome.faceCdeg,
+      strikeMil: outcome.strikeMil,
+      shotType: this.club.putter ? "putt" : "full",
+    });
+  }
+
+  private fireInput(input: ShotInput): void {
+    if (this.phase !== "aim") return;
+    const club = CLUBS.find((c) => c.id === input.clubId) ?? this.club;
+    this.clubIndex = CLUBS.indexOf(club);
+    this.aimDeg = input.aimCdeg / 100;
+    const seed = hashString(`${this.initials}:${this.roundNumber}:${this.holeIndex}:${this.holeState.strokes}`);
+    const carryBonus = this.fireActive ? momentumCarryBonus(this.momentum) : 0;
+    const result = simulateShot(this.terrain, { ball: this.ball, pin: this.hole.pin, env: this.env, carryBonus, seed }, input);
+
+    let launchLine: LineKind | null = null;
+    if (!club.putter) {
+      const expected = fullCarry(club) * (input.powerMil / 1000);
+      if (club.id === "1w" && yards(result.stats.carry) >= 262) launchLine = "bigDrive";
+      else if (input.powerMil > 500 && result.stats.carry < expected * 0.45) launchLine = "duff";
+    }
+    this.shot = {
+      result,
+      input,
+      club,
+      time: 0,
+      speed: 1,
+      nextEvent: 0,
+      fromSurface: result.startSurface,
+      ballHidden: false,
+      hazardCalled: false,
+      pendingLaunchLine: launchLine,
+    };
+    this.phase = "flight";
+    this.follow = 0.001;
+    this.ticker = null;
+    this.view.clearTrail();
+    this.view.setFire(carryBonus > 0);
+    this.view.setAim(0, 0, 0, 0, false, false);
+    this.audio.swing(input.powerMil / 1000);
+    this.audio.hit(input.powerMil / 1000, club.putter);
+    this.exitPointerLock();
+    this.publish();
+  }
+
+  private finishShot(): void {
+    const shot = this.shot;
+    if (!shot) return;
+    const r = shot.result;
+    const before = this.holeState;
+    const hole = this.hole;
+    this.holeState = applyShot(before, r);
+    const c = this.career;
+    const endedOnGreen = r.outcome === "holed" || r.final.surface === SURFACE.GREEN;
+
+    // --- Career bookkeeping (descriptive only) ---
+    if (shot.club.putter && shot.fromSurface === SURFACE.GREEN) {
+      c.putts += 1;
+      this.roundPutts += 1;
+    }
+    if (before.strokes === 0 && hole.par >= 4) {
+      c.fairwayChances += 1;
+      if (r.outcome === "rest" && (r.final.surface === SURFACE.FAIRWAY || endedOnGreen)) c.fairwaysHit += 1;
+      if (r.outcome === "rest") {
+        const total = yards(r.stats.total);
+        c.driveCount += 1;
+        c.driveTotal += total;
+        if (total > c.longestDrive) c.longestDrive = Math.round(total);
+      }
+    }
+    if (!this.greenHitThisHole && endedOnGreen) {
+      this.greenHitThisHole = true;
+      if (before.strokes + 1 <= hole.par - 2) c.greensInRegulation += 1;
+    }
+    if (shot.fromSurface === SURFACE.ROUGH || shot.fromSurface === SURFACE.SAND) {
+      c.recoveryChances += 1;
+      if (endedOnGreen || r.final.surface === SURFACE.FRINGE) c.recoveries += 1;
+    }
+
+    // --- Ticker ---
+    if (shot.club.putter) {
+      const left = r.outcome === "holed" ? "IN THE HOLE" : `${feet(r.stats.toPin).toFixed(1)} FT LEFT`;
+      this.ticker = `PUTT ${feet(r.stats.total).toFixed(0)} FT · ${left}`;
+    } else if (r.outcome === "water" || r.outcome === "ob") {
+      this.ticker = `${r.outcome === "water" ? "WATER" : "OUT OF BOUNDS"} · +1 PENALTY · REPLAY THE SHOT`;
+    } else {
+      const where = r.outcome === "holed" ? "IN THE HOLE" : (SURFACE_NAMES[r.final.surface] ?? "").toUpperCase();
+      this.ticker = `CARRY ${yards(r.stats.carry).toFixed(0)} · TOTAL ${yards(r.stats.total).toFixed(0)} YDS · ${where}`;
+    }
+
+    if (this.holeState.complete) {
+      this.completeHole(shot, before);
+    } else {
+      // --- Shot commentary ---
+      if (!shot.hazardCalled && r.outcome === "rest") {
+        const surface = r.final.surface;
+        if (shot.club.putter) {
+          if (r.stats.toPin < 0.45) this.say(pickLine("puttMiss"), "neutral");
+        } else if (surface === SURFACE.GREEN) {
+          if (r.stats.toPin < 2.6) {
+            this.say(pickLine("stuck"), "good");
+            this.audio.cheer(0.6);
+          } else this.say(pickLine("onGreen"), "good");
+        } else if (surface === SURFACE.SAND) this.say(pickLine("sand"), "bad");
+        else if (surface === SURFACE.ROUGH && shot.fromSurface !== SURFACE.ROUGH) this.say(pickLine("rough"), "bad");
+        else if (surface === SURFACE.FAIRWAY && before.strokes === 0 && !shot.pendingLaunchLine && shot.input.powerMil > 600)
+          this.say(pickLine("fairway"), "good");
+      }
+      this.prepareShot();
+      this.phase = "aim";
+    }
+    this.publish();
+  }
+
+  private completeHole(shot: ActiveShot, before: HoleState): void {
+    const hole = this.hole;
+    const strokes = this.holeState.strokes;
+    const toPar = strokes - hole.par;
+    const c = this.career;
+    this.scores[this.holeIndex] = strokes;
+    c.holes += 1;
+    c.totalToPar += toPar;
+    if (toPar === -1) c.birdies += 1;
+    if (toPar <= -2) c.eagles += 1;
+    c.holeScores = [...c.holeScores, toPar].slice(-30);
+
+    const picked = this.holeState.pickedUp;
+    const title = picked ? "PICKED UP" : scoreName(strokes, hole.par);
+    let tone: Tone = toPar < 0 ? "good" : toPar === 0 ? "neutral" : "bad";
+    if (strokes === 1 || toPar <= -2) tone = "big";
+    this.holeOut = { title, detail: `${strokes} ON THE PAR ${hole.par}`, tone };
+
+    // How it went in.
+    if (!picked && shot.result.outcome === "holed") {
+      if (strokes === 1) this.say(pickLine("ace"), "big");
+      else if (!shot.club.putter) this.say(pickLine("chipIn"), "big");
+      else if (shot.result.stats.total > 9) this.say(pickLine("longPuttIn"), "good");
+      else if (toPar < 0) this.say(pickLine("puttIn"), "good");
+    }
+    // What it means.
+    if (picked || toPar >= 3) this.say(pickLine("disaster"), "bad");
+    else if (strokes > 1 && toPar <= -2) this.say(pickLine("eagle"), "big");
+    else if (toPar === -1) this.say(pickLine("birdie"), "good");
+    else if (toPar === 0) this.say(pickLine("par"), "neutral");
+    else if (toPar >= 1) this.say(pickLine("bogey"), "bad");
+
+    if (toPar < 0) {
+      this.audio.fanfare(toPar <= -2 ? 2 : 1);
+      this.audio.cheer(toPar <= -2 ? 1.4 : 1);
+    } else if (toPar === 0) {
+      this.audio.fanfare(0);
+      this.audio.cheer(0.4);
+    } else {
+      this.audio.sad();
+      this.audio.groan();
+    }
+
+    // Momentum.
+    const wasLevel = momentumLevel(this.momentum);
+    const wasCold = isIceCold(this.momentum);
+    this.momentum = momentumAfterHole(this.momentum, toPar);
+    const level = momentumLevel(this.momentum);
+    if (level === "fire" && wasLevel !== "fire") {
+      this.say(pickLine("fire"), "fire");
+      this.audio.ignite();
+    } else if (level === "heating" && wasLevel === "none") {
+      this.say(pickLine("heating"), "fire");
+      this.audio.ignite();
+    } else if (level === "none" && wasLevel !== "none") {
+      this.say(pickLine("extinguished"), "ice");
+    }
+    if (isIceCold(this.momentum) && !wasCold) this.say(pickLine("cold"), "ice");
+
+    saveCareer(this.initials, c);
+    void before;
+    this.phase = "holeOut";
+    this.holeOutTime = 0;
+    this.orbit = 0;
+  }
+
+  private advance(): void {
+    if (this.phase !== "holeOut") return;
+    this.audio.select();
+    if (this.holeIndex < this.terrain.course.holes.length - 1) {
+      this.beginHole(this.holeIndex + 1);
+      return;
+    }
+    const total = this.scores.reduce<number>((sum, s, i) => sum + ((s ?? 0) - (this.terrain.course.holes[i]?.par ?? 0)), 0);
+    const c = this.career;
+    c.rounds += 1;
+    if (c.bestRoundToPar === null || total < c.bestRoundToPar) c.bestRoundToPar = total;
+    saveCareer(this.initials, c);
+    this.phase = "summary";
+    this.view.setBall(0, 0, 0, false);
+    this.view.setGolfer(0, 0, 0, false);
+    this.publish();
+  }
+
+  // --- Announcer --------------------------------------------------------------------
+
+  private say(text: string, tone: Tone, speak = true): void {
+    this.calloutQueue.push({ text, tone, speak });
+  }
+
+  private updateCallouts(): void {
+    if (this.callout && this.clock >= this.calloutUntil) {
+      this.callout = null;
+      this.dirty = true;
+    }
+    if (!this.callout && this.calloutQueue.length > 0) {
+      const next = this.calloutQueue.shift()!;
+      this.callout = { id: ++this.calloutId, text: next.text, tone: next.tone };
+      this.calloutUntil = this.clock + 1.75;
+      if (next.speak) this.audio.say(next.text);
+      this.dirty = true;
+    }
+  }
+
+  // --- Input ------------------------------------------------------------------------
+
+  private readonly onContextMenu = (event: Event): void => event.preventDefault();
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const confirm = key === "Enter" || key === " ";
+    if ([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) event.preventDefault();
+
+    if (this.phase === "initials") {
+      if (/^[a-z]$/.test(key) && this.initials.length < 3) {
+        this.initials += key.toUpperCase();
+        this.audio.blip();
+      } else if (key === "Backspace") {
+        this.initials = this.initials.slice(0, -1);
+        this.audio.blip();
+      } else if (key === "Enter" && this.initials.length > 0) {
+        this.toCard();
+        return;
+      }
+      this.publish();
+      return;
+    }
+
+    if (key === "m" && !event.repeat) {
+      this.audio.setMuted(!this.audio.muted);
+      this.publish();
+      return;
+    }
+
+    switch (this.phase) {
+      case "title":
+        if (confirm) this.toInitials();
+        break;
+      case "card":
+      case "summary":
+        if (confirm && !event.repeat) this.startRound();
+        break;
+      case "intro":
+        if (confirm && !event.repeat) this.introTime = 99;
+        break;
+      case "holeOut":
+        if (confirm && !event.repeat && this.holeOutTime > 0.6) this.advance();
+        break;
+      case "flight":
+        if (confirm && this.shot) this.shot.speed = 5;
+        break;
+      case "aim":
+        this.keys.add(key);
+        if (event.repeat) break;
+        if (key === "ArrowUp" || key === "w") this.changeClub(-1);
+        else if (key === "ArrowDown" || key === "s") this.changeClub(1);
+        else if (key === "f") {
+          this.boostOn = !this.boostOn;
+          this.view.setFire(this.fireActive);
+          this.previewDirty = true;
+          this.audio.blip();
+          this.dirty = true;
+        } else if (key === "c") {
+          this.aimAtDefault();
+          this.dirty = true;
+        } else if (key === "Escape") {
+          this.meter.cancel();
+          this.tracker.cancel();
+          this.dirty = true;
+        } else if (key === " " && this.tracker.stage === "idle") {
+          const outcome = this.meter.press();
+          this.audio.blip();
+          if (outcome) this.fireSwing(outcome);
+          this.dirty = true;
+        }
+        break;
+      default:
+        break;
+    }
+  };
+
+  private readonly onKeyUp = (event: KeyboardEvent): void => {
+    this.keys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
+  };
+
+  private readonly onPointerDown = (event: PointerEvent): void => {
+    if (event.button !== 0) return;
+    switch (this.phase) {
+      case "title":
+        this.toInitials();
+        break;
+      case "initials":
+        if (this.initials.length > 0) this.toCard();
+        break;
+      case "card":
+      case "summary":
+        this.startRound();
+        break;
+      case "intro":
+        this.introTime = 99;
+        break;
+      case "holeOut":
+        if (this.holeOutTime > 0.6) this.advance();
+        break;
+      case "flight":
+        if (this.shot) this.shot.speed = 5;
+        break;
+      case "aim":
+        if (this.meter.stage !== "idle") break;
+        this.tracker.begin();
+        try {
+          this.canvas.setPointerCapture(event.pointerId);
+        } catch {
+          // Capture is a convenience only.
+        }
+        this.requestPointerLock();
+        this.dirty = true;
+        break;
+      default:
+        break;
+    }
+  };
+
+  private readonly onPointerMove = (event: PointerEvent): void => {
+    if (this.phase !== "aim" || this.tracker.stage === "idle") return;
+    const outcome = this.tracker.move(event.movementX, event.movementY, event.timeStamp, this.club.putter);
+    this.dirty = true;
+    if (outcome) this.fireSwing(outcome);
+  };
+
+  private readonly onPointerUp = (event: PointerEvent): void => {
+    if (this.tracker.stage === "idle") return;
+    const outcome = this.phase === "aim" ? this.tracker.release(event.timeStamp, this.club.putter) : null;
+    this.tracker.cancel();
+    this.exitPointerLock();
+    this.dirty = true;
+    if (outcome) this.fireSwing(outcome);
+  };
+
+  /** Raw, unaccelerated mouse input where the browser allows it; plain dragging otherwise. */
+  private requestPointerLock(): void {
+    try {
+      const request = this.canvas.requestPointerLock as (options?: { unadjustedMovement?: boolean }) => Promise<void> | void;
+      const result = request.call(this.canvas, { unadjustedMovement: true });
+      if (result && typeof result.catch === "function") {
+        result.catch(() => {
+          try {
+            const plain = this.canvas.requestPointerLock() as Promise<void> | void;
+            if (plain && typeof plain.catch === "function") plain.catch(() => undefined);
+          } catch {
+            // Dragging without pointer lock still works.
+          }
+        });
+      }
+    } catch {
+      // Dragging without pointer lock still works.
+    }
+  }
+
+  private exitPointerLock(): void {
+    try {
+      if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    } catch {
+      // Nothing to release.
+    }
+  }
+
+  // --- Frame ------------------------------------------------------------------------
+
+  private readonly frame = (timeMs: number): void => {
+    if (this.disposed) return;
+    const dt = Math.min(0.05, this.lastFrame ? (timeMs - this.lastFrame) / 1000 : 0.016);
+    this.lastFrame = timeMs;
+    this.clock += dt;
+    let glide = 4;
+
+    switch (this.phase) {
+      case "intro":
+        glide = this.updateIntro(dt);
+        break;
+      case "aim":
+        this.updateAim(dt);
+        break;
+      case "flight":
+        glide = this.updateFlight(dt);
+        break;
+      case "holeOut":
+        this.updateHoleOut(dt);
+        glide = 2;
+        break;
+      case "title":
+      case "initials":
+      case "card":
+      case "summary":
+        this.orbit += dt * 0.07;
+        this.view.setCamera(300 + Math.sin(this.orbit) * 380, 150, 350 + Math.cos(this.orbit) * 380, 300, 0, 350);
+        glide = 1.2;
+        break;
+      default:
+        break;
+    }
+
+    const clutch = this.isClutch;
+    this.audio.setHeartbeat(clutch);
+    this.audio.setCrowdLevel(clutch ? 0 : 1);
+    this.view.setFov(clutch ? 40 : 52);
+    this.updateCallouts();
+    this.view.update(dt, glide);
+    this.view.render();
+    if (this.dirty) this.publish();
+  };
+
+  private addressCamera(snap = false): void {
+    const a = this.aimDeg * DEG;
+    const fx = Math.sin(a);
+    const fz = -Math.cos(a);
+    const rx = Math.cos(a);
+    const rz = Math.sin(a);
+    const b = this.ball;
+    const by = this.terrain.height(b.x, b.z);
+    if (this.club.putter) {
+      const ahead = Math.min(9, distance(b, this.hole.pin));
+      const lx = b.x + fx * ahead;
+      const lz = b.z + fz * ahead;
+      this.view.setCamera(b.x - fx * 4.4 + rx * 0.55, by + 2.1, b.z - fz * 4.4 + rz * 0.55, lx, this.terrain.height(lx, lz) + 0.2, lz, snap);
+    } else {
+      const lx = b.x + fx * 60;
+      const lz = b.z + fz * 60;
+      this.view.setCamera(b.x - fx * 8.5 + rx * 1.0, by + 3.3, b.z - fz * 8.5 + rz * 1.0, lx, this.terrain.height(lx, lz) + 3, lz, snap);
+    }
+  }
+
+  private placeAtAddress(): void {
+    const b = this.ball;
+    this.view.setBall(b.x, this.terrain.height(b.x, b.z), b.z);
+    this.view.setGolfer(b.x, b.z, this.aimDeg * DEG, true);
+  }
+
+  private updateIntro(dt: number): number {
+    this.introTime += dt;
+    const hole = this.hole;
+    const t = Math.min(1, this.introTime / 3.2);
+    const e = t * t * (3 - 2 * t);
+    const pinY = this.terrain.height(hole.pin.x, hole.pin.z);
+    const teeY = this.terrain.height(hole.tee.x, hole.tee.z);
+    // Fly from high above the green back to the tee.
+    const sx = hole.pin.x;
+    const sz = hole.pin.z;
+    const a = this.aimDeg * DEG;
+    const ex = hole.tee.x - Math.sin(a) * 8.5;
+    const ez = hole.tee.z + Math.cos(a) * 8.5;
+    const arc = Math.sin(t * Math.PI) * 30;
+    this.view.setCamera(sx + (ex - sx) * e, pinY + 70 + (teeY + 3.3 - pinY - 70) * e + arc, sz + (ez - sz) * e + 30 * (1 - e), sx, pinY, sz);
+    this.placeAtAddress();
+    this.view.setSwingPose(0);
+    if (this.introTime >= 3.6) {
+      this.phase = "aim";
+      this.addressCamera();
+      this.dirty = true;
+    }
+    return 3;
+  }
+
+  private updateAim(dt: number): void {
+    const left = this.keys.has("ArrowLeft") || this.keys.has("a");
+    const right = this.keys.has("ArrowRight") || this.keys.has("d");
+    if (left !== right) {
+      const fine = this.keys.has("Shift") || this.club.putter;
+      this.aimDeg += (right ? 1 : -1) * (fine ? 7 : 26) * dt;
+      this.previewDirty = true;
+      this.dirty = true;
+    }
+    if (this.meter.stage !== "idle") {
+      this.meter.update(dt);
+      this.dirty = true;
+    }
+    if (this.previewDirty) this.updatePreview();
+    const b = this.ball;
+    this.placeAtAddress();
+    const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.stage !== "idle" ? this.meter.power : 0;
+    this.view.setSwingPose(-back);
+    this.view.setAim(b.x, b.z, this.preview.x, this.preview.z, !this.club.putter, true);
+    this.addressCamera();
+  }
+
+  private updateFlight(dt: number): number {
+    const shot = this.shot;
+    if (!shot) return 4;
+    const r = shot.result;
+    shot.time += dt * shot.speed;
+    const s = r.samples;
+
+    // Golfer follow-through.
+    if (this.follow > 0 && this.follow < 1) this.follow = Math.min(1, this.follow + dt * 5);
+    this.view.setSwingPose(this.follow);
+
+    // Interpolate the precomputed trajectory.
+    const count = s.length / 4;
+    let lo = 0;
+    let hi = count - 1;
+    const time = Math.min(shot.time, r.stats.duration);
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if ((s[mid * 4] ?? 0) <= time) lo = mid;
+      else hi = mid;
+    }
+    const t0 = s[lo * 4] ?? 0;
+    const t1 = s[hi * 4] ?? t0;
+    const f = t1 > t0 ? Math.min(1, Math.max(0, (time - t0) / (t1 - t0))) : 1;
+    const x = (s[lo * 4 + 1] ?? 0) + ((s[hi * 4 + 1] ?? 0) - (s[lo * 4 + 1] ?? 0)) * f;
+    const y = (s[lo * 4 + 2] ?? 0) + ((s[hi * 4 + 2] ?? 0) - (s[lo * 4 + 2] ?? 0)) * f;
+    const z = (s[lo * 4 + 3] ?? 0) + ((s[hi * 4 + 3] ?? 0) - (s[lo * 4 + 3] ?? 0)) * f;
+
+    // Events the playback has reached.
+    while (shot.nextEvent < r.events.length && (r.events[shot.nextEvent]?.t ?? Infinity) <= shot.time) {
+      const event = r.events[shot.nextEvent++]!;
+      if (event.type === "land") this.audio.bounce(0.9);
+      else if (event.type === "bounce") this.audio.bounce(0.4);
+      else if (event.type === "water") {
+        this.audio.splash();
+        this.audio.groan();
+        const pond = this.terrain.course.ponds.reduce((best, p) => (Math.hypot(p.x - event.x, p.z - event.z) < Math.hypot(best.x - event.x, best.z - event.z) ? p : best));
+        this.view.splash(event.x, pond.level, event.z);
+        this.say(pickLine("water"), "bad");
+        shot.ballHidden = true;
+        shot.hazardCalled = true;
+      } else if (event.type === "ob") {
+        this.audio.groan();
+        this.say(pickLine("ob"), "bad");
+        shot.hazardCalled = true;
+      } else if (event.type === "holed") {
+        this.audio.cup();
+        shot.ballHidden = true;
+      }
+    }
+    if (shot.pendingLaunchLine && shot.time > 0.7) {
+      const kind = shot.pendingLaunchLine;
+      this.say(pickLine(kind), kind === "duff" ? "bad" : "big");
+      if (kind === "bigDrive") this.audio.cheer(0.7);
+      shot.pendingLaunchLine = null;
+    }
+
+    this.view.setBall(x, y, z, !shot.ballHidden);
+    if (!shot.ballHidden && shot.time <= r.stats.duration) this.view.pushTrail(x, y, z);
+
+    // Camera: hold the address view for the launch, then chase.
+    const a = (shot.input.aimCdeg / 100) * DEG;
+    const fx = Math.sin(a);
+    const fz = -Math.cos(a);
+    let glide = 2.4;
+    if (shot.club.putter) {
+      const pin = this.hole.pin;
+      this.view.setCamera(x - fx * 4.6 + fz * -0.5, y + 2.3, z - fz * 4.6 + fx * 0.5, (x + pin.x) / 2, y + 0.1, (z + pin.z) / 2);
+      glide = 3;
+    } else if (shot.time > 0.45) {
+      const ground = this.terrain.height(x, z);
+      const height = Math.max(0, y - ground);
+      const back = 13 + Math.min(16, height * 0.35);
+      this.view.setCamera(x - fx * back, y + 4.5 + height * 0.12, z - fz * back, x, y + 0.5, z);
+    } else {
+      const b = this.ball;
+      const by = this.terrain.height(b.x, b.z);
+      this.view.setCamera(b.x - fx * 8.5 + Math.cos(a), by + 3.3, b.z - fz * 8.5 + Math.sin(a), x, y, z);
+      glide = 6;
+    }
+
+    const tail = r.outcome === "water" || r.outcome === "ob" ? 1.5 : r.outcome === "holed" ? 0.5 : 0.9;
+    if (shot.time >= r.stats.duration + tail) this.finishShot();
+    return glide;
+  }
+
+  private updateHoleOut(dt: number): void {
+    this.holeOutTime += dt;
+    this.orbit += dt * 0.35;
+    const pin = this.hole.pin;
+    const y = this.terrain.height(pin.x, pin.z);
+    this.view.setCamera(pin.x + Math.sin(this.orbit) * 11, y + 4.5, pin.z + Math.cos(this.orbit) * 11, pin.x, y + 1.2, pin.z);
+    if (this.holeOutTime > 9) this.advance();
+  }
+
+  // --- HUD snapshot -------------------------------------------------------------------
+
+  private snapshot(): HudState {
+    const ready = this.terrain !== undefined && this.holeState !== undefined;
+    const holes = this.terrain?.course.holes ?? [];
+    const hole = ready ? this.hole : undefined;
+    const club = this.club;
+    const toPinM = ready && hole ? distance(this.ball, hole.pin) : 0;
+    const onGreen = ready ? this.terrain.surface(this.ball.x, this.ball.z) === SURFACE.GREEN : false;
+    const short = onGreen || club.putter || toPinM < 27;
+    const rise = ready && hole ? this.terrain.height(hole.pin.x, hole.pin.z) - this.terrain.height(this.ball.x, this.ball.z) : 0;
+    const riseText =
+      Math.abs(rise) < 0.15 ? "LEVEL" : `${rise > 0 ? "UP" : "DOWN"} ${short ? `${Math.abs(feet(rise)).toFixed(1)} FT` : `${Math.abs(yards(rise)).toFixed(0)} YDS`}`;
+    const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.power;
+    const swinging = this.tracker.stage !== "idle" || this.meter.stage !== "idle";
+    const powerReadout = !swinging
+      ? ""
+      : club.putter
+        ? `${feet(puttDistance(back * 1000)).toFixed(0)} FT PUTT`
+        : `${Math.round(back * 100)}% · ~${yards(fullCarry(club) * Math.pow(back, 1.35)).toFixed(0)} YDS`;
+    let total = 0;
+    this.scores.forEach((s, i) => {
+      if (s !== null) total += s - (holes[i]?.par ?? 0);
+    });
+    return {
+      phase: this.phase,
+      backend: this.view?.backend ?? "",
+      engineVersion: ENGINE_VERSION,
+      error: this.error,
+      initials: this.initials,
+      nickname: nickname(this.career),
+      attributes: attributes(this.career),
+      career: { ...this.career },
+      courseName: this.terrain?.course.name ?? "",
+      roundNumber: this.roundNumber,
+      holeNumber: this.holeIndex + 1,
+      holeCount: holes.length,
+      par: hole?.par ?? 0,
+      holeYards: hole ? Math.round(yards(hole.length)) : 0,
+      strokes: ready ? this.holeState.strokes : 0,
+      pars: holes.map((h) => h.par),
+      scores: [...this.scores],
+      totalToPar: total,
+      clubName: club.name,
+      clubCarryYards: club.putter ? 0 : Math.round(yards(fullCarry(club))),
+      isPutter: club.putter,
+      lie: ready ? (SURFACE_NAMES[this.terrain.surface(this.ball.x, this.ball.z)] ?? "").toUpperCase() : "",
+      toPin: short ? `${feet(toPinM).toFixed(0)} FT` : `${yards(toPinM).toFixed(0)} YDS`,
+      elevation: riseText,
+      windMph: this.windMph,
+      windRelative: this.windBearing - this.aimDeg,
+      swingStage: this.tracker.stage,
+      swingBack: this.tracker.back,
+      meterStage: this.meter.stage,
+      meterPower: this.meter.power,
+      meterAccuracy: this.meter.accuracy,
+      powerReadout,
+      momentum: momentumLevel(this.momentum),
+      iceCold: isIceCold(this.momentum),
+      boostOn: this.boostOn,
+      callout: this.callout,
+      ticker: this.ticker,
+      clutch: this.isClutch,
+      muted: this.audio.muted,
+      holeOutTitle: this.holeOut.title,
+      holeOutDetail: this.holeOut.detail,
+      holeOutTone: this.holeOut.tone,
+    };
+  }
+
+  private publish(): void {
+    this.dirty = false;
+    this.store.set(this.snapshot());
+  }
+
+  // --- Automation hooks (tests and tooling) ---------------------------------------------
+
+  /** Used by automated play-throughs. Not reachable from normal play. */
+  readonly debug = {
+    state: (): HudState => this.store.get(),
+    start: (initials: string): void => {
+      this.initials = initials.toUpperCase().slice(0, 3);
+      this.toCard();
+      this.startRound();
+      this.introTime = 99;
+    },
+    /** Let the scripted golfer play the next stroke. */
+    autoShot: (): boolean => {
+      if (this.phase === "intro") {
+        this.phase = "aim";
+      }
+      if (this.phase !== "aim") return false;
+      this.fireInput(planShot(this.terrain, this.hole, this.ball, this.env, this.holeState.strokes + 1));
+      return true;
+    },
+    /** Jump to the end of the current shot, or past the current banner. */
+    settle: (): void => {
+      if (this.phase === "flight" && this.shot) this.shot.time = this.shot.result.stats.duration + 5;
+      else if (this.phase === "holeOut") {
+        this.holeOutTime = 1;
+        this.advance();
+      } else if (this.phase === "intro") this.introTime = 99;
+    },
+    /** Freeze playback at a fraction of the current shot, for screenshots. */
+    seek: (fraction: number): void => {
+      if (this.shot) {
+        this.shot.speed = 0;
+        this.shot.time = this.shot.result.stats.duration * fraction;
+      }
+    },
+    setMomentum: (birdies: number): void => {
+      this.momentum = { birdieStreak: birdies, eagleStreak: 0, coldStreak: 0 };
+      this.view.setFire(this.fireActive);
+      this.previewDirty = true;
+      this.publish();
+    },
+  };
+}

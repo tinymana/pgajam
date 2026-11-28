@@ -1,0 +1,305 @@
+import type { Attributes } from "../game/career";
+import type { Game, HudState } from "../game/Game";
+import { useStore } from "../game/store";
+
+const toPar = (n: number): string => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
+
+const DOT_ROWS: { key: keyof Attributes; label: string; color: string }[] = [
+  { key: "power", label: "POWER", color: "#ff3b30" },
+  { key: "accuracy", label: "ACCURACY", color: "#ffd60a" },
+  { key: "ballControl", label: "BALL CONTROL", color: "#34e05a" },
+  { key: "recovery", label: "RECOVERY", color: "#32d7ff" },
+  { key: "putting", label: "PUTTING", color: "#5b7bff" },
+  { key: "consistency", label: "CONSISTENCY", color: "#ff4fd8" },
+];
+
+function Dots({ attributes }: { attributes: Attributes }) {
+  return (
+    <div className="dots">
+      {DOT_ROWS.map(({ key, label, color }) => (
+        <div className="dots__row" key={key}>
+          <span className="dots__label">{label}</span>
+          <span className="dots__track" aria-label={`${label} ${attributes[key]} of 10`}>
+            {Array.from({ length: 10 }, (_, i) => (
+              <i key={i} className={i < attributes[key] ? "dot dot--on" : "dot"} style={i < attributes[key] ? { background: color, boxShadow: `0 0 8px ${color}` } : undefined} />
+            ))}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Portrait() {
+  return (
+    <div className="portrait" aria-hidden="true">
+      <div className="portrait__burst" />
+      <div className="portrait__body" />
+      <div className="portrait__head">
+        <div className="portrait__cap" />
+        <div className="portrait__brim" />
+        <i className="portrait__eye portrait__eye--l" />
+        <i className="portrait__eye portrait__eye--r" />
+        <div className="portrait__grin" />
+      </div>
+    </div>
+  );
+}
+
+function Title() {
+  return (
+    <div className="screen screen--title">
+      <div className="logo">
+        <span className="logo__studio">TINY MANA STUDIOS PRESENTS</span>
+        <span className="logo__main">ARCADE</span>
+        <span className="logo__main logo__main--b">GOLF</span>
+        <span className="logo__tag">REAL GOLF UNDERNEATH · OUTRAGEOUS ON TOP</span>
+      </div>
+      <div className="blink start">PRESS START</div>
+      <div className="smallprint">ENTER / CLICK · PHASE 1 DEMO · WORKING TITLE</div>
+    </div>
+  );
+}
+
+function Initials({ hud }: { hud: HudState }) {
+  const slots = [0, 1, 2].map((i) => hud.initials[i] ?? "");
+  return (
+    <div className="screen screen--panel">
+      <h1 className="headline">ENTER YOUR INITIALS</h1>
+      <div className="initials">
+        {slots.map((letter, i) => (
+          <span key={i} className={`initials__slot${i === hud.initials.length ? " initials__slot--cursor" : ""}`}>
+            {letter || "_"}
+          </span>
+        ))}
+      </div>
+      <div className="smallprint">TYPE THREE LETTERS · ENTER TO CONFIRM</div>
+    </div>
+  );
+}
+
+function Card({ hud }: { hud: HudState }) {
+  const c = hud.career;
+  return (
+    <div className="screen screen--panel">
+      <div className="card">
+        <div className="card__left">
+          <Portrait />
+          <div className="card__name">{hud.initials}</div>
+        </div>
+        <div className="card__right">
+          <div className="card__nick">{hud.nickname}</div>
+          <Dots attributes={hud.attributes} />
+          <div className="card__record">
+            <span>ROUNDS {c.rounds}</span>
+            <span>BEST {c.bestRoundToPar === null ? "—" : toPar(c.bestRoundToPar)}</span>
+            <span>BIRDIES {c.birdies}</span>
+            <span>LONG DRIVE {c.longestDrive ? `${c.longestDrive} YDS` : "—"}</span>
+          </div>
+        </div>
+      </div>
+      <div className="versus">
+        {hud.initials} <em>VS</em> {hud.courseName.toUpperCase()} <small>QUICK PLAY · 3 HOLES</small>
+      </div>
+      <div className="blink start">PRESS START</div>
+    </div>
+  );
+}
+
+function Summary({ hud }: { hud: HudState }) {
+  const strokes = hud.scores.reduce<number>((a, s) => a + (s ?? 0), 0);
+  return (
+    <div className="screen screen--panel">
+      <h1 className="headline">FINAL</h1>
+      <table className="scorecard">
+        <tbody>
+          <tr>
+            <th>HOLE</th>
+            {hud.pars.map((_, i) => (
+              <td key={i}>{i + 1}</td>
+            ))}
+            <td className="scorecard__total">TOT</td>
+          </tr>
+          <tr>
+            <th>PAR</th>
+            {hud.pars.map((p, i) => (
+              <td key={i}>{p}</td>
+            ))}
+            <td className="scorecard__total">{hud.pars.reduce((a, b) => a + b, 0)}</td>
+          </tr>
+          <tr className="scorecard__you">
+            <th>{hud.initials}</th>
+            {hud.scores.map((s, i) => {
+              const d = (s ?? 0) - (hud.pars[i] ?? 0);
+              return (
+                <td key={i} className={d < 0 ? "under" : d > 0 ? "over" : ""}>
+                  {s ?? "-"}
+                </td>
+              );
+            })}
+            <td className="scorecard__total">{strokes}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div className={`bigscore ${hud.totalToPar < 0 ? "bigscore--good" : hud.totalToPar > 0 ? "bigscore--bad" : ""}`}>{toPar(hud.totalToPar)}</div>
+      <div className="card card--compact">
+        <div className="card__right">
+          <div className="card__nick">{hud.nickname}</div>
+          <Dots attributes={hud.attributes} />
+        </div>
+      </div>
+      <div className="blink start">PRESS START TO RUN IT BACK</div>
+    </div>
+  );
+}
+
+function Momentum({ hud }: { hud: HudState }) {
+  if (hud.momentum === "fire")
+    return (
+      <div className={`momentum momentum--fire${hud.boostOn ? "" : " momentum--off"}`}>
+        ON FIRE <small>{hud.boostOn ? "+5 YDS CARRY" : "BOOST OFF"} · F</small>
+      </div>
+    );
+  if (hud.momentum === "heating") return <div className="momentum momentum--heating">HEATING UP</div>;
+  if (hud.iceCold) return <div className="momentum momentum--ice">ICE COLD</div>;
+  return null;
+}
+
+function Meter({ hud }: { hud: HudState }) {
+  const usingMeter = hud.meterStage !== "idle";
+  const fill = usingMeter ? hud.meterPower : hud.swingBack;
+  const active = usingMeter || hud.swingStage !== "idle";
+  return (
+    <div className={`meter${active ? " meter--active" : ""}`}>
+      <div className="meter__label">{hud.swingStage === "forward" ? "SWING!" : "POWER"}</div>
+      <div className="meter__bar">
+        <div className="meter__fill" style={{ height: `${Math.round(fill * 100)}%` }} />
+        {[25, 50, 75].map((tick) => (
+          <i key={tick} style={{ bottom: `${tick}%` }} />
+        ))}
+      </div>
+      <div className="meter__read">{hud.powerReadout || " "}</div>
+      {hud.meterStage === "accuracy" && (
+        <div className="accuracy">
+          <div className="accuracy__sweet" />
+          <div className="accuracy__mark" style={{ left: `${50 + hud.meterAccuracy * 50}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Play({ hud }: { hud: HudState }) {
+  const aiming = hud.phase === "aim";
+  return (
+    <>
+      <div className="plate plate--player">
+        <span className="plate__name">{hud.initials}</span>
+        <span className={`plate__score ${hud.totalToPar < 0 ? "under" : hud.totalToPar > 0 ? "over" : ""}`}>{toPar(hud.totalToPar)}</span>
+        <Momentum hud={hud} />
+      </div>
+      <div className="plate plate--hole">
+        <span>
+          HOLE <b>{hud.holeNumber}</b>
+        </span>
+        <span>
+          PAR <b>{hud.par}</b>
+        </span>
+        <span>
+          <b>{hud.holeYards}</b> YDS
+        </span>
+        <span className="plate__stroke">
+          SHOT <b>{hud.strokes + 1}</b>
+        </span>
+      </div>
+      <div className="plate plate--wind">
+        <div className="wind__arrow" style={{ transform: `rotate(${hud.windRelative}deg)` }}>
+          ▲
+        </div>
+        <div className="wind__speed">
+          <b>{hud.windMph}</b> MPH
+        </div>
+      </div>
+
+      {aiming && (
+        <>
+          <div className="plate plate--club">
+            <div className="club__name">{hud.clubName.toUpperCase()}</div>
+            <div className="club__detail">{hud.isPutter ? "ROLL IT" : `FULL CARRY ${hud.clubCarryYards} YDS`}</div>
+            <div className="club__lie">LIE · {hud.lie}</div>
+          </div>
+          <div className="plate plate--pin">
+            <div className="pin__distance">{hud.toPin}</div>
+            <div className="pin__detail">TO THE PIN · {hud.elevation}</div>
+          </div>
+          <Meter hud={hud} />
+          <div className="hints">
+            <span>
+              <b>HOLD MOUSE</b> PULL BACK, THEN PUSH THROUGH
+            </span>
+            <span>
+              <b>SPACE ×3</b> CLICK METER
+            </span>
+            <span>
+              <b>← →</b> AIM
+            </span>
+            <span>
+              <b>↑ ↓</b> CLUB
+            </span>
+            <span>
+              <b>C</b> RE-AIM
+            </span>
+            <span>
+              <b>M</b> {hud.muted ? "UNMUTE" : "MUTE"}
+            </span>
+          </div>
+        </>
+      )}
+      {hud.ticker && hud.phase !== "holeOut" && <div className="ticker">{hud.ticker}</div>}
+      {hud.phase === "flight" && <div className="hints hints--solo">SPACE / CLICK TO FAST-FORWARD</div>}
+    </>
+  );
+}
+
+export function Overlay({ game }: { game: Game }) {
+  const hud = useStore(game.store);
+  const inPlay = hud.phase === "intro" || hud.phase === "aim" || hud.phase === "flight" || hud.phase === "holeOut";
+  return (
+    <div className={`overlay${hud.clutch ? " overlay--clutch" : ""}`} data-phase={hud.phase}>
+      <div className="scanlines" />
+      {hud.phase === "loading" && <div className="screen screen--title"><div className="blink start">LOADING</div></div>}
+      {hud.phase === "error" && (
+        <div className="screen screen--panel">
+          <h1 className="headline">GRAPHICS UNAVAILABLE</h1>
+          <div className="smallprint">{hud.error}</div>
+        </div>
+      )}
+      {hud.phase === "title" && <Title />}
+      {hud.phase === "initials" && <Initials hud={hud} />}
+      {hud.phase === "card" && <Card hud={hud} />}
+      {hud.phase === "summary" && <Summary hud={hud} />}
+      {inPlay && <Play hud={hud} />}
+      {hud.phase === "intro" && (
+        <div className="intro">
+          <span className="intro__hole">HOLE {hud.holeNumber}</span>
+          <span className="intro__par">
+            PAR {hud.par} · {hud.holeYards} YARDS
+          </span>
+        </div>
+      )}
+      {hud.phase === "holeOut" && (
+        <div className={`holeout holeout--${hud.holeOutTone}`}>
+          <span className="holeout__title">{hud.holeOutTitle}!</span>
+          <span className="holeout__detail">{hud.holeOutDetail}</span>
+          <span className="blink holeout__next">PRESS START</span>
+        </div>
+      )}
+      {hud.callout && (
+        <div key={hud.callout.id} className={`callout callout--${hud.callout.tone}`}>
+          {hud.callout.text}
+        </div>
+      )}
+      {hud.clutch && <div className="clutch" />}
+    </div>
+  );
+}

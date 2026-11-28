@@ -1,0 +1,189 @@
+/**
+ * All sound is synthesised in the browser: no audio files, nothing borrowed.
+ * The announcer uses the browser's built-in speech as a stand-in until the
+ * voice production approach is decided (D-10).
+ */
+export class AudioKit {
+  muted = false;
+  private ctx: AudioContext | undefined;
+  private master: GainNode | undefined;
+  private noiseBuffer: AudioBuffer | undefined;
+  private heartbeatTimer: number | undefined;
+  private crowd: GainNode | undefined;
+
+  /** Must be called from a user gesture. Safe to call repeatedly. */
+  unlock(): void {
+    if (this.ctx) {
+      if (this.ctx.state === "suspended") void this.ctx.resume();
+      return;
+    }
+    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    try {
+      this.ctx = new Ctor();
+    } catch {
+      return;
+    }
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.6;
+    this.master.connect(this.ctx.destination);
+    const length = this.ctx.sampleRate * 2;
+    this.noiseBuffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+    const channel = this.noiseBuffer.getChannelData(0);
+    for (let i = 0; i < length; i++) channel[i] = Math.random() * 2 - 1;
+    this.startCrowd();
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : 0.6, this.ctx.currentTime, 0.02);
+    if (muted && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  }
+
+  private tone(freq: number, duration: number, type: OscillatorType, volume: number, slideTo?: number, delay = 0): void {
+    const { ctx, master } = this;
+    if (!ctx || !master) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + duration);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain).connect(master);
+    osc.start(t);
+    osc.stop(t + duration + 0.05);
+  }
+
+  private noise(duration: number, freq: number, q: number, volume: number, sweepTo?: number, delay = 0, attack = 0.01): void {
+    const { ctx, master, noiseBuffer } = this;
+    if (!ctx || !master || !noiseBuffer) return;
+    const t = ctx.currentTime + delay;
+    const source = ctx.createBufferSource();
+    source.buffer = noiseBuffer;
+    source.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(freq, t);
+    if (sweepTo) filter.frequency.exponentialRampToValueAtTime(sweepTo, t + duration);
+    filter.Q.value = q;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume, t + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    source.connect(filter).connect(gain).connect(master);
+    source.start(t);
+    source.stop(t + duration + 0.05);
+  }
+
+  private startCrowd(): void {
+    const { ctx, master, noiseBuffer } = this;
+    if (!ctx || !master || !noiseBuffer) return;
+    const source = ctx.createBufferSource();
+    source.buffer = noiseBuffer;
+    source.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 700;
+    this.crowd = ctx.createGain();
+    this.crowd.gain.value = 0.035;
+    source.connect(filter).connect(this.crowd).connect(master);
+    source.start();
+  }
+
+  /** 0 = hushed (clutch moment), 1 = normal murmur. */
+  setCrowdLevel(level: number): void {
+    if (this.crowd && this.ctx) this.crowd.gain.setTargetAtTime(0.008 + 0.03 * level, this.ctx.currentTime, 0.3);
+  }
+
+  blip(): void {
+    this.tone(880, 0.06, "square", 0.08);
+  }
+  select(): void {
+    this.tone(520, 0.07, "square", 0.1);
+    this.tone(1040, 0.1, "square", 0.1, undefined, 0.06);
+  }
+  start(): void {
+    [392, 523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.14, "square", 0.11, undefined, i * 0.07));
+  }
+  swing(power: number): void {
+    this.noise(0.22, 500, 1.2, 0.12 + 0.2 * power, 3200);
+  }
+  hit(power: number, putter: boolean): void {
+    if (putter) {
+      this.tone(1400, 0.05, "triangle", 0.2);
+      return;
+    }
+    this.noise(0.09, 2600, 0.7, 0.35 + 0.4 * power);
+    this.tone(190, 0.16, "sine", 0.4 + 0.3 * power, 70);
+    if (power > 0.9) this.tone(95, 0.3, "sawtooth", 0.18, 40);
+  }
+  bounce(strength: number): void {
+    this.tone(150, 0.09, "sine", Math.min(0.3, 0.08 + strength * 0.25), 80);
+  }
+  splash(): void {
+    this.noise(0.7, 1800, 0.6, 0.45, 300);
+    this.tone(240, 0.3, "sine", 0.2, 60);
+  }
+  cup(): void {
+    this.tone(420, 0.05, "square", 0.15);
+    this.tone(300, 0.05, "square", 0.15, undefined, 0.07);
+    this.tone(660, 0.18, "triangle", 0.2, undefined, 0.15);
+  }
+  cheer(level: number): void {
+    this.noise(1.6 + level, 1100, 0.5, 0.12 + 0.16 * level, 2000, 0, 0.25);
+    this.noise(1.2 + level, 2600, 0.8, 0.05 + 0.08 * level, 3400, 0.1, 0.3);
+  }
+  groan(): void {
+    this.noise(0.9, 420, 1.2, 0.18, 200, 0, 0.15);
+    this.tone(180, 0.5, "sawtooth", 0.07, 110);
+  }
+  fanfare(tier: number): void {
+    const notes = tier >= 2 ? [523, 659, 784, 1046, 1318, 1568] : tier === 1 ? [523, 659, 784, 1046] : [523, 659];
+    notes.forEach((f, i) => this.tone(f, 0.2, "square", 0.12, undefined, i * 0.09));
+  }
+  sad(): void {
+    [392, 349, 311, 262].forEach((f, i) => this.tone(f, 0.22, "triangle", 0.14, undefined, i * 0.16));
+  }
+  ignite(): void {
+    this.noise(1.1, 300, 0.5, 0.4, 5000, 0, 0.5);
+    this.tone(110, 1.0, "sawtooth", 0.16, 880);
+  }
+
+  setHeartbeat(on: boolean): void {
+    if (on === (this.heartbeatTimer !== undefined)) return;
+    if (!on) {
+      window.clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = undefined;
+      return;
+    }
+    const beat = (): void => {
+      this.tone(62, 0.16, "sine", 0.7, 40);
+      this.tone(56, 0.18, "sine", 0.55, 36, 0.24);
+    };
+    beat();
+    this.heartbeatTimer = window.setInterval(beat, 900);
+  }
+
+  /** Announcer line, spoken with the browser's speech synthesis if available. */
+  say(text: string): void {
+    if (this.muted || !("speechSynthesis" in window)) return;
+    try {
+      const utterance = new SpeechSynthesisUtterance(text.replace(/!/g, "! ").toLowerCase());
+      utterance.rate = 1.15;
+      utterance.pitch = 0.65;
+      utterance.volume = 1;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Speech is a nice-to-have.
+    }
+  }
+
+  dispose(): void {
+    this.setHeartbeat(false);
+    void this.ctx?.close();
+  }
+}
