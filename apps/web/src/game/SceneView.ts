@@ -20,7 +20,7 @@ import roughGrassTile from "../assets/ground/roughGrass.jpg";
 import waterTile from "../assets/ground/water.jpg";
 import golferAtlas from "../assets/golfer.json";
 import { GolferRig, type ClubKind } from "./golferRig";
-import { drawCloudSprite, drawCrowdStrip, drawHorizonStrip, type HorizonStyle } from "./pixelArt";
+import { drawCloudSprite, drawHorizonStrip, type HorizonStyle } from "./pixelArt";
 
 /**
  * Everything drawn in 3D. Presentation only: it reads course data and is told
@@ -84,8 +84,8 @@ export class SceneView {
   private readonly splashRing: THREE.Mesh;
   private splashAge = 99;
   private fire = false;
-  private crowdTexture: THREE.CanvasTexture | undefined;
-  private crowd: THREE.Mesh | undefined;
+  /** One instanced mesh per kind of spectator. */
+  private crowdKinds: THREE.InstancedMesh[] = [];
   private excitement = 0;
   private crowdClock = 0;
   /** When set, a camera move of more than 45 m cuts instead of gliding. */
@@ -263,28 +263,27 @@ export class SceneView {
     }
   }
 
-  /** Spectators: rows of cut-out fans ringing each green and standing behind each tee. */
+  /**
+   * Spectators: the studio's fifteen gallery models, stood two deep around the back and sides of
+   * each green and behind each tee, each turned to face the play. Ordinary fans outnumber the
+   * oddities (alien, knight, sasquatch and friends) three to one.
+   */
   private buildCrowd(group: THREE.Group): void {
     const terrain = this.terrain;
-    const positions: number[] = [];
-    const uvs: number[] = [];
-    const indices: number[] = [];
-    let u = 0;
-    const addPanel = (cx: number, cz: number, tx: number, tz: number, width: number, lift: number): void => {
-      if (terrain.surface(cx, cz) !== SURFACE.ROUGH) return;
-      const height = 3.1;
-      const base = positions.length / 3;
-      const span = width / 12; // the strip texture shows sixteen fans across twelve metres
-      for (const [side, top] of [[-1, 0], [1, 0], [1, 1], [-1, 1]] as const) {
-        const x = cx + tx * (width / 2) * side;
-        const z = cz + tz * (width / 2) * side;
-        positions.push(x, terrain.height(x, z) + lift + top * height - 0.1, z);
-        uvs.push(u + (side > 0 ? span : 0), top ? 0 : 0.5);
+    const spots: { x: number; y: number; z: number; turn: number }[] = [];
+    let n = 0;
+    const addRow = (cx: number, cz: number, tx: number, tz: number, width: number, focusX: number, focusZ: number): void => {
+      const count = Math.round(width / 0.95);
+      for (let i = 0; i < count; i++) {
+        n += 1;
+        const along = ((i + 0.5) / count - 0.5) * width;
+        const jitter = (((n * 2654435761) >>> 0) / 4294967296 - 0.5) * 0.5;
+        const x = cx + tx * along - tz * jitter;
+        const z = cz + tz * along + tx * jitter;
+        if (terrain.surface(x, z) !== SURFACE.ROUGH) continue;
+        spots.push({ x, y: terrain.height(x, z) - 0.04, z, turn: Math.atan2(focusX - x, focusZ - z) });
       }
-      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-      u += span + 0.19;
     };
-
     for (const hole of terrain.course.holes) {
       const line = hole.centerline;
       const from = line[line.length - 2] ?? hole.tee;
@@ -298,8 +297,8 @@ export class SceneView {
           const dz = Math.cos(angle);
           let r = 6;
           while (r < 40 && terrain.surface(c.x + dx * r, c.z + dz * r) !== SURFACE.ROUGH) r += 1;
-          r += 4.5 + row * 2.4;
-          addPanel(c.x + dx * r, c.z + dz * r, dz, -dx, 6.2, row * 0.85);
+          r += 4.5 + row * 1.6;
+          addRow(c.x + dx * r, c.z + dz * r, dz, -dx, 6.2, c.x, c.z);
         }
       }
       // A gallery behind the tee.
@@ -309,24 +308,38 @@ export class SceneView {
       const fz = (next.z - hole.tee.z) / len;
       for (let row = 0; row < 2; row++) {
         for (let k = -1; k <= 1; k++) {
-          const back = 11 + row * 2.4;
-          addPanel(hole.tee.x - fx * back - fz * k * 6.2, hole.tee.z - fz * back + fx * k * 6.2, -fz, fx, 6.2, row * 0.85);
+          const back = 11 + row * 1.6;
+          addRow(hole.tee.x - fx * back - fz * k * 6.2, hole.tee.z - fz * back + fx * k * 6.2, -fz, fx, 6.2, hole.tee.x, hole.tee.z);
         }
       }
     }
 
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-    geometry.setIndex(indices);
-    const texture = pixelTexture(drawCrowdStrip());
-    texture.flipY = false;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    this.crowdTexture = texture;
-    this.crowd = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5, side: THREE.DoubleSide }));
-    this.crowd.frustumCulled = false;
-    group.add(this.crowd);
+    this.crowdKinds = [];
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    SPECTATORS.forEach((kind, v) => {
+      const mine = spots.filter((_, i) => CASTING[(Math.imul(i + 1, 2246822519) >>> 16) % CASTING.length] === v);
+      if (mine.length === 0) return;
+      const texture = new THREE.TextureLoader().load(kind.skin);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.flipY = false;
+      const mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: texture }), mine.length);
+      mine.forEach((spot, i) => {
+        const height = kind.height * (0.94 + ((i * 29) % 13) / 100);
+        q.setFromAxisAngle(up, spot.turn + (((i * 17) % 11) - 5) * 0.03);
+        this.tmpMatrix.compose(new THREE.Vector3(spot.x, spot.y, spot.z), q, new THREE.Vector3(height, height, height));
+        mesh.setMatrixAt(i, this.tmpMatrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      void loadPoseGeometry(kind.mesh, 10000).then((geometry) => {
+        mesh.geometry = geometry;
+        mesh.visible = true;
+      });
+      this.crowdKinds.push(mesh);
+      group.add(mesh);
+    });
   }
 
   /** The gallery reacts: 0 = polite, 1+ = losing their minds. */
@@ -816,12 +829,11 @@ export class SceneView {
     // Crowd: two-frame animation. Idle fans shuffle now and then; excited fans jump.
     this.crowdClock += dt;
     this.excitement = Math.max(0, this.excitement - dt * 0.45);
-    if (this.crowdTexture && this.crowd) {
-      const rate = this.excitement > 0.05 ? 7 : 0.8;
-      const armsUp = Math.floor(this.crowdClock * rate) % 2 === 1 && (this.excitement > 0.05 || Math.floor(this.crowdClock * 0.8) % 4 === 1);
-      this.crowdTexture.offset.y = armsUp ? 0.5 : 0;
-      this.crowd.position.y = this.excitement > 0.05 && armsUp ? 0.22 * Math.min(1, this.excitement) : 0;
-    }
+    // Excited fans jump, each kind on its own beat.
+    this.crowdKinds.forEach((mesh, i) => {
+      const hop = this.excitement > 0.05 ? Math.abs(Math.sin(this.crowdClock * (7 + (i % 4)) + i * 1.7)) : 0;
+      mesh.position.y = hop * 0.28 * Math.min(1, this.excitement);
+    });
     if (this.splashAge < 1) {
       this.splashAge += dt * 1.4;
       const s = 0.5 + this.splashAge * 5;
@@ -993,6 +1005,20 @@ function propMesh(prop: Prop, height: number): THREE.Mesh {
   });
   return mesh;
 }
+
+const CROWD_MESHES = import.meta.glob<string>("../assets/crowd/*.bin", { eager: true, query: "?url", import: "default" });
+const CROWD_SKINS = import.meta.glob<string>("../assets/crowd/*.jpg", { eager: true, import: "default" });
+/** Height in metres of each kind of spectator; anyone not listed is an ordinary 1.76 m. */
+const CROWD_HEIGHTS: Record<string, number> = { sasquatch: 2.25, knight: 1.9, robot: 1.9, alien: 1.6, shrub: 1.5, furry: 1.8 };
+const ORDINARY = ["male", "athletic", "female", "heavy", "slim", "beach", "dj"];
+const SPECTATORS = Object.keys(CROWD_MESHES)
+  .sort()
+  .map((path) => {
+    const name = path.slice(path.lastIndexOf("/") + 1, -4);
+    return { name, mesh: CROWD_MESHES[path]!, skin: CROWD_SKINS[path.replace(".bin", ".jpg")] ?? "", height: CROWD_HEIGHTS[name] ?? 1.76 };
+  });
+/** Who gets picked for each spot in the gallery: ordinary fans appear three times, the oddities once. */
+const CASTING = SPECTATORS.flatMap((kind, i) => (ORDINARY.includes(kind.name) ? [i, i, i] : [i]));
 
 type SceneryShape = "oak" | "pine" | "cactus" | "bush" | "rock";
 
