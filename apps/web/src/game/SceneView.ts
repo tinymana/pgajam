@@ -84,6 +84,8 @@ export class SceneView {
   private readonly splashRing: THREE.Mesh;
   private splashAge = 99;
   private fire = false;
+  /** The putting grid for each green, keyed by its pin. */
+  private greenGrids: { x: number; z: number; grid: THREE.LineSegments }[] = [];
   /** Every pin on the course, with the height of the green under it. */
   private pins: { mesh: THREE.Mesh; ground: number }[] = [];
   /** One instanced mesh per kind of spectator. */
@@ -535,11 +537,27 @@ export class SceneView {
     let shadowCount = 0;
     look.scenery.forEach((kind, v) => {
       const mine = trees.filter((_, i) => i % look.scenery.length === v);
-      const mesh = new THREE.InstancedMesh(sceneryGeometry(kind.shape), new THREE.MeshLambertMaterial({ vertexColors: true }), mine.length);
+      // Studio models (palm, sequoia) are loaded and textured; the rest are stand-ins built in code.
+      const model = SCENERY_MODELS[kind.shape];
+      let mesh: THREE.InstancedMesh;
+      if (model) {
+        const texture = new THREE.TextureLoader().load(model.skin);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.flipY = false;
+        const made = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide }), mine.length);
+        made.visible = false;
+        void loadPoseGeometry(model.mesh, 10000).then((geometry) => {
+          made.geometry = geometry;
+          made.visible = true;
+        });
+        mesh = made;
+      } else {
+        mesh = new THREE.InstancedMesh(sceneryGeometry(kind.shape as SceneryShape), new THREE.MeshLambertMaterial({ vertexColors: true }), mine.length);
+      }
       mine.forEach((tree, i) => {
         const height = tree.height * kind.height;
         const ground = this.terrain.height(tree.x, tree.z);
-        const wide = height * (0.85 + ((i * 37) % 30) / 100);
+        const wide = model ? height : height * (0.85 + ((i * 37) % 30) / 100);
         q.setFromAxisAngle(up, (i * 2.399) % (Math.PI * 2));
         this.tmpMatrix.compose(new THREE.Vector3(tree.x, ground - 0.15, tree.z), q, new THREE.Vector3(wide, height, wide));
         mesh.setMatrixAt(i, this.tmpMatrix);
@@ -562,9 +580,56 @@ export class SceneView {
     group.add(shadows);
   }
 
+  /**
+   * A one-metre grid draped over a green, following every rise and fall, for reading putts.
+   * Lines are drawn only where the ground is green or fringe.
+   */
+  private buildGreenGrid(cx: number, cz: number): THREE.LineSegments {
+    const terrain = this.terrain;
+    const points: number[] = [];
+    const reach = 26;
+    const step = 0.5;
+    const onGreen = (x: number, z: number): boolean => {
+      const surface = terrain.surface(x, z);
+      return surface === SURFACE.GREEN || surface === SURFACE.FRINGE;
+    };
+    const x0 = Math.round(cx);
+    const z0 = Math.round(cz);
+    for (let k = -reach; k <= reach; k++) {
+      for (let t = -reach; t < reach; t += step) {
+        // One piece of a line running east-west, and one running north-south.
+        for (const [ax, az, bx, bz] of [
+          [x0 + t, z0 + k, x0 + t + step, z0 + k],
+          [x0 + k, z0 + t, x0 + k, z0 + t + step],
+        ] as const) {
+          if (!onGreen(ax, az) || !onGreen(bx, bz)) continue;
+          points.push(ax, terrain.height(ax, az) + 0.035, az, bx, terrain.height(bx, bz) + 0.035, bz);
+        }
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.6, depthWrite: false }));
+    lines.frustumCulled = false;
+    lines.renderOrder = 2;
+    return lines;
+  }
+
+  /** Shows the putting grid on the green whose pin is at (x, z), or hides every grid. */
+  setGreenGrid(x: number, z: number, visible: boolean): void {
+    for (const entry of this.greenGrids) entry.grid.visible = visible && Math.hypot(entry.x - x, entry.z - z) < 1;
+  }
+
   /** The studio's pin and cup in every hole, and a pair of the studio's tee posts either side of every tee. */
   private buildPins(group: THREE.Group): void {
     this.pins = [];
+    this.greenGrids = [];
+    for (const hole of this.terrain.course.holes) {
+      const grid = this.buildGreenGrid(hole.greenCenter.x, hole.greenCenter.z);
+      grid.visible = false;
+      this.greenGrids.push({ x: hole.pin.x, z: hole.pin.z, grid });
+      group.add(grid);
+    }
     const cup = new THREE.MeshBasicMaterial({ color: 0x0a1a0a });
     // Tee posts are colour-coded by par, the way tee boxes are on a real course.
     const posts: Record<number, Prop> = { 3: PROPS.postRed, 4: PROPS.postWhite, 5: PROPS.postBlue };
@@ -1052,6 +1117,14 @@ const SPECTATORS = Object.keys(CROWD_MESHES)
 /** Who gets picked for each spot in the gallery: ordinary fans appear three times, the oddities once. */
 const CASTING = SPECTATORS.flatMap((kind, i) => (ORDINARY.includes(kind.name) ? [i, i, i] : [i]));
 
+const SCENERY_MESHES = import.meta.glob<string>("../assets/scenery/*.bin", { eager: true, query: "?url", import: "default" });
+const SCENERY_SKINS = import.meta.glob<string>("../assets/scenery/*.jpg", { eager: true, import: "default" });
+/** Studio scenery models by name (the file name in assets/scenery). */
+const SCENERY_MODELS: Record<string, { mesh: string; skin: string } | undefined> = {};
+for (const path of Object.keys(SCENERY_MESHES)) {
+  SCENERY_MODELS[path.slice(path.lastIndexOf("/") + 1, -4)] = { mesh: SCENERY_MESHES[path]!, skin: SCENERY_SKINS[path.replace(".bin", ".jpg")] ?? "" };
+}
+
 type SceneryShape = "oak" | "pine" | "cactus" | "bush" | "rock";
 
 /** One piece of a scenery model: a shape, where it sits, and its colour (darker toward its underside). */
@@ -1146,7 +1219,7 @@ interface BiomeLook {
   /** Ground textures for rough, fairway (also tees and fringes), greens and sand. */
   ground: { rough: GroundLayer; fairway: GroundLayer; green: GroundLayer; sand: GroundLayer };
   /** Scenery models: how tall each stands relative to the course's tree heights, and how wide a shadow it throws. */
-  scenery: { shape: SceneryShape; height: number; shade: number }[];
+  scenery: { shape: SceneryShape | "palm" | "sequoia"; height: number; shade: number }[];
 }
 
 const LOOKS: Record<string, BiomeLook> = {
@@ -1179,8 +1252,9 @@ const LOOKS: Record<string, BiomeLook> = {
     },
     scenery: [
       { shape: "oak", height: 1.15, shade: 0.5 },
-      { shape: "pine", height: 1.3, shade: 0.32 },
+      { shape: "sequoia", height: 1.9, shade: 0.3 },
       { shape: "oak", height: 1.0, shade: 0.5 },
+      { shape: "sequoia", height: 1.5, shade: 0.3 },
     ],
   },
   // Seaside: pale firm turf, tawny fescue, grey-blue light, the sea all around.
@@ -1240,6 +1314,7 @@ const LOOKS: Record<string, BiomeLook> = {
       sand: { tile: "bunkerSand", tint: 0xffffff, metres: 4 },
     },
     scenery: [
+      { shape: "palm", height: 0.95, shade: 0.3 },
       { shape: "cactus", height: 0.6, shade: 0.14 },
       { shape: "bush", height: 0.22, shade: 0.6 },
       { shape: "rock", height: 0.2, shade: 0.7 },

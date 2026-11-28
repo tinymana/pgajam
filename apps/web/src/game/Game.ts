@@ -101,6 +101,8 @@ export interface HudState {
   clubName: string;
   clubCarryYards: number;
   isPutter: boolean;
+  /** Which club picture to show. */
+  clubKind: "driver" | "iron" | "wedge" | "putter";
   lie: string;
   toPin: string;
   elevation: string;
@@ -324,6 +326,11 @@ export class Game {
   }
   private get ball(): Point2 {
     return this.holeState.ball;
+  }
+  /** Which of the four club models (and pictures) the current club uses. */
+  private get clubKind(): "driver" | "iron" | "wedge" | "putter" {
+    const id = this.club.id;
+    return this.club.putter ? "putter" : /^(pw|gw|sw|lw)$/.test(id) ? "wedge" : id.endsWith("w") ? "driver" : "iron";
   }
   private get fireActive(): boolean {
     return this.boostOn && momentumLevel(this.momentum) === "fire" && !this.club.putter;
@@ -1406,8 +1413,8 @@ export class Game {
   private placeAtAddress(): void {
     const b = this.ball;
     this.view.setBall(b.x, this.terrain.height(b.x, b.z), b.z);
-    const id = this.club.id;
-    this.view.setGolferClub(this.club.putter ? "putter" : /^(pw|gw|sw|lw)$/.test(id) ? "wedge" : id.endsWith("w") ? "driver" : "iron");
+    this.view.setGolferClub(this.clubKind);
+    this.view.setGreenGrid(this.hole.pin.x, this.hole.pin.z, this.club.putter);
     this.view.setGolfer(b.x, b.z, this.aimDeg * DEG, true);
   }
 
@@ -1583,7 +1590,7 @@ export class Game {
     const short = onGreen || club.putter || toPinM < 27;
     const rise = ready && hole ? this.terrain.height(hole.pin.x, hole.pin.z) - this.terrain.height(this.ball.x, this.ball.z) : 0;
     const riseText =
-      Math.abs(rise) < (short ? 0.15 : 0.46) ? "LEVEL" : `${rise > 0 ? "UP" : "DOWN"} ${short ? `${Math.abs(feet(rise)).toFixed(1)} FT` : `${Math.abs(yards(rise)).toFixed(0)} YDS`}`;
+      Math.abs(rise) < (short ? 0.15 : 0.46) ? "LEVEL" : `${rise > 0 ? "UP" : "DOWN"} ${short ? `${Math.abs(feet(rise)).toFixed(1)} FT` : `${Math.abs(yards(rise)).toFixed(0)} ${Math.abs(yards(rise)) < 1.5 ? "YD" : "YDS"}`}`;
     const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.stage !== "idle" ? this.meter.power : 0;
     const swinging = this.tracker.stage !== "idle" || this.meter.stage !== "idle";
     const powerReadout = !swinging
@@ -1620,6 +1627,7 @@ export class Game {
       lie: ready ? (SURFACE_NAMES[this.terrain.surface(this.ball.x, this.ball.z)] ?? "").toUpperCase() : "",
       toPin: short ? `${feet(toPinM).toFixed(0)} FT` : `${yards(toPinM).toFixed(0)} YDS`,
       elevation: riseText,
+      clubKind: ready ? this.clubKind : "driver",
       pinTagX: this.pinTagX,
       pinTagY: this.pinTagY,
       windMph: this.windMph,

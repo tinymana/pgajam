@@ -24,6 +24,10 @@
 - **Minimal HUD:** no portrait in play, no shot-result banner, controls list hidden until H, soft clutch vignette.
 - **Golfer fixes:** club held in the palm; driver head lies flat; head rests behind the ball; pendulum putting stroke; smaller ball. Pin re-centred on its cup (it was 18 cm off) and drawn larger with distance.
 - **Distance tag:** the distance to the pin floats above the flag and follows it; the corner distance plate is gone.
+- **Announcer recordings:** the studio's 91 recorded lines, cut from one take by its pauses and matched to `docs/script.md` in order.
+- **Studio trees:** sequoias in parkland and palms in desert, reduced from the studio's models; oaks, cacti and scrub are still stand-ins.
+- **Putting grid:** a one-metre grid draped over the green while putting.
+- **Club picture:** the club box shows a picture of the club in hand, rendered from the studio's club models.
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.

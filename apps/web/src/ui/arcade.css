@@ -371,3 +371,7 @@
 .pin-tag::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top: 8px solid var(--gold); }
 .pin-tag b { font-weight: 800; font-style: italic; font-size: clamp(12px, 1.45vw, 21px); color: #fff; }
 .pin-tag small { font-size: clamp(7px, 0.72vw, 10px); color: var(--gold); }
+
+/* Club picture in the club box, as in Shot Online's club slot. */
+.plate--club { display: flex; align-items: center; gap: 10px; }
+.club__picture { height: clamp(34px, 4.4vw, 60px); width: auto; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)); }

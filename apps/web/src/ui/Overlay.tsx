@@ -5,7 +5,13 @@ import portraitsUrl from "../assets/portraits.png";
 import windArrow from "../assets/ui2/arrow.webp";
 import gaugeBlank from "../assets/ui2/circle_blank.webp";
 import gaugeLit from "../assets/ui2/circle_power.webp";
+import clubDriver from "../assets/ui2/club_driver.webp";
+import clubIron from "../assets/ui2/club_iron.webp";
+import clubPutter from "../assets/ui2/club_putter.webp";
+import clubWedge from "../assets/ui2/club_wedge.webp";
 import fireBadge from "../assets/ui2/fire.webp";
+
+const CLUB_PICTURES = { driver: clubDriver, iron: clubIron, wedge: clubWedge, putter: clubPutter };
 import perfectStamp from "../assets/ui/perfect.png";
 import whoopsStamp from "../assets/ui/whoops.png";
 import { useStore } from "../game/store";
@@ -299,9 +305,12 @@ function Play({ hud }: { hud: HudState }) {
           {/* Everything along the bottom sits in one row that lays itself out, so nothing can overlap. */}
           <div className="dock">
             <div className="plate plate--club">
-              <div className="club__name">{hud.clubName.toUpperCase()}</div>
-              <div className="club__detail">
-                {hud.isPutter ? "ROLL IT" : `CARRY ${hud.clubCarryYards}`} · {hud.lie}
+              <img className="club__picture" src={CLUB_PICTURES[hud.clubKind]} alt="" />
+              <div>
+                <div className="club__name">{hud.clubName.toUpperCase()}</div>
+                <div className="club__detail">
+                  {hud.isPutter ? "ROLL IT" : `CARRY ${hud.clubCarryYards}`} · {hud.lie}
+                </div>
               </div>
             </div>
             <div className="dock__gap" />
