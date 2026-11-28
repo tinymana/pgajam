@@ -1,0 +1,26 @@
+{
+  "name": "pgajam",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @pgajam/web dev",
+    "build": "pnpm --filter @pgajam/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "pnpm --filter @pgajam/engine test",
+    "test:browsers": "pnpm --filter @pgajam/web e2e",
+    "golden:update": "pnpm --filter @pgajam/engine golden:update",
+    "check": "pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

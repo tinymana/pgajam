@@ -1,6 +1,6 @@
 # Phase 1 Architecture — Golf Engine and Test Hole
 
-**Status:** Proposed — awaiting creative director approval.
+**Status:** Approved by the creative director, 2026-11-27.
 **Goal:** one hand-built hole that is fun to play, on an engine that is provably deterministic and reusable for everything after it.
 
 Type sketches below describe intended interfaces. They are design, not implementation.

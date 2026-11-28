@@ -17,12 +17,14 @@ Background for each item is in `docs/TECHNICAL_ASSESSMENT.md` (TA) or `docs/PHAS
 | D-08 | Do course records reset when physics is significantly retuned? | Keep old records, labelled by era; start a new record book per major engine version. | Phase 4 | TA §3.5 |
 | D-09 | Number of biomes at Phase 2. | Two contrasting biomes (suggest links and desert); the remaining five in Phase 6. | Phase 2 | TA §5.2 |
 | D-10 | How announcer lines are produced: voice actor, in-house recording, or synthesized voice. | No recommendation — cost and creative call. Needed before commentary system design. | Phase 3 | TA §3.8 |
-| D-11 | Renderer: Three.js `WebGPURenderer` with WebGL 2 fallback, confirmed by a spike; classic `WebGLRenderer` if the spike fails. | Approve. | **Before Phase 1 starts** | TA §2.1 |
-| D-12 | Monorepo layout and tooling: pnpm workspaces, Vite, Vitest, Playwright. | Approve. | **Before Phase 1 starts** | P1 §2 |
 | D-13 | Arcade exaggeration: should drives fly real-world distances or further? | Start at real distances, add a named multiplier during feel-tuning. | Phase 1, M6 | P1 §4.4 |
 | D-14 | Which aim aids (aim line, carry arc, slope grid) are shown in competitive modes. | Defer until the prototype is playable. | Phase 3 | P1 §7 |
 | D-15 | Shipped game title and public naming, independent of the working names used internally. | Needs an original title and a proper legal check before anything is public. | Before any public release | TA §3.9 |
 
 ## Approved
 
-*None yet.*
+| ID | Decision | Approved | Notes |
+|---|---|---|---|
+| D-11 | Renderer: Three.js `WebGPURenderer` with WebGL 2 fallback, confirmed by a spike; classic `WebGLRenderer` if the spike fails. | 2026-11-27 | Spike code is in `apps/web/src/spike`. Automated start-up checks run in CI; **visual sign-off on real hardware in Chrome, Firefox and Safari is still outstanding** before this is final. |
+| D-12 | Monorepo layout and tooling: pnpm workspaces, Vite, Vitest, Playwright. | 2026-11-27 | TypeScript is pinned to 6.x because the linter does not yet support 7. |
+| — | Technical assessment and Phase 1 architecture (scope per `docs/TECHNICAL_ASSESSMENT.md` §8). | 2026-11-27 | |
