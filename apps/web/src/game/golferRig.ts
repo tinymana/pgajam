@@ -1,0 +1,354 @@
+import * as THREE from "three/webgpu";
+import bodyMeshUrl from "../assets/golfer/body.bin?url";
+import bodySkin from "../assets/golfer/body.jpg";
+import driverMesh from "../assets/golfer/club_driver.bin?url";
+import driverSkin from "../assets/golfer/club_driver.jpg";
+import ironMesh from "../assets/golfer/club_iron.bin?url";
+import ironSkin from "../assets/golfer/club_iron.jpg";
+import putterMesh from "../assets/golfer/club_putter.bin?url";
+import putterSkin from "../assets/golfer/club_putter.jpg";
+import wedgeMesh from "../assets/golfer/club_wedge.bin?url";
+import wedgeSkin from "../assets/golfer/club_wedge.jpg";
+import poseData from "../assets/golfer/poses.json";
+import skeletonData from "../assets/golfer/skeleton.json";
+
+/**
+ * The studio's rigged golfer and clubs.
+ *
+ * The body is one skinned mesh on a 24-joint skeleton (tools/extract_skin.mjs).
+ * It has no animation clips, so the swing is posed here: a handful of key
+ * poses, blended by how far through the swing the player is. Hips, spine and
+ * head are turned directly; arms and legs are solved so the hands stay on the
+ * grip and the feet stay planted. tools/rig_preview.py is the same method in
+ * Python, used to design the poses.
+ *
+ * Model space: the golfer faces +z, his left (and the target) is +x, y is up,
+ * feet on y = 0, life size.
+ */
+
+export type ClubKind = "driver" | "iron" | "wedge" | "putter";
+
+interface Pose {
+  hips: number[];
+  hipsRot: number[];
+  spine: number[];
+  head: number[];
+  handL: number[];
+  handR: number[];
+  stance: number;
+  footL: number[];
+  footR: number[];
+  heelL: number;
+  heelR: number;
+  club: number[];
+}
+type PoseName = "address" | "top" | "through" | "finish" | "celebrate";
+const POSES = poseData as Record<PoseName, Pose>;
+
+/** Each club: its model, how long it is drawn, and which end of the model is the head. */
+const CLUBS: Record<ClubKind, { mesh: string; skin: string; length: number; headAtTop: boolean }> = {
+  driver: { mesh: driverMesh, skin: driverSkin, length: 1.14, headAtTop: true },
+  iron: { mesh: ironMesh, skin: ironSkin, length: 1.05, headAtTop: true },
+  wedge: { mesh: wedgeMesh, skin: wedgeSkin, length: 1.02, headAtTop: true },
+  putter: { mesh: putterMesh, skin: putterSkin, length: 1.0, headAtTop: false },
+};
+/** How much of the club sticks out above the hands. */
+const BUTT = 0.1;
+const DEG = Math.PI / 180;
+
+const JOINTS = skeletonData.joints;
+const INDEX: Record<string, number> = {};
+JOINTS.forEach((joint, i) => (INDEX[joint.name] = i));
+/** Rest position of every joint, from the fourth column of its rest matrix. */
+const REST = JOINTS.map((joint) => new THREE.Vector3(joint.world[12], joint.world[13], joint.world[14]));
+
+function mix(a: number[], b: number[], t: number): number[] {
+  return a.map((v, i) => v + ((b[i] ?? v) - v) * t);
+}
+
+function blend(a: Pose, b: Pose, t: number): Pose {
+  return {
+    hips: mix(a.hips, b.hips, t),
+    hipsRot: mix(a.hipsRot, b.hipsRot, t),
+    spine: mix(a.spine, b.spine, t),
+    head: mix(a.head, b.head, t),
+    handL: mix(a.handL, b.handL, t),
+    handR: mix(a.handR, b.handR, t),
+    stance: a.stance + (b.stance - a.stance) * t,
+    footL: mix(a.footL, b.footL, t),
+    footR: mix(a.footR, b.footR, t),
+    heelL: a.heelL + (b.heelL - a.heelL) * t,
+    heelR: a.heelR + (b.heelR - a.heelR) * t,
+    club: mix(a.club, b.club, t),
+  };
+}
+
+const ease = (t: number): number => t * t * (3 - 2 * t);
+
+export class GolferRig {
+  /** Add this to the scene. Its origin is the golfer's feet; +x is toward the target. */
+  readonly group = new THREE.Group();
+  /** Where the club head rests at address, in model space: the ball goes here. */
+  readonly ball = { x: 0.02, z: 0.64 };
+
+  private readonly bones: THREE.Bone[] = [];
+  private readonly rot: THREE.Quaternion[] = JOINTS.map(() => new THREE.Quaternion());
+  private readonly pos: THREE.Vector3[] = REST.map((p) => p.clone());
+  private readonly material: THREE.MeshLambertMaterial;
+  private readonly clubs = {} as Record<ClubKind, THREE.Mesh>;
+  private club: ClubKind = "driver";
+  private address: Pose = POSES.address;
+  private readonly grip = new THREE.Vector3();
+  private readonly clubDir = new THREE.Vector3(0, -0.8, 0.6);
+  private last = Number.NaN;
+
+  // Scratch values, reused every frame.
+  private readonly e = new THREE.Euler(0, 0, 0, "YXZ");
+  private readonly q = new THREE.Quaternion();
+  private readonly v1 = new THREE.Vector3();
+  private readonly v2 = new THREE.Vector3();
+  private readonly v3 = new THREE.Vector3();
+  private readonly v4 = new THREE.Vector3();
+  private readonly basis = new THREE.Matrix4();
+
+  constructor() {
+    const texture = new THREE.TextureLoader().load(bodySkin);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.flipY = false;
+    this.material = new THREE.MeshLambertMaterial({ map: texture });
+
+    // Bones are kept flat (no parent-child links): each frame every bone is given its finished
+    // place in model space, so a bone's inverse is just "move back from its rest position".
+    const inverses: THREE.Matrix4[] = [];
+    JOINTS.forEach((_, i) => {
+      const bone = new THREE.Bone();
+      bone.position.copy(REST[i]!);
+      this.bones.push(bone);
+      this.group.add(bone);
+      inverses.push(new THREE.Matrix4().makeTranslation(-REST[i]!.x, -REST[i]!.y, -REST[i]!.z));
+    });
+    const skeleton = new THREE.Skeleton(this.bones, inverses);
+    const body = new THREE.SkinnedMesh(new THREE.BufferGeometry(), this.material);
+    body.frustumCulled = false;
+    body.visible = false;
+    body.bind(skeleton, new THREE.Matrix4());
+    this.group.add(body);
+    void loadSkinned(bodyMeshUrl).then((geometry) => {
+      body.geometry = geometry;
+      body.visible = true;
+    });
+
+    for (const kind of Object.keys(CLUBS) as ClubKind[]) {
+      const spec = CLUBS[kind];
+      const skin = new THREE.TextureLoader().load(spec.skin);
+      skin.colorSpace = THREE.SRGBColorSpace;
+      skin.flipY = false;
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: skin, side: THREE.DoubleSide }));
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      mesh.scale.setScalar(spec.length);
+      this.clubs[kind] = mesh;
+      this.group.add(mesh);
+      void loadStatic(spec.mesh).then((geometry) => {
+        mesh.geometry = geometry;
+        mesh.visible = kind === this.club;
+      });
+    }
+    this.setClub("driver");
+  }
+
+  /** Puts a different club in his hands and re-fits the address so its head rests on the ground. */
+  setClub(kind: ClubKind): void {
+    if (kind === this.club && !Number.isNaN(this.last)) return;
+    this.club = kind;
+    for (const name of Object.keys(this.clubs) as ClubKind[]) {
+      const mesh = this.clubs[name];
+      mesh.visible = name === kind && mesh.geometry.getAttribute("position") !== undefined;
+    }
+    // Solve the address once to find the hands, then aim the shaft so the head just touches the ground.
+    this.address = POSES.address;
+    this.solve(this.address);
+    const reach = CLUBS[kind].length - BUTT;
+    const drop = Math.min(0.985, Math.max(0.2, (this.grip.y - 0.02) / reach));
+    this.address = { ...POSES.address, club: [0, -drop, Math.sqrt(1 - drop * drop)] };
+    this.ball.x = this.grip.x;
+    this.ball.z = this.grip.z + Math.sqrt(1 - drop * drop) * reach;
+    this.last = Number.NaN;
+    this.setSwing(0, null);
+  }
+
+  /** swing: −1 top of the backswing, 0 address, +1 full finish. mood overrides it after the hole. */
+  setSwing(swing: number, mood: "celebrate" | "walk" | null): void {
+    const key = mood === "celebrate" ? 9 : mood === "walk" ? 8 : swing;
+    if (key === this.last) return;
+    this.last = key;
+    let pose: Pose;
+    if (mood === "celebrate") pose = POSES.celebrate;
+    else if (mood === "walk") pose = blend(this.address, POSES.celebrate, 0.25);
+    else if (swing <= 0) pose = blend(this.address, POSES.top, ease(Math.min(1, -swing)));
+    else if (swing < 0.45) pose = blend(this.address, POSES.through, ease(swing / 0.45));
+    else pose = blend(POSES.through, POSES.finish, ease(Math.min(1, (swing - 0.45) / 0.55)));
+    this.solve(pose);
+    this.bones.forEach((bone, i) => {
+      // A flat bone at rest sits at its rest position with no turn; posed, it is turned about that
+      // point and moved to where the joint now is.
+      bone.quaternion.copy(this.rot[i]!);
+      bone.position.copy(this.pos[i]!);
+    });
+    this.placeClub();
+  }
+
+  /** On Fire: the golfer glows. */
+  setFire(on: boolean): void {
+    this.material.color.setHex(on ? 0xffc890 : 0xffffff);
+    this.material.emissive.setHex(on ? 0x6a2400 : 0x101010);
+  }
+
+  // --- Posing -----------------------------------------------------------------------
+
+  private turn(name: string, degrees: number[], scale = 1): void {
+    const i = INDEX[name]!;
+    const parent = JOINTS[i]!.parent;
+    this.e.set((degrees[0] ?? 0) * DEG * scale, (degrees[1] ?? 0) * DEG * scale, (degrees[2] ?? 0) * DEG * scale, "YXZ");
+    this.q.setFromEuler(this.e);
+    if (parent < 0) {
+      this.rot[i]!.copy(this.q);
+      this.pos[i]!.copy(REST[i]!);
+    } else {
+      this.rot[i]!.copy(this.rot[parent]!).multiply(this.q);
+      this.pos[i]!.copy(REST[i]!).sub(REST[parent]!).applyQuaternion(this.rot[parent]!).add(this.pos[parent]!);
+    }
+  }
+
+  /** Two-bone reach: bends the limb so its end lands on the target, with the middle joint pushed toward the hint. */
+  private reach(upper: string, middle: string, end: string, target: THREE.Vector3, hint: THREE.Vector3): void {
+    const u = INDEX[upper]!;
+    const m = INDEX[middle]!;
+    const e = INDEX[end]!;
+    const l1 = REST[m]!.distanceTo(REST[u]!);
+    const l2 = REST[e]!.distanceTo(REST[m]!);
+    const start = this.pos[u]!;
+    const dir = this.v1.copy(target).sub(start);
+    const dist = Math.min(dir.length(), (l1 + l2) * 0.999);
+    dir.normalize();
+    const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+    const out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+    const side = this.v2.copy(hint).addScaledVector(dir, -hint.dot(dir)).normalize();
+    this.pos[m]!.copy(start).addScaledVector(dir, along).addScaledVector(side, out);
+    this.pos[e]!.copy(start).addScaledVector(dir, dist);
+    this.rot[u]!.setFromUnitVectors(this.v3.copy(REST[m]!).sub(REST[u]!).normalize(), this.v4.copy(this.pos[m]!).sub(start).normalize());
+    this.rot[m]!.setFromUnitVectors(this.v3.copy(REST[e]!).sub(REST[m]!).normalize(), this.v4.copy(this.pos[e]!).sub(this.pos[m]!).normalize());
+    this.rot[e]!.copy(this.rot[m]!);
+  }
+
+  private solve(pose: Pose): void {
+    this.turn("Hips", pose.hipsRot);
+    this.pos[INDEX["Hips"]!]!.add(this.v1.set(pose.hips[0] ?? 0, pose.hips[1] ?? 0, pose.hips[2] ?? 0));
+    for (const name of ["Spine02", "Spine01", "Spine"]) this.turn(name, pose.spine, 1 / 3);
+    this.turn("neck", pose.head, 0.5);
+    this.turn("Head", pose.head, 0.5);
+    for (const name of ["head_end", "headfront", "LeftShoulder", "RightShoulder", "LeftArm", "RightArm", "LeftUpLeg", "RightUpLeg"]) this.turn(name, [0, 0, 0]);
+
+    const chest = this.rot[INDEX["Spine"]!]!;
+    const origin = this.pos[INDEX["Spine"]!]!;
+    const target = new THREE.Vector3();
+    const hint = new THREE.Vector3();
+    for (const [side, sign, hand] of [["Left", 1, pose.handL], ["Right", -1, pose.handR]] as const) {
+      target.set(hand[0] ?? 0, hand[1] ?? 0, hand[2] ?? 0).applyQuaternion(chest).add(origin);
+      hint.set(0.5 * sign, -1, -0.3).applyQuaternion(chest);
+      this.reach(`${side}Arm`, `${side}ForeArm`, `${side}Hand`, target, hint);
+    }
+    const hips = this.rot[INDEX["Hips"]!]!;
+    for (const [side, sign, foot, heel] of [["Left", 1, pose.footL, pose.heelL], ["Right", -1, pose.footR, pose.heelR]] as const) {
+      const f = INDEX[`${side}Foot`]!;
+      const t = INDEX[`${side}ToeBase`]!;
+      target.copy(REST[f]!).add(this.v3.set(sign * pose.stance + (foot[0] ?? 0), foot[1] ?? 0, foot[2] ?? 0));
+      hint.set(sign * 0.15, 0, 1).applyQuaternion(hips);
+      this.reach(`${side}UpLeg`, `${side}Leg`, `${side}Foot`, target, hint);
+      this.e.set(heel * DEG, 0, 0, "YXZ");
+      this.rot[f]!.setFromEuler(this.e);
+      this.rot[t]!.copy(this.rot[f]!);
+      this.pos[t]!.copy(REST[t]!).sub(REST[f]!).applyQuaternion(this.rot[f]!).add(this.pos[f]!);
+    }
+    this.grip.copy(this.pos[INDEX["LeftHand"]!]!);
+    this.clubDir.set(pose.club[0] ?? 0, pose.club[1] ?? -1, pose.club[2] ?? 0).normalize();
+  }
+
+  /** The club runs from just above the hands, along the shaft direction; its head is turned to sit square behind the ball. */
+  private placeClub(): void {
+    const spec = CLUBS[this.club];
+    const mesh = this.clubs[this.club];
+    const along = this.v1.copy(this.clubDir);
+    // The head's long side points away from the golfer (his +z), as near as the shaft allows.
+    const away = this.v2.set(0, 0, 1).addScaledVector(along, -along.z);
+    if (away.lengthSq() < 1e-6) away.set(1, 0, 0).addScaledVector(along, -along.x);
+    away.normalize();
+    const up = this.v3.copy(along).multiplyScalar(spec.headAtTop ? 1 : -1);
+    const third = this.v4.crossVectors(away, up);
+    this.basis.makeBasis(away, up, third);
+    mesh.quaternion.setFromRotationMatrix(this.basis);
+    // Models with the head at the top start at the grip; the putter's model starts at its head.
+    mesh.position.copy(this.grip).addScaledVector(along, spec.headAtTop ? -BUTT : spec.length - BUTT);
+  }
+}
+
+function bytesOf(url: string): Promise<Uint8Array> {
+  if (url.startsWith("data:")) {
+    // Inlined in the single-file build: decode directly rather than fetching.
+    const text = atob(url.slice(url.indexOf(",") + 1));
+    const bytes = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+    return Promise.resolve(bytes);
+  }
+  return fetch(url)
+    .then((response) => response.arrayBuffer())
+    .then((buffer) => new Uint8Array(buffer));
+}
+
+/** Reads a body mesh written by tools/extract_skin.mjs. */
+async function loadSkinned(url: string): Promise<THREE.BufferGeometry> {
+  const bytes = await bytesOf(url);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const vertexCount = view.getUint32(0, true);
+  const indexCount = view.getUint32(4, true);
+  let offset = 8;
+  const positions = new Float32Array(vertexCount * 3);
+  for (let i = 0; i < positions.length; i++, offset += 2) positions[i] = view.getInt16(offset, true) / 10000;
+  const uvs = new Float32Array(vertexCount * 2);
+  for (let i = 0; i < uvs.length; i++, offset += 2) uvs[i] = view.getUint16(offset, true) / 65535;
+  const joints = new Uint16Array(vertexCount * 4);
+  for (let i = 0; i < joints.length; i++, offset += 1) joints[i] = view.getUint8(offset);
+  const weights = new Float32Array(vertexCount * 4);
+  for (let i = 0; i < weights.length; i++, offset += 1) weights[i] = view.getUint8(offset) / 255;
+  const indices = new Uint16Array(indexCount);
+  for (let i = 0; i < indexCount; i++, offset += 2) indices[i] = view.getUint16(offset, true);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  geometry.setAttribute("skinIndex", new THREE.BufferAttribute(joints, 4));
+  geometry.setAttribute("skinWeight", new THREE.BufferAttribute(weights, 4));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Reads a club mesh written by tools/extract_prop.mjs: one unit long, running up from y = 0. */
+async function loadStatic(url: string): Promise<THREE.BufferGeometry> {
+  const bytes = await bytesOf(url);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const vertexCount = view.getUint32(0, true);
+  const indexCount = view.getUint32(4, true);
+  let offset = 8;
+  const positions = new Float32Array(vertexCount * 3);
+  for (let i = 0; i < positions.length; i++, offset += 2) positions[i] = view.getInt16(offset, true) / 10000;
+  const uvs = new Float32Array(vertexCount * 2);
+  for (let i = 0; i < uvs.length; i++, offset += 2) uvs[i] = view.getUint16(offset, true) / 65535;
+  const indices = new Uint16Array(indexCount);
+  for (let i = 0; i < indexCount; i++, offset += 2) indices[i] = view.getUint16(offset, true);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.computeVertexNormals();
+  return geometry;
+}

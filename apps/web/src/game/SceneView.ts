@@ -19,15 +19,7 @@ import postWhiteSkin from "../assets/props/post_white.jpg";
 import roughGrassTile from "../assets/ground/roughGrass.jpg";
 import waterTile from "../assets/ground/water.jpg";
 import golferAtlas from "../assets/golfer.json";
-import backswingMesh from "../assets/golfer3d/backswing.bin?url";
-import backswingSkin from "../assets/golfer3d/backswing.jpg";
-import celebrationMesh from "../assets/golfer3d/celebration.bin?url";
-import celebrationSkin from "../assets/golfer3d/celebration.jpg";
-import golferRig from "../assets/golfer3d/golfer3d.json";
-import idleMesh from "../assets/golfer3d/idle.bin?url";
-import idleSkin from "../assets/golfer3d/idle.jpg";
-import impactMesh from "../assets/golfer3d/impact.bin?url";
-import impactSkin from "../assets/golfer3d/impact.jpg";
+import { GolferRig, type ClubKind } from "./golferRig";
 import { drawCloudSprite, drawCrowdStrip, drawHorizonStrip, type HorizonStyle } from "./pixelArt";
 
 /**
@@ -41,16 +33,6 @@ import { drawCloudSprite, drawCrowdStrip, drawHorizonStrip, type HorizonStyle } 
  */
 /** The golfer is drawn a little larger than life so the sprite reads at arcade resolution. */
 const GOLFER_SCALE = 1.55;
-/** The 3D golfer's size relative to life. */
-const MODEL_SCALE = 1.3;
-type Pose = "idle" | "backswing" | "impact" | "celebration";
-/** The studio's 3D golfer: one model per pose, reduced by tools/convert_golfer.mjs and tools/normalise_golfer.py. */
-const POSES: Record<Pose, { mesh: string; skin: string }> = {
-  idle: { mesh: idleMesh, skin: idleSkin },
-  backswing: { mesh: backswingMesh, skin: backswingSkin },
-  impact: { mesh: impactMesh, skin: impactSkin },
-  celebration: { mesh: celebrationMesh, skin: celebrationSkin },
-};
 /** Which atlas frame is which pose. Order comes from tools/slice_golfer.py (sheet rows, left to right). */
 const FRAME = {
   address: 0,
@@ -95,8 +77,7 @@ export class SceneView {
   private golferTexture: THREE.Texture | undefined;
   /** The 3D golfer, built the first time it is asked for. */
   private modelRig: THREE.Group | undefined;
-  private readonly poses: Partial<Record<Pose, THREE.Mesh>> = {};
-  private pose: Pose = "idle";
+  private golferModel: GolferRig | undefined;
   private golferStyle: "sprite" | "model" = "model";
   private golferAt = { x: 0, z: 0, bearing: 0 };
   private mood: "celebrate" | "walk" | null = null;
@@ -629,42 +610,24 @@ export class SceneView {
     if (this.golferTexture) this.golferTexture.offset.x = index / golferAtlas.frames.length;
   }
 
-  /**
-   * The alternative golfer: four posed 3D models of the same character (address,
-   * backswing, impact, celebration), one shown at a time. In model space he faces
-   * +z with the target to +x; the rig turns him to face the ball and places him so
-   * the club head in the address pose sits on it.
-   */
+  /** The studio's rigged golfer (see golferRig.ts), turned so his target side faces down the line, with a soft shadow. */
   private buildModel(): THREE.Group {
     const rig = new THREE.Group();
-    const body = new THREE.Group();
-    body.rotation.y = Math.PI / 2;
-    body.scale.setScalar(MODEL_SCALE);
-    body.position.set(-golferRig.ball.z * MODEL_SCALE, 0, -golferRig.ball.x * MODEL_SCALE);
-    const loader = new THREE.TextureLoader();
-    for (const pose of Object.keys(POSES) as Pose[]) {
-      const texture = loader.load(POSES[pose].skin);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: texture, emissive: 0x161616 }));
-      mesh.visible = false;
-      mesh.frustumCulled = false;
-      this.poses[pose] = mesh;
-      body.add(mesh);
-      void loadPoseGeometry(POSES[pose].mesh).then((geometry) => {
-        mesh.geometry = geometry;
-        mesh.visible = pose === this.pose;
-      });
-    }
-    rig.add(body);
+    const golfer = new GolferRig();
+    golfer.group.rotation.y = Math.PI / 2;
+    this.golferModel = golfer;
+    const shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }),
+    );
+    shadow.name = "shadow";
+    rig.add(golfer.group, shadow);
     return rig;
   }
 
-  private showPose(pose: Pose): void {
-    this.pose = pose;
-    for (const name of Object.keys(this.poses) as Pose[]) {
-      const mesh = this.poses[name];
-      if (mesh) mesh.visible = name === pose && mesh.geometry.getAttribute("position") !== undefined;
-    }
+  /** Puts the right kind of club in the 3D golfer's hands. */
+  setGolferClub(kind: ClubKind): void {
+    this.golferModel?.setClub(kind);
   }
 
   /** Switches between the sprite golfer and the 3D model. */
@@ -702,6 +665,7 @@ export class SceneView {
 
   setFire(on: boolean): void {
     this.fire = on;
+    this.golferModel?.setFire(on);
     (this.ball.material as THREE.MeshLambertMaterial).emissive.setHex(on ? 0xff5a00 : 0x555555);
     (this.ball.material as THREE.MeshLambertMaterial).color.setHex(on ? 0xffc84a : 0xffffff);
   }
@@ -742,10 +706,14 @@ export class SceneView {
     this.golferAt = { x, z, bearing };
     const model = this.golferStyle === "model";
     this.golfer.visible = visible && !model;
-    if (this.modelRig) {
+    if (this.modelRig && this.golferModel) {
       this.modelRig.visible = visible && model;
       this.modelRig.position.set(x, this.terrain.height(x, z), z);
       this.modelRig.rotation.y = -bearing;
+      // Stand him so the club head, wherever this club puts it, rests on the ball.
+      const ball = this.golferModel.ball;
+      this.golferModel.group.position.set(-ball.z, 0, ball.x);
+      this.modelRig.getObjectByName("shadow")?.position.set(-ball.z, 0.05, ball.x);
     }
     if (!visible) return;
     // Stand to the left of the target line, far enough that the club head meets the ball.
@@ -758,11 +726,7 @@ export class SceneView {
   /** swing: -1 = top of backswing, 0 = address, +1 = full follow-through. */
   setSwingPose(swing: number): void {
     if (this.golferStyle === "model") {
-      if (this.mood === "celebrate") this.showPose("celebration");
-      else if (this.mood === "walk") this.showPose("idle");
-      else if (swing < -0.3) this.showPose("backswing");
-      else if (swing <= 0) this.showPose("idle");
-      else this.showPose("impact");
+      this.golferModel?.setSwing(swing, this.mood);
       return;
     }
     if (this.mood === "celebrate") return this.showFrame(FRAME.celebrate);
