@@ -365,3 +365,9 @@
 .clutch { background: radial-gradient(ellipse at 50% 55%, transparent 45%, rgba(0, 0, 0, 0.45) 100%); animation: none; }
 .help-tip { opacity: 0.6; }
 .help { bottom: clamp(120px, 20vh, 190px); }
+
+/* Distance to the pin, as a tag that floats just above the flag. */
+.pin-tag { position: absolute; transform: translate(-50%, calc(-100% - 12px)); display: flex; flex-direction: column; align-items: center; padding: 4px 12px 5px; background: rgba(14, 16, 40, 0.88); border: 2px solid var(--gold); border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); white-space: nowrap; line-height: 1.25; }
+.pin-tag::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top: 8px solid var(--gold); }
+.pin-tag b { font-weight: 800; font-style: italic; font-size: clamp(12px, 1.45vw, 21px); color: #fff; }
+.pin-tag small { font-size: clamp(7px, 0.72vw, 10px); color: var(--gold); }

@@ -305,10 +305,6 @@ function Play({ hud }: { hud: HudState }) {
               </div>
             </div>
             <div className="dock__gap" />
-            <div className="plate plate--pin">
-              <div className="pin__distance">{hud.toPin}</div>
-              <div className="pin__detail">TO PIN · {hud.elevation}</div>
-            </div>
             <Meter hud={hud} />
           </div>
           {(hud.powerReadout || hud.meterStage === "accuracy") && (
@@ -334,6 +330,12 @@ function Play({ hud }: { hud: HudState }) {
             <div className="help-tip">H: CONTROLS</div>
           )}
         </>
+      )}
+      {aiming && !hud.flyover && hud.pinTagX >= 0 && (
+        <div className="pin-tag" style={{ left: `${hud.pinTagX}%`, top: `${hud.pinTagY}%` }}>
+          <b>{hud.toPin}</b>
+          {hud.elevation !== "LEVEL" && <small>{hud.elevation}</small>}
+        </div>
       )}
       {hud.stamp && <img key={hud.stamp} className="stamp" src={hud.stamp === "perfect" ? perfectStamp : whoopsStamp} alt={hud.stamp === "perfect" ? "Perfect!" : "Whoops!"} />}
       {hud.phase === "flight" && (hud.airSpinOpen || hud.airSpin !== 0) && (

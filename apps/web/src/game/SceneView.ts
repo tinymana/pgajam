@@ -643,6 +643,26 @@ export class SceneView {
     return rig;
   }
 
+  /**
+   * Where the top of the pin at (x, z) appears on screen, as fractions of the width and height
+   * from the top-left corner; null when it is behind the camera.
+   */
+  pinScreen(x: number, z: number): { x: number; y: number } | null {
+    let best: { mesh: THREE.Mesh; ground: number } | undefined;
+    let bestDistance = Infinity;
+    for (const pin of this.pins) {
+      const d = Math.hypot(pin.mesh.position.x - x, pin.mesh.position.z - z);
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = pin;
+      }
+    }
+    if (!best) return null;
+    const p = this.tmpVec.set(best.mesh.position.x, best.mesh.position.y + best.mesh.scale.y, best.mesh.position.z).project(this.camera);
+    if (p.z > 1 || p.z < -1) return null;
+    return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
+  }
+
   /** Puts the right kind of club in the 3D golfer's hands. */
   setGolferClub(kind: ClubKind): void {
     this.golferModel?.setClub(kind);

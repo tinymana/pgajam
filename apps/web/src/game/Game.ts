@@ -104,6 +104,9 @@ export interface HudState {
   lie: string;
   toPin: string;
   elevation: string;
+  /** Screen position of the distance tag above the flag, in percent; −1 when there is none to show. */
+  pinTagX: number;
+  pinTagY: number;
   windMph: number;
   /** Degrees clockwise from "straight ahead" that the wind is blowing toward. 0 = helping. */
   windRelative: number;
@@ -246,6 +249,9 @@ export class Game {
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
   private golfer3d = true;
+  /** Where the distance tag sits, in percent of the screen; −1 when hidden. */
+  private pinTagX = -1;
+  private pinTagY = -1;
   private reaction: Face | null = null;
   private reactionUntil = 0;
   private clock = 0;
@@ -1363,6 +1369,15 @@ export class Game {
     this.updateCallouts();
     this.view.update(dt, glide);
     this.view.render();
+    // The distance tag rides above the flag, so it has to follow the pin across the screen.
+    const tag = this.phase === "aim" && !this.flyover && this.hole ? this.view.pinScreen(this.hole.pin.x, this.hole.pin.z) : null;
+    const tagX = tag ? Math.round(Math.min(94, Math.max(6, tag.x * 100)) * 5) / 5 : -1;
+    const tagY = tag ? Math.round(Math.min(90, Math.max(15, tag.y * 100)) * 5) / 5 : -1;
+    if (tagX !== this.pinTagX || tagY !== this.pinTagY) {
+      this.pinTagX = tagX;
+      this.pinTagY = tagY;
+      this.dirty = true;
+    }
     if (this.dirty) this.publish();
   };
 
@@ -1605,6 +1620,8 @@ export class Game {
       lie: ready ? (SURFACE_NAMES[this.terrain.surface(this.ball.x, this.ball.z)] ?? "").toUpperCase() : "",
       toPin: short ? `${feet(toPinM).toFixed(0)} FT` : `${yards(toPinM).toFixed(0)} YDS`,
       elevation: riseText,
+      pinTagX: this.pinTagX,
+      pinTagY: this.pinTagY,
       windMph: this.windMph,
       windRelative: this.windBearing - this.aimDeg,
       swingStage: this.tracker.stage,
