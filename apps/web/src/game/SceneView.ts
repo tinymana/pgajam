@@ -204,7 +204,8 @@ export class SceneView {
 
     const g = this.courseGroup;
     g.add(this.buildSky(look));
-    g.add(this.buildHorizon(look));
+    if (look.mountains.length > 0) this.buildMountains(look, g);
+    else g.add(this.buildHorizon(look));
     // Land (or sea) beyond the course, so the edge of the playable terrain is never the edge of the world.
     const beyond = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: look.beyond, fog: false }));
     beyond.position.set(this.center.x, -9, this.center.z);
@@ -240,6 +241,42 @@ export class SceneView {
   }
 
   /** A ring of distant ridges, dunes or mesas around the course, like a parallax backdrop. */
+  /**
+   * The far backdrop: the studio's mountain and ridge models stood in a ring well outside the
+   * course, each turned side-on to the middle, sunk a little into the ground and tinted toward
+   * the haze so they sit back in the distance.
+   */
+  private buildMountains(look: BiomeLook, group: THREE.Group): void {
+    const haze = new THREE.Color(look.haze);
+    const pieces = 11;
+    for (let i = 0; i < pieces; i++) {
+      const kind = look.mountains[i % look.mountains.length]!;
+      const model = BACKDROP_MODELS[kind.model];
+      if (!model) continue;
+      const texture = new THREE.TextureLoader().load(model.skin);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.flipY = false;
+      const material = new THREE.MeshLambertMaterial({ map: texture, fog: false });
+      material.color.setRGB(0.8, 0.8, 0.8);
+      material.emissive.copy(haze).multiplyScalar(0.3);
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      const wobble = ((Math.imul(i + 3, 2654435761) >>> 0) / 4294967296 - 0.5) * 2;
+      const angle = (i / pieces) * Math.PI * 2 + wobble * 0.12;
+      const radius = this.span / 2 + 760 + wobble * 110;
+      const width = kind.width * (1 + wobble * 0.15);
+      mesh.position.set(this.center.x + Math.sin(angle) * radius, -width * kind.sink, this.center.z + Math.cos(angle) * radius);
+      mesh.rotation.y = angle + (i % 2 === 0 ? 0 : Math.PI);
+      mesh.scale.setScalar(width);
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      void loadPoseGeometry(model.mesh, 10000).then((geometry) => {
+        mesh.geometry = geometry;
+        mesh.visible = true;
+      });
+      group.add(mesh);
+    }
+  }
+
   private buildHorizon(look: BiomeLook): THREE.Mesh {
     const texture = pixelTexture(drawHorizonStrip(look.horizon));
     texture.wrapS = THREE.RepeatWrapping;
@@ -1117,6 +1154,14 @@ const SPECTATORS = Object.keys(CROWD_MESHES)
 /** Who gets picked for each spot in the gallery: ordinary fans appear three times, the oddities once. */
 const CASTING = SPECTATORS.flatMap((kind, i) => (ORDINARY.includes(kind.name) ? [i, i, i] : [i]));
 
+const BACKDROP_MESHES = import.meta.glob<string>("../assets/backdrop/*.bin", { eager: true, query: "?url", import: "default" });
+const BACKDROP_SKINS = import.meta.glob<string>("../assets/backdrop/*.jpg", { eager: true, import: "default" });
+/** Studio mountain and ridge models by name (the file name in assets/backdrop). Each is one unit across its long side. */
+const BACKDROP_MODELS: Record<string, { mesh: string; skin: string } | undefined> = {};
+for (const path of Object.keys(BACKDROP_MESHES)) {
+  BACKDROP_MODELS[path.slice(path.lastIndexOf("/") + 1, -4)] = { mesh: BACKDROP_MESHES[path]!, skin: BACKDROP_SKINS[path.replace(".bin", ".jpg")] ?? "" };
+}
+
 const SCENERY_MESHES = import.meta.glob<string>("../assets/scenery/*.bin", { eager: true, query: "?url", import: "default" });
 const SCENERY_SKINS = import.meta.glob<string>("../assets/scenery/*.jpg", { eager: true, import: "default" });
 /** Studio scenery models by name (the file name in assets/scenery). */
@@ -1216,6 +1261,8 @@ interface BiomeLook {
   /** Dark and light tone for each surface, indexed by SURFACE id. */
   tones: Record<number, [Tone, Tone]>;
   horizon: HorizonStyle;
+  /** Far backdrop models: which, how many metres across, and how far (as a share of that width) to sink them. Empty keeps the drawn horizon. */
+  mountains: { model: string; width: number; sink: number }[];
   /** Ground textures for rough, fairway (also tees and fringes), greens and sand. */
   ground: { rough: GroundLayer; fairway: GroundLayer; green: GroundLayer; sand: GroundLayer };
   /** Scenery models: how tall each stands relative to the course's tree heights, and how wide a shadow it throws. */
@@ -1244,6 +1291,12 @@ const LOOKS: Record<string, BiomeLook> = {
       [SURFACE.OB]: [[26, 62, 32], [44, 86, 44]],
     },
     horizon: { far: [[96, 120, 176], [134, 158, 206]], near: [[28, 78, 46], [48, 106, 58]], farHeight: 0.85, farPeaks: 5, nearHeight: 1, mesas: false },
+    mountains: [
+      { model: "alpine", width: 1050, sink: 0.012 },
+      { model: "highland", width: 900, sink: 0.01 },
+      { model: "snowy", width: 640, sink: 0.02 },
+      { model: "highland", width: 820, sink: 0.01 },
+    ],
     ground: {
       rough: { tile: "roughGrass", tint: 0xffffff, metres: 5 },
       fairway: { tile: "lightFairway", tint: 0xb4c8ac, metres: 4 },
@@ -1278,6 +1331,7 @@ const LOOKS: Record<string, BiomeLook> = {
       [SURFACE.OB]: [[120, 110, 68], [162, 148, 94]],
     },
     horizon: { far: [[110, 128, 150], [140, 156, 174]], near: [[150, 138, 92], [188, 174, 118]], farHeight: 0.3, farPeaks: 4, nearHeight: 0.7, mesas: false },
+    mountains: [],
     ground: {
       rough: { tile: "dyingGrass", tint: 0xffffff, metres: 6 },
       fairway: { tile: "healthyGrass", tint: 0xffffff, metres: 5 },
@@ -1307,6 +1361,13 @@ const LOOKS: Record<string, BiomeLook> = {
       [SURFACE.OB]: [[176, 130, 90], [212, 170, 120]],
     },
     horizon: { far: [[150, 82, 58], [200, 122, 84]], near: [[168, 124, 84], [206, 162, 112]], farHeight: 0.9, farPeaks: 6, nearHeight: 0.5, mesas: true },
+    mountains: [
+      { model: "redrock", width: 900, sink: 0.012 },
+      { model: "plateau", width: 820, sink: 0.015 },
+      { model: "sedona", width: 300, sink: 0.03 },
+      { model: "redrock", width: 760, sink: 0.012 },
+      { model: "plateau", width: 700, sink: 0.015 },
+    ],
     ground: {
       rough: { tile: "bunkerSand", tint: 0xe8b89c, metres: 6 },
       fairway: { tile: "lightFairway", tint: 0xb4c8ac, metres: 4 },
