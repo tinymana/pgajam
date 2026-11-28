@@ -231,12 +231,10 @@ function Meter({ hud }: { hud: HudState }) {
       <img className="gauge__base" src={gaugeBlank} alt="" />
       <img className="gauge__lit" src={gaugeLit} alt="" style={{ maskImage: sweep, WebkitMaskImage: sweep }} />
       {!hud.isPutter && <i className="gauge__dot" style={{ left: `${50 + hud.spinX * 13}%`, top: `${46.5 + hud.spinY * 13}%` }} />}
-      {hud.shaping && (
+      {!hud.isPutter && (
         <>
-          <span className="gauge__label gauge__label--t">ROLL</span>
-          <span className="gauge__label gauge__label--b">SPIN</span>
-          <span className="gauge__label gauge__label--l">DRAW</span>
-          <span className="gauge__label gauge__label--r">FADE</span>
+          <span className={`gauge__label gauge__label--l${hud.spinX < 0 ? " gauge__label--on" : ""}`}>◀ DRAW</span>
+          <span className={`gauge__label gauge__label--r${hud.spinX > 0 ? " gauge__label--on" : ""}`}>FADE ▶</span>
         </>
       )}
     </div>
@@ -246,7 +244,7 @@ function Meter({ hud }: { hud: HudState }) {
 const CONTROLS: [string, string][] = [
   ["HOLD MOUSE", "PULL BACK, PUSH THROUGH"],
   ["SPACE X3", "CLICK METER"],
-  ["ARROWS IN SWING", "DRAW / FADE / ROLL / SPIN"],
+  ["LEFT / RIGHT BEFORE SWING", "DRAW / FADE"],
   ["UP / DOWN IN THE AIR", "ROLL / SPIN BACK"],
   ["A D", "AIM"],
   ["W S / 1-9", "CLUB"],
@@ -323,7 +321,6 @@ function Play({ hud }: { hud: HudState }) {
                   <div className="accuracy__mark" style={{ left: `${50 + hud.meterAccuracy * 44}%` }} />
                 </div>
               )}
-              {hud.shaping && <div className="shape-hint blink">HOLD ARROWS: LEFT DRAW · RIGHT FADE · UP ROLL · DOWN SPIN</div>}
             </div>
           )}
           {hud.swingStage !== "idle" || hud.meterStage !== "idle" ? null : hud.help ? (
@@ -361,7 +358,7 @@ export function Overlay({ game }: { game: Game }) {
   const hud = useStore(game.store);
   const inPlay = hud.phase === "intro" || hud.phase === "aim" || hud.phase === "flight" || hud.phase === "holeOut";
   return (
-    <div className={`overlay${hud.clutch ? " overlay--clutch" : ""}`} data-phase={hud.phase}>
+    <div className={`overlay${hud.clutch ? " overlay--clutch" : ""}`} data-phase={hud.phase} style={{ "--title-art": `url(${titleArt})` } as React.CSSProperties}>
       {hud.phase === "loading" && <div className="screen screen--title"><div className="blink start">LOADING</div></div>}
       {hud.phase === "error" && (
         <div className="screen screen--panel">

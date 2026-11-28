@@ -1,8 +1,8 @@
 /*
- * Arcade presentation layer, 16-bit style.
- * Rules: one bitmap font, no smooth gradients (colour bands only), no blur,
- * no rounded corners, bevelled panels with black outlines, and animation in
- * steps rather than smooth tweens.
+ * Arcade presentation layer.
+ * The first half of this file is the original 16-bit styling; the "Modern
+ * presentation" block at the end restyles it to match the title screen
+ * (bold italic lettering, dark glass panels, gold glow) and takes precedence.
  */
 :root {
   --font: "Press Start 2P", "Courier New", monospace;
@@ -292,3 +292,72 @@
 .fire-badge--off { filter: grayscale(1); animation: none; }
 @media (prefers-reduced-motion: reduce) { .fire-badge { animation: none; } }
 .gauge { margin: 0 clamp(30px, 3.4vw, 50px) 8px clamp(22px, 2.6vw, 40px); }
+.gauge__label { color: #cfd8ff; opacity: 0.8; } .gauge__label--on { color: var(--gold); opacity: 1; }
+
+/* === Modern presentation (creative director, 2026-11-28): title-screen style everywhere ===
+   Bold italic lettering, dark glass panels and pill buttons with a gold glow. The arcade energy
+   stays in the size, colour and movement of the callouts, not in pixel lettering. */
+:root {
+  --font: "Montserrat", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  --gold: #ffd21a;
+  --glass: linear-gradient(180deg, rgba(34, 38, 78, 0.92), rgba(10, 12, 34, 0.94));
+  --outline: 0 2px 0 rgba(0, 0, 0, 0.75), 0 0 6px rgba(0, 0, 0, 0.55);
+  --cut: drop-shadow(0 0.06em 0 #1a0b33) drop-shadow(0 0 0.05em #1a0b33) drop-shadow(0 0.12em 0.1em rgba(0, 0, 0, 0.6));
+}
+.overlay { font-weight: 700; font-size-adjust: 0.66; letter-spacing: 0.02em; -webkit-font-smoothing: antialiased; font-smooth: auto; }
+.overlay button { font-weight: 700; font-size-adjust: 0.66; }
+
+/* Display lettering: heavy italic with a smooth chrome-to-fire fill and a dark edge. */
+.headline, .logo__main, .callout, .holeout__title, .intro__hole, .bigscore {
+  font-weight: 900; font-style: italic; letter-spacing: 0.01em; padding: 0 0.12em;
+  background-image: linear-gradient(180deg, #fff 0%, #fff3b0 28%, #ffd21a 52%, #ff8a00 78%, #ff3a1a 100%);
+  -webkit-text-stroke: 0.035em #1a0b33; paint-order: stroke fill;
+}
+.headline { font-weight: 900; }
+.callout--bad { background-image: linear-gradient(180deg, #fff 0%, #bfe4ff 40%, #4a8aff 80%, #2040d0 100%); }
+.callout--ice { background-image: linear-gradient(180deg, #fff 0%, #d6f6ff 45%, #58b0ff 100%); }
+.callout--neutral, .holeout__title { background-image: linear-gradient(180deg, #fff 0%, #e6ebff 55%, #aab6e8 100%); }
+.callout--fire { background-image: linear-gradient(180deg, #fff6b0 0%, #ffd21a 30%, #ff8a00 62%, #ff2a1a 100%); }
+.holeout--good .holeout__title { background-image: linear-gradient(180deg, #fff 0%, #fff3b0 28%, #ffd21a 52%, #ff8a00 78%, #ff3a1a 100%); }
+.holeout--big .holeout__title { background-image: linear-gradient(180deg, #fff6b0 0%, #ffd21a 30%, #ff8a00 62%, #ff2a1a 100%); }
+.holeout--bad .holeout__title { background-image: linear-gradient(180deg, #fff 0%, #bfe4ff 40%, #4a8aff 80%, #2040d0 100%); }
+.start, .menu__subtitle, .card__nick { font-style: italic; font-weight: 800; }
+.card__nick { text-shadow: 0 2px 0 #1a0b33, 0 0 18px rgba(255, 60, 160, 0.7); }
+
+/* Menu and results screens sit on the title art, dimmed, so every screen belongs to the same world. */
+.screen--panel, .screen--menu {
+  background: linear-gradient(180deg, rgba(14, 8, 40, 0.82), rgba(6, 6, 24, 0.94)), var(--title-art) center / cover no-repeat;
+}
+
+/* Glass panels with a gold rim. */
+.card, .board, .scorecard th, .scorecard td, .initials__slot, .help {
+  background: var(--glass); border: 2px solid rgba(255, 210, 26, 0.75); border-radius: 16px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.card { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 34px rgba(255, 190, 0, 0.35), 0 14px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+.scorecard th, .scorecard td { border-radius: 10px; border-width: 1px; border-color: rgba(255, 255, 255, 0.22); }
+.scorecard__you td { background: linear-gradient(180deg, rgba(120, 40, 170, 0.92), rgba(60, 14, 100, 0.94)); border-color: rgba(255, 210, 26, 0.8); }
+.initials__slot { border-radius: 18px; text-shadow: 0 0.05em 0 #1a0b33; font-weight: 900; font-style: italic; }
+.initials__slot--cursor { background: linear-gradient(180deg, #ff5a3a, #b81a10); border-color: #fff; box-shadow: 0 0 26px rgba(255, 90, 40, 0.8); }
+.portrait { border-radius: 14px; border: 2px solid rgba(255, 210, 26, 0.9); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 6px 18px rgba(0, 0, 0, 0.5); }
+.portrait--small { border-radius: 8px; }
+
+/* Pill buttons, as painted on the title screen. */
+.menu { gap: clamp(8px, 1.4vh, 14px); width: min(92vw, 720px); }
+.menu__item {
+  padding: clamp(9px, 1.5vh, 15px) 26px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.22);
+  background: var(--glass); text-shadow: var(--outline);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out, border-color 0.12s ease-out;
+}
+.menu__item--on {
+  background: linear-gradient(180deg, rgba(70, 48, 10, 0.95), rgba(30, 18, 4, 0.96)); border-color: var(--gold); color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(255, 210, 26, 0.35), 0 0 26px rgba(255, 180, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transform: scale(1.03);
+}
+.menu__item--on .menu__detail { color: #fff3b0; }
+.menu__label { font-weight: 800; font-style: italic; }
+.help { border-radius: 14px; }
+.momentum { border-radius: 999px; border-width: 2px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); font-style: italic; font-weight: 800; }
+.dots__track i, .dots__track span { border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { .menu__item { transition: none; } }

@@ -710,32 +710,21 @@ export class Game {
   }
 
   /**
-   * Shot shaping. Once the power is set — the backswing is loaded on the mouse,
-   * or the meter has moved on to accuracy — holding the arrow keys bends the shot:
-   * left draws it, right fades it, up makes it roll out, down makes it spin and bite.
-   * The longer a key is held before impact, the stronger the effect, up to full.
+   * Shot shape is chosen before the swing: each tap of Left adds a step of draw, each tap of
+   * Right a step of fade, three steps either way. Roll and spin are added afterwards, in the
+   * air, with Up and Down (see tapAirSpin).
    */
   private get canShape(): boolean {
-    if (this.phase !== "aim" || this.club.putter) return false;
-    return this.tracker.stage !== "idle" || this.meter.stage === "accuracy";
+    return this.phase === "aim" && !this.club.putter && this.tracker.stage === "idle" && this.meter.stage === "idle";
   }
 
-  private updateShaping(dt: number): void {
-    const shaping = this.canShape;
-    const wantX = shaping ? (this.keys.has("ArrowRight") ? 1 : 0) - (this.keys.has("ArrowLeft") ? 1 : 0) : 0;
-    const wantY = shaping ? (this.keys.has("ArrowDown") ? 1 : 0) - (this.keys.has("ArrowUp") ? 1 : 0) : 0;
-    const toward = (value: number, target: number): number => {
-      // Builds over about a third of a second; lets go a little faster.
-      const rate = (target === 0 ? 4.5 : 3.2) * dt;
-      return Math.abs(target - value) <= rate ? target : value + Math.sign(target - value) * rate;
-    };
-    const x = toward(this.spinX, wantX);
-    const y = toward(this.spinY, wantY);
-    if (x !== this.spinX || y !== this.spinY) {
-      this.spinX = x;
-      this.spinY = y;
-      this.dirty = true;
-    }
+  private stepShape(direction: number): void {
+    const next = Math.max(-1, Math.min(1, Math.round((this.spinX + direction / 3) * 3) / 3));
+    if (next === this.spinX) return;
+    this.spinX = next;
+    this.audio.blip();
+    this.previewDirty = true;
+    this.dirty = true;
   }
 
   private changeClub(delta: number): void {
@@ -1175,9 +1164,9 @@ export class Game {
         }
         this.keys.add(key);
         if (event.repeat) break;
-        if (this.canShape) {
-          // Mid-swing the arrow keys shape the shot instead (see updateShaping); only Space and Escape act.
-          if (key !== " " && key !== "Escape") break;
+        if ((key === "ArrowLeft" || key === "ArrowRight") && this.canShape) {
+          this.stepShape(key === "ArrowLeft" ? -1 : 1);
+          break;
         }
         if (key === "ArrowUp" || key === "w") this.changeClub(-1);
         else if (key === "ArrowDown" || key === "s") this.changeClub(1);
@@ -1433,9 +1422,9 @@ export class Game {
   }
 
   private updateAim(dt: number): void {
-    const steering = !this.canShape;
-    const left = steering && (this.keys.has("ArrowLeft") || this.keys.has("a"));
-    const right = steering && (this.keys.has("ArrowRight") || this.keys.has("d"));
+    // A and D aim. The arrow keys aim too on the green, where there is no shot shape to set.
+    const left = this.keys.has("a") || (this.club.putter && this.keys.has("ArrowLeft"));
+    const right = this.keys.has("d") || (this.club.putter && this.keys.has("ArrowRight"));
     if (left !== right) {
       const fine = this.keys.has("Shift") || this.club.putter;
       this.aimDeg += (right ? 1 : -1) * (fine ? 7 : 26) * dt;
@@ -1446,7 +1435,6 @@ export class Game {
       this.meter.update(dt);
       this.dirty = true;
     }
-    this.updateShaping(dt);
     if (this.previewDirty) this.updatePreview();
     const b = this.ball;
     this.placeAtAddress();
@@ -1626,7 +1614,7 @@ export class Game {
       meterAccuracy: this.meter.accuracy,
       spinX: this.spinX,
       spinY: this.spinY,
-      shaping: this.canShape,
+      shaping: this.spinX !== 0,
       flyover: this.flyover !== null,
       help: this.help,
       airSpin: this.shot?.airSpin ?? 0,

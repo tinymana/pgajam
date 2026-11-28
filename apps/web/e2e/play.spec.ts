@@ -64,22 +64,17 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await page.waitForTimeout(1500);
   await shot(page, "05-tee-shot-aim");
 
-  // Shot shaping: set the power on the click meter, then hold arrow keys.
+  // Shot shape is chosen before the swing: three taps of Left is a full draw.
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+  expect((await state(page)).spinX).toBeLessThan(-0.9);
+  expect((await state(page)).shaping).toBe(true);
   await page.keyboard.press("Space");
   await page.waitForTimeout(450);
-  await page.keyboard.press("ArrowLeft"); // before power is set, arrows still aim
-  expect((await state(page)).shaping).toBe(false);
+  await page.keyboard.press("ArrowRight"); // once the swing has started the shape is locked
+  expect((await state(page)).spinX).toBeLessThan(-0.9);
   await page.keyboard.press("Space");
   expect((await state(page)).meterStage).toBe("accuracy");
-  expect((await state(page)).shaping).toBe(true);
-  await page.keyboard.down("ArrowLeft");
-  await page.keyboard.down("ArrowDown");
-  // Shaping builds per frame, so wait on the result rather than the clock (CI renders in software).
-  await expect.poll(async () => (await state(page)).spinX, { timeout: 8000 }).toBeLessThan(-0.6);
-  await expect.poll(async () => (await state(page)).spinY, { timeout: 8000 }).toBeGreaterThan(0.6);
   await shot(page, "05b-shaping-draw-spin", 0);
-  await page.keyboard.up("ArrowLeft");
-  await page.keyboard.up("ArrowDown");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(500);
   const released = await state(page);
@@ -111,8 +106,6 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await page.mouse.down();
   for (let i = 1; i <= 12; i++) await page.mouse.move(cx, cy + i * 18);
   await shot(page, "06-backswing", 120);
-  await page.keyboard.down("ArrowRight"); // fade, held through the downswing
-  await expect.poll(async () => (await state(page)).spinX, { timeout: 8000 }).toBeGreaterThan(0.6);
   const loaded = await state(page);
   for (let i = 1; i <= 8; i++) await page.mouse.move(cx, cy + 216 - i * 34);
   await page.mouse.up();

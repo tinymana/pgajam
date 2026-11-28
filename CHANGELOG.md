@@ -17,6 +17,10 @@
 - **Studio props:** the pin-and-cup assembly in every hole at its own proportions, and tee posts colour-coded by par; `tools/extract_prop.mjs` converts reduced models to the game's mesh format.
 - **Rigged golfer:** the studio's rigged body replaces the four statues, at life size, holding the studio's clubs (driver, iron, wedge, putter by shot). The swing is posed in code (`golferRig.ts`; designed with `tools/rig_preview.py`). A polo, shorts and shoes are painted onto the plain base body as a first test of generated clothing.
 - **Studio UI, second batch:** round power gauge (lit ring uncovers with power; the ball in its centre shows shot shape, replacing the separate shape ball), alignment bar for accuracy, gold wind arrow and the ON FIYAHHH! badge. The studio supplied these as 3D models; flat front-on images are rendered from them (`art/source/ui-3d`).
+- **Modern presentation:** menus, panels, callouts and HUD lettering restyled to match the title screen (heavy italic Montserrat, dark glass panels, pill buttons with gold glow, title art behind every menu). The pixel font is gone.
+- **Shot shape before the swing:** Left and Right step draw and fade (three steps each way) before the swing; roll and spin are in-air taps only. Hold-to-shape during the swing is removed.
+- **Studio crowd:** fifteen 3D spectator models replace the flat crowd, instanced around greens and tees, facing play, jumping when excited.
+- **Golfer texture:** the studio's own texture, unpainted (the painted-outfit test is kept in `art/props/body_painted_test.jpg`).
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.

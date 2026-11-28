@@ -146,7 +146,8 @@ export class GolferRig {
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: skin, side: THREE.DoubleSide }));
       mesh.visible = false;
       mesh.frustumCulled = false;
-      mesh.scale.setScalar(spec.length);
+      // Drawn half as thick again as life, so the shaft and head still read at game distance.
+      mesh.scale.set(spec.length * 1.5, spec.length, spec.length * 1.5);
       this.clubs[kind] = mesh;
       this.group.add(mesh);
       void loadStatic(spec.mesh).then((geometry) => {
