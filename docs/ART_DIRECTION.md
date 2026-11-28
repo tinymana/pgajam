@@ -21,9 +21,16 @@ A mid-90s arcade sports cabinet: loud, chunky, low-resolution, unmistakably pixe
 
 ## The golfer
 
-The golfer is a sprite cut from a sheet supplied by the creative director (`art/source/golfer-sheet.jpg`): a realistically proportioned figure in pixel-art style, seen side-on. `tools/slice_golfer.py` removes the background and labels, finds each pose, pins the feet to a common point and packs the frames into `apps/web/src/assets/golfer.png`. In the game it is a panel that always faces the camera; from behind the ball it reads as a down-the-line view. This settles D-17 and the head-size question: normal proportions.
+The golfer is the creative director's 3D character, supplied as four separately posed models: address, backswing, impact and celebration. Each arrived as an FBX of about 1.3 million triangles with a 4096-pixel texture; none of that is stored in the repository.
 
-The sheet's "PGA JAM" title art is not used in the game. The title remains open under D-15.
+Pipeline:
+
+1. `tools/convert_golfer.mjs` reads an FBX, welds duplicate vertices and simplifies it to 8,000 triangles.
+2. `tools/normalise_golfer.py` makes the four poses consistent. They arrive each scaled to fill the same box, so the pose with the club overhead is a smaller man. The script rescales by leg length (the trousers are found by colour), puts the feet on the origin, records where the club head rests at address so the ball can be placed under it, and writes compact meshes and 512-pixel textures to `apps/web/src/assets/golfer3d/`.
+
+In the game one pose is shown at a time: address, backswing once the swing is loaded, impact through the strike, and celebration after a birdie or better. This settles D-17 and the head-size question: normal proportions.
+
+An earlier sprite version of the same character (`art/source/golfer-sheet.jpg`, `tools/slice_golfer.py`) is kept for reference but is no longer used. The sheet's "PGA JAM" title art is not used in the game; the title remains open under D-15.
 
 ## Open direction
 
@@ -31,7 +38,7 @@ The creative director has since said the look is still too cartoony and wants it
 
 ## Not yet done
 
-- The golfer has one viewing angle and nineteen frames: enough for address, backswing, impact, on-fire, finish, fist pump and walk-off, but with visible jumps between poses. More in-between frames, a putting stroke and a dejected reaction would smooth it out.
+- The golfer has four static poses and snaps between them. There is no follow-through or finish, no putting stance, no walk and no dejected reaction; the on-fire state is a colour tint. A single rigged, animated model would replace all of this.
 - Water is a flat colour; no animated shimmer.
 - No cabinet-style attract sequence beyond the course fly-over and best-rounds board.
 - Sky is a plain banded gradient with no clouds.

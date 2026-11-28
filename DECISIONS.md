@@ -21,7 +21,7 @@ Background for each item is in `docs/TECHNICAL_ASSESSMENT.md` (TA) or `docs/PHAS
 | D-14 | Which aim aids (aim line, carry arc, slope grid) are shown in competitive modes. | Defer until the prototype is playable. | Phase 3 | P1 §7 |
 | D-15 | Shipped game title and public naming, independent of the working names used internally. | Needs an original title and a proper legal check before anything is public. | Before any public release | TA §3.9 |
 | D-16 | Art direction: 16-bit arcade (low-res pixels, dither, sprites, bitmap font) instead of the master prompt's "Dreamcast-era, modernised" 3D. | Confirm, since it contradicts §16 of the master prompt. Rules are in `docs/ART_DIRECTION.md`. | Now | ART_DIRECTION |
-| D-17 (settled 2026-11-27: sprite sheet supplied by the creative director, normal proportions) | How the golfer is made: digitised photos of a real performer, commissioned pixel art, or keep the outlined 3D figure. | Digitised performer is truest to the reference; it needs a shoot and a likeness release. | Phase 3 | ART_DIRECTION |
+| D-17 (settled 2026-11-27: 3D posed models supplied by the creative director, normal proportions) | How the golfer is made: digitised photos of a real performer, commissioned pixel art, or keep the outlined 3D figure. | Digitised performer is truest to the reference; it needs a shoot and a likeness release. | Phase 3 | ART_DIRECTION |
 
 ## Provisional choices made to get the demo playable
 
