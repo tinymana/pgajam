@@ -35,17 +35,33 @@ describe("bounce and roll", () => {
     expect(roll).toBeLessThan(30);
   });
 
-  it("short irons stop quickly on a green; every club releases less on a green than a driver does on fairway", () => {
-    const driverRoll = (() => {
-      const s = simulateShot(fairway, ctx(), full("1w")).stats;
-      return s.total - s.carry;
-    })();
+  it("on a green, short irons stop within a few yards and run-out shrinks club by club", () => {
+    let previous = Infinity;
     for (const club of CLUBS.filter((c) => !c.putter)) {
-      const s = simulateShot(green, ctx(), full(club.id)).stats;
-      const roll = (s.total - s.carry) / YARD;
+      const stats = simulateShot(green, ctx(), full(club.id)).stats;
+      const roll = (stats.total - stats.carry) / YARD;
       expect(roll, club.name).toBeGreaterThanOrEqual(0);
-      expect(roll, club.name).toBeLessThan(8);
-      expect(s.total - s.carry, club.name).toBeLessThan(driverRoll);
+      expect(roll, club.name).toBeLessThanOrEqual(previous);
+      previous = roll;
+    }
+    for (const id of ["7i", "8i", "9i", "pw", "gw", "sw", "lw"]) {
+      const stats = simulateShot(green, ctx(), full(id)).stats;
+      expect((stats.total - stats.carry) / YARD, id).toBeLessThan(10);
+    }
+  });
+
+  it("run-out changes smoothly with spin: no sudden jumps between neighbouring strikes", () => {
+    for (const id of ["5i", "7i", "9i", "pw", "sw"]) {
+      let previous: number | undefined;
+      for (let bias = -1000; bias <= 1000; bias += 100) {
+        const stats = simulateShot(green, ctx(), full(id, { spinBiasMil: bias })).stats;
+        const roll = stats.total - stats.carry;
+        if (previous !== undefined) {
+          expect(roll, `${id} at ${bias}`).toBeLessThanOrEqual(previous + 0.01); // more backspin never rolls further
+          expect(previous - roll, `${id} at ${bias}`).toBeLessThan(previous * 0.5 + 1); // and never falls off a cliff
+        }
+        previous = roll;
+      }
     }
   });
 
@@ -93,6 +109,24 @@ describe("bounce and roll", () => {
       for (const v of result.samples) expect(Number.isFinite(v)).toBe(true);
       expect(["rest", "holed", "water", "ob"]).toContain(result.outcome);
     }
+  });
+});
+
+describe("spin bias (ball impact point)", () => {
+  it("striking low adds backspin: higher flight, less run; striking high does the opposite", () => {
+    const neutral = simulateShot(green, ctx(), full("7i")).stats;
+    const bite = simulateShot(green, ctx(), full("7i", { spinBiasMil: 1000 })).stats;
+    const run = simulateShot(green, ctx(), full("7i", { spinBiasMil: -1000 })).stats;
+    expect(bite.apex).toBeGreaterThan(neutral.apex);
+    expect(run.apex).toBeLessThan(neutral.apex);
+    expect(bite.total - bite.carry).toBeLessThan(neutral.total - neutral.carry);
+    expect(run.total - run.carry).toBeGreaterThan(neutral.total - neutral.carry);
+  });
+
+  it("an absent bias is identical to zero", () => {
+    const a = simulateShot(fairway, ctx(), full("5i"));
+    const b = simulateShot(fairway, ctx(), full("5i", { spinBiasMil: 0 }));
+    expect(Array.from(a.samples)).toEqual(Array.from(b.samples));
   });
 });
 

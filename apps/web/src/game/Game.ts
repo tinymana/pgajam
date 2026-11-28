@@ -81,8 +81,13 @@ export interface HudState {
   swingStage: "idle" | "back" | "forward";
   swingBack: number;
   meterStage: "idle" | "power" | "accuracy";
+  /** Gauge marker: 0 = impact line, 1 = full power, slightly negative = past the line. */
+  meterPos: number;
   meterPower: number;
-  meterAccuracy: number;
+  /** Ball impact point: x −1 (draw) to 1 (fade), y −1 (run) to 1 (bite). */
+  spinX: number;
+  spinY: number;
+  topView: boolean;
   powerReadout: string;
   momentum: MomentumLevel;
   iceCold: boolean;
@@ -143,6 +148,9 @@ export class Game {
   private boostOn = true;
   /** Raw pointer-lock mouse input. Off by default: plain dragging works everywhere, including embedded frames. */
   private rawMouse = false;
+  private spinX = 0;
+  private spinY = 0;
+  private topView = false;
   private clubIndex = 0;
   private aimDeg = 0;
   private previewDirty = true;
@@ -309,6 +317,18 @@ export class Game {
     this.previewDirty = true;
   }
 
+  /** Choose where the ball is struck. x: −1 draw … 1 fade. y: −1 run … 1 bite. */
+  setSpin(x: number, y: number): void {
+    if (this.phase !== "aim") return;
+    const clamp = (v: number): number => Math.max(-1, Math.min(1, Math.round(v * 20) / 20));
+    this.spinX = clamp(x);
+    this.spinY = clamp(y);
+    this.audio.blip();
+    this.previewDirty = true;
+    this.dirty = true;
+    this.publish();
+  }
+
   private changeClub(delta: number): void {
     const next = Math.max(0, Math.min(CLUBS.length - 1, this.clubIndex + delta));
     if (next === this.clubIndex) return;
@@ -330,7 +350,16 @@ export class Game {
       return;
     }
     // Where a full, centred swing lands in still air — a guide, not a promise.
-    const input: ShotInput = { clubId: this.club.id, aimCdeg: this.aimCdeg, powerMil: 1000, pathCdeg: 0, faceCdeg: 0, strikeMil: 1000, shotType: "full" };
+    const input: ShotInput = {
+      clubId: this.club.id,
+      aimCdeg: this.aimCdeg,
+      powerMil: 1000,
+      pathCdeg: 0,
+      faceCdeg: Math.round(this.spinX * 300),
+      strikeMil: 1000,
+      shotType: "full",
+      spinBiasMil: Math.round(this.spinY * 1000),
+    };
     const result = simulateShot(
       this.terrain,
       { ball: this.ball, pin: this.hole.pin, env: { airDensity: this.env.airDensity, windX: 0, windZ: 0 }, carryBonus: this.fireActive ? momentumCarryBonus(this.momentum) : 0, seed: 0 },
@@ -346,9 +375,11 @@ export class Game {
       aimCdeg: this.aimCdeg,
       powerMil: outcome.powerMil,
       pathCdeg: outcome.pathCdeg,
-      faceCdeg: outcome.faceCdeg,
+      // The chosen impact point leans the face (draw / fade) and sets the spin bias (run / bite).
+      faceCdeg: Math.max(-800, Math.min(800, outcome.faceCdeg + (this.club.putter ? 0 : Math.round(this.spinX * 300)))),
       strikeMil: outcome.strikeMil,
       shotType: this.club.putter ? "putt" : "full",
+      spinBiasMil: this.club.putter ? 0 : Math.round(this.spinY * 1000),
     });
   }
 
@@ -380,6 +411,7 @@ export class Game {
       pendingLaunchLine: launchLine,
     };
     this.phase = "flight";
+    this.topView = false;
     this.follow = 0.001;
     this.ticker = null;
     this.view.clearTrail();
@@ -646,6 +678,17 @@ export class Game {
           this.audio.blip();
           this.ticker = this.rawMouse ? "RAW MOUSE ON · POINTER LOCKS WHILE YOU SWING" : "RAW MOUSE OFF";
           this.dirty = true;
+        } else if (key === "v") {
+          this.topView = !this.topView;
+          this.audio.blip();
+          this.dirty = true;
+        } else if (key === "i" || key === "k" || key === "j" || key === "l") {
+          this.setSpin(this.spinX + (key === "l" ? 0.25 : key === "j" ? -0.25 : 0), this.spinY + (key === "k" ? 0.25 : key === "i" ? -0.25 : 0));
+        } else if (key === "o") {
+          this.setSpin(0, 0);
+        } else if (/^[1-9]$/.test(key)) {
+          // Number keys jump straight to a club, longest first.
+          this.changeClub(Number(key) - 1 - this.clubIndex);
         } else if (key === "c") {
           this.aimAtDefault();
           this.dirty = true;
@@ -859,16 +902,31 @@ export class Game {
       this.dirty = true;
     }
     if (this.meter.stage !== "idle") {
-      this.meter.update(dt);
+      const overrun = this.meter.update(dt);
       this.dirty = true;
+      if (overrun) {
+        this.fireSwing(overrun);
+        return;
+      }
     }
     if (this.previewDirty) this.updatePreview();
     const b = this.ball;
     this.placeAtAddress();
-    const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.stage !== "idle" ? this.meter.power : 0;
+    const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.stage === "power" ? Math.max(0, this.meter.pos) : this.meter.power;
     this.view.setSwingPose(-back);
     this.view.setAim(b.x, b.z, this.preview.x, this.preview.z, !this.club.putter, true);
-    this.addressCamera();
+    if (this.topView) {
+      // Overhead map of the shot, from ball to target.
+      const tx = this.club.putter ? this.hole.pin.x : this.preview.x;
+      const tz = this.club.putter ? this.hole.pin.z : this.preview.z;
+      const mx = (b.x + tx) / 2;
+      const mz = (b.z + tz) / 2;
+      const span = Math.max(12, Math.hypot(tx - b.x, tz - b.z));
+      const a = this.aimDeg * DEG;
+      this.view.setCamera(mx - Math.sin(a) * span * 0.25, this.terrain.height(mx, mz) + span * 1.05, mz + Math.cos(a) * span * 0.25, mx, this.terrain.height(mx, mz), mz);
+    } else {
+      this.addressCamera();
+    }
   }
 
   private updateFlight(dt: number): number {
@@ -981,7 +1039,7 @@ export class Game {
     const rise = ready && hole ? this.terrain.height(hole.pin.x, hole.pin.z) - this.terrain.height(this.ball.x, this.ball.z) : 0;
     const riseText =
       Math.abs(rise) < 0.15 ? "LEVEL" : `${rise > 0 ? "UP" : "DOWN"} ${short ? `${Math.abs(feet(rise)).toFixed(1)} FT` : `${Math.abs(yards(rise)).toFixed(0)} YDS`}`;
-    const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.power;
+    const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.stage === "power" ? Math.max(0, this.meter.pos) : this.meter.power;
     const swinging = this.tracker.stage !== "idle" || this.meter.stage !== "idle";
     const powerReadout = !swinging
       ? ""
@@ -1022,8 +1080,11 @@ export class Game {
       swingStage: this.tracker.stage,
       swingBack: this.tracker.back,
       meterStage: this.meter.stage,
+      meterPos: this.meter.pos,
       meterPower: this.meter.power,
-      meterAccuracy: this.meter.accuracy,
+      spinX: this.spinX,
+      spinY: this.spinY,
+      topView: this.topView,
       powerReadout,
       momentum: momentumLevel(this.momentum),
       iceCold: isIceCold(this.momentum),

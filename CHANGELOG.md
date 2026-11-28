@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Controls: power gauge, spin, top view
+
+- Classic three-press horizontal power gauge (Space): start, set power, then stop the marker on the impact line. Early leaks right, late pulls left, and letting it run off the end is the worst outcome.
+- Ball impact point: click the ball on the HUD or use I J K L to choose run / bite and draw / fade; O resets.
+- Number keys 1–9 jump straight to a club. V toggles an overhead view of the shot.
+- **Engine:** new optional `spinBiasMil` shot input. Tuning data changed, so the engine version hash changes.
+- **Engine fix:** a second bounce was being either almost stopped or boosted depending on a sign flip, which made run-out jump unpredictably between similar shots (a 9 iron could out-roll an 8 iron on a green). Run-out is now smooth and ordered by club. This changes shot results, so the `m2` golden hash was regenerated; `m0` and `m1` are unchanged.
+
 ### 16-bit arcade art pass
 
 - Scene renders at about 240 lines with hard-pixel scaling and an ordered-dither colour reduction pass.

@@ -37,7 +37,11 @@ export function computeLaunch(
   let mishit = tuning.impact.mishitSpeedLoss * miss * miss * mods.mishitScale;
   if (mishit > 0.9) mishit = 0.9;
   const speed = club.ballSpeed * power * (1 - mishit) * tuning.impact.arcadeBallSpeedScale * mods.speedFactor;
-  const spinRate = club.spin * power * mods.spinFactor;
+  let bias = (input.spinBiasMil ?? 0) / 1000;
+  if (bias > 1) bias = 1;
+  else if (bias < -1) bias = -1;
+  const spinRate = club.spin * power * mods.spinFactor * (1 + tuning.impact.spinBiasSpin * bias);
+  const launchAngle = club.launchAngle * (1 + tuning.impact.spinBiasLaunch * bias);
 
   const aim = input.aimCdeg * CENTIDEGREE;
   const path = input.pathCdeg * CENTIDEGREE;
@@ -48,8 +52,8 @@ export function computeLaunch(
   const fx = sin(heading);
   const fz = -cos(heading);
 
-  const cl = cos(club.launchAngle);
-  const sl = sin(club.launchAngle);
+  const cl = cos(launchAngle);
+  const sl = sin(launchAngle);
   const velocity: Vec3 = { x: speed * cl * fx, y: speed * sl, z: speed * cl * fz };
 
   // Pure backspin spins about the axis pointing to the player's right.

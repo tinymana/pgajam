@@ -28,6 +28,13 @@ export interface ShotInput {
   /** 0–1000 contact quality. 1000 is a centred strike. */
   readonly strikeMil: number;
   readonly shotType: ShotType;
+  /**
+   * Optional: where on the ball it is struck, −1000 to 1000. Positive strikes
+   * low on the ball for more backspin and a higher flight that bites;
+   * negative strikes higher for less spin and a lower flight that runs.
+   * Absent or 0 is a neutral strike.
+   */
+  readonly spinBiasMil?: number;
 }
 
 /** Ball state the instant it leaves the club face. */

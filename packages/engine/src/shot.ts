@@ -242,7 +242,8 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
         const cy = (tz * nx - tx * nz) / tSpeed;
         const cz = (tx * ny - ty * nx) / tSpeed;
         const back = (sx * cx + sy * cy + sz * cz) * r;
-        let spinKeep = 1 / (1 + (surf.check * back) / (tSpeed + 1));
+        // Backspin checks the ball; topspin (including the roll it picks up after a first bounce) releases it a little.
+        let spinKeep = back >= 0 ? 1 / (1 + (surf.check * back) / (tSpeed + 1)) : 1 + (0.15 * -back) / (tSpeed + 1);
         if (spinKeep > 1.15) spinKeep = 1.15;
         if (spinKeep < 0.05) spinKeep = 0.05;
         keep *= spinKeep;

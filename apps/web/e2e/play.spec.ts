@@ -57,6 +57,26 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await page.waitForTimeout(1500);
   await shot(page, "05-tee-shot-aim");
 
+  // The three-press gauge and the impact-point picker respond to the keyboard.
+  await page.keyboard.press("k");
+  await page.keyboard.press("k");
+  await page.keyboard.press("l");
+  expect((await state(page)).spinY).toBeCloseTo(0.5, 5);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(450);
+  expect((await state(page)).meterStage).toBe("power");
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(150);
+  expect((await state(page)).meterStage).toBe("accuracy");
+  await shot(page, "05b-power-gauge", 0);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("o");
+  expect((await state(page)).meterStage).toBe("idle");
+  await page.keyboard.press("v");
+  await shot(page, "05c-top-view", 1500);
+  await page.keyboard.press("v");
+  await page.waitForTimeout(1200);
+
   // One real mouse swing: pull back, push through.
   const box = (await page.locator("canvas").boundingBox())!;
   const cx = box.x + box.width / 2;

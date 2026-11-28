@@ -190,31 +190,74 @@ function Momentum({ hud }: { hud: HudState }) {
   return null;
 }
 
+/** Vertical bar for the mouse swing. */
 function Meter({ hud }: { hud: HudState }) {
-  const usingMeter = hud.meterStage !== "idle";
-  const fill = usingMeter ? hud.meterPower : hud.swingBack;
-  const active = usingMeter || hud.swingStage !== "idle";
+  const active = hud.swingStage !== "idle";
   return (
     <div className={`meter${active ? " meter--active" : ""}`}>
-      <div className="meter__label">{hud.swingStage === "forward" ? "SWING!" : "POWER"}</div>
+      <div className="meter__label">{hud.swingStage === "forward" ? "SWING!" : "MOUSE"}</div>
       <div className="meter__bar">
-        <div className="meter__fill" style={{ height: `${Math.round(fill * 100)}%` }} />
+        <div className="meter__fill" style={{ height: `${Math.round(hud.swingBack * 100)}%` }} />
         {[25, 50, 75].map((tick) => (
           <i key={tick} style={{ bottom: `${tick}%` }} />
         ))}
       </div>
-      <div className="meter__read">{hud.powerReadout || " "}</div>
-      {hud.meterStage === "accuracy" && (
-        <div className="accuracy">
-          <div className="accuracy__sweet" />
-          <div className="accuracy__mark" style={{ left: `${50 + hud.meterAccuracy * 50}%` }} />
-        </div>
-      )}
     </div>
   );
 }
 
-function Play({ hud }: { hud: HudState }) {
+const GAUGE_OVERRUN = 0.12;
+const gaugeX = (pos: number): string => `${((pos + GAUGE_OVERRUN) / (1 + GAUGE_OVERRUN)) * 100}%`;
+
+/** Horizontal three-press power gauge: impact line on the left, full power on the right. */
+function Gauge({ hud }: { hud: HudState }) {
+  const live = hud.meterStage !== "idle";
+  const fillTo = hud.meterStage === "power" ? Math.max(0, hud.meterPos) : hud.meterPower;
+  return (
+    <div className={`gauge${live ? " gauge--live" : ""}`}>
+      <div className="gauge__bar">
+        <div className="gauge__fill" style={{ left: gaugeX(0), width: `${(fillTo / (1 + GAUGE_OVERRUN)) * 100}%` }} />
+        <div className="gauge__sweet" style={{ left: gaugeX(-0.022), width: `${(0.044 / (1 + GAUGE_OVERRUN)) * 100}%` }} />
+        {[0.25, 0.5, 0.75, 1].map((tick) => (
+          <i key={tick} className="gauge__tick" style={{ left: gaugeX(tick) }}>
+            <span>{tick * 100}</span>
+          </i>
+        ))}
+        {hud.meterStage === "accuracy" && <div className="gauge__locked" style={{ left: gaugeX(hud.meterPower) }} />}
+        {live && <div className="gauge__mark" style={{ left: gaugeX(hud.meterPos) }} />}
+      </div>
+      <div className="gauge__read">
+        {hud.meterStage === "idle" ? "SPACE: START" : hud.meterStage === "power" ? "SPACE: SET POWER" : "SPACE: HIT THE LINE!"}
+        {hud.powerReadout && <b> {hud.powerReadout}</b>}
+      </div>
+    </div>
+  );
+}
+
+/** Where to strike the ball. Click it, or use I J K L; O resets. */
+function ImpactBall({ hud, game }: { hud: HudState; game: Game }) {
+  const pick = (event: React.PointerEvent<HTMLDivElement>): void => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - box.left) / box.width) * 2 - 1;
+    const y = ((event.clientY - box.top) / box.height) * 2 - 1;
+    const r = Math.hypot(x, y);
+    const k = r > 1 ? 1 / r : 1;
+    game.setSpin(x * k, y * k);
+  };
+  return (
+    <div className="impact">
+      <span className="impact__label impact__label--t">RUN</span>
+      <span className="impact__label impact__label--b">BITE</span>
+      <span className="impact__label impact__label--l">DRAW</span>
+      <span className="impact__label impact__label--r">FADE</span>
+      <div className="impact__ball" onPointerDown={pick}>
+        <i className="impact__dot" style={{ left: `${50 + hud.spinX * 38}%`, top: `${50 + hud.spinY * 38}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function Play({ hud, game }: { hud: HudState; game: Game }) {
   const aiming = hud.phase === "aim";
   return (
     <>
@@ -260,24 +303,29 @@ function Play({ hud }: { hud: HudState }) {
             <div className="pin__detail">TO THE PIN · {hud.elevation}</div>
           </div>
           <Meter hud={hud} />
+          <Gauge hud={hud} />
+          {!hud.isPutter && <ImpactBall hud={hud} game={game} />}
           <div className="hints">
             <span>
-              <b>HOLD MOUSE</b> PULL BACK, THEN PUSH THROUGH
+              <b>SPACE X3</b> POWER GAUGE
             </span>
             <span>
-              <b>SPACE X3</b> CLICK METER
+              <b>HOLD MOUSE</b> PULL BACK, PUSH THROUGH
             </span>
             <span>
-              <b>A / D</b> AIM
+              <b>A D</b> AIM
             </span>
             <span>
-              <b>W / S</b> CLUB
+              <b>W S / 1-9</b> CLUB
+            </span>
+            <span>
+              <b>I J K L</b> SPIN <b>O</b> RESET
+            </span>
+            <span>
+              <b>V</b> TOP VIEW
             </span>
             <span>
               <b>C</b> RE-AIM
-            </span>
-            <span>
-              <b>R</b> RAW MOUSE
             </span>
             <span>
               <b>M</b> {hud.muted ? "UNMUTE" : "MUTE"}
@@ -308,7 +356,7 @@ export function Overlay({ game }: { game: Game }) {
       {hud.phase === "initials" && <Initials hud={hud} />}
       {hud.phase === "card" && <Card hud={hud} />}
       {hud.phase === "summary" && <Summary hud={hud} />}
-      {inPlay && <Play hud={hud} />}
+      {inPlay && <Play hud={hud} game={game} />}
       {hud.phase === "intro" && (
         <div className="intro">
           <span className="intro__hole">HOLE {hud.holeNumber}</span>

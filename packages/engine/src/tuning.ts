@@ -32,6 +32,9 @@ export interface ImpactTuning {
    * distances. Shown to nobody yet; changing it is a creative decision.
    */
   readonly arcadeBallSpeedScale: number;
+  /** Full spin bias changes backspin by this fraction, and launch angle by spinBiasLaunch. */
+  readonly spinBiasSpin: number;
+  readonly spinBiasLaunch: number;
 }
 
 /** How a surface treats the ball. Indexed by SURFACE id. */
@@ -107,7 +110,7 @@ export const TUNING: Tuning = {
     clMax: 0.2718,
     spinDecayTime: 49.4003,
   },
-  impact: { faceShare: 0.85, mishitSpeedLoss: 0.18, arcadeBallSpeedScale: 1 },
+  impact: { faceShare: 0.85, mishitSpeedLoss: 0.18, arcadeBallSpeedScale: 1, spinBiasSpin: 0.4, spinBiasLaunch: 0.14 },
   ground: {
     softness: 12,
     minBounceSpeed: 0.6,

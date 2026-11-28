@@ -97,6 +97,7 @@ Headwind costs more than tailwind gives, as in real golf.
 - **Bounce.** The ball rebounds off the terrain's true slope. The steeper it lands, the more forward speed the turf takes; backspin checks it further, most strongly on greens. Hard, fast impacts rebound proportionally less.
 - **Roll.** Slope accelerates the ball as it would a rolling sphere; each surface resists with its own rolling friction, plus extra resistance at speed so a skidding ball slows quickly. Putting break is not a separate system: it is this roll on the green's contours.
 - **Cup.** The ball drops if it passes close enough, slowly enough; the further off-centre, the slower it must be. A ball can also land in the cup on the fly.
+- **Spin bias.** An optional input for where the ball is struck: low for more backspin, a higher flight and less run; high for the opposite. Draw and fade come from the face angle, as before.
 - **Hazards.** Landing in or rolling into water or out of bounds ends the shot there.
 
 Measured behaviour (all enforced by tests):
@@ -104,8 +105,9 @@ Measured behaviour (all enforced by tests):
 | Scenario | Result |
 |---|---|
 | Driver run-out on flat fairway | 18 yd |
-| 7 iron run-out, fairway / green | 6 yd / 2 yd |
+| 7 iron run-out, fairway / green | 6 yd / 9 yd (greens are fast) |
 | Lob wedge run-out on green | 2 yd |
+| 7 iron on a green, full bite / neutral / full run | 4 / 9 / 27 yd of run-out |
 | Ball rolled at Stimpmeter speed on a flat green | 9.1 ft |
 | On Fire bonus, driver / 7 iron / wedge | +3.5 to +6.5 yd carry, direction unchanged |
 | Scripted golfer on Mana Springs, calm and windy | Every hole in par + 1 or better |

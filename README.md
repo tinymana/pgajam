@@ -19,10 +19,12 @@ Engine reference and calibration results: [`docs/GOLF_ENGINE.md`](docs/GOLF_ENGI
 
 | Action | Control |
 |---|---|
-| Swing | Hold the left mouse button, pull the mouse back, then push it forward through the ball. How far you pull back sets the power; a straight stroke is a straight shot; bending the stroke curves the ball. |
-| Swing (alternative) | Space three times: start, set power, set accuracy. |
-| Aim | ← → or A D (hold Shift for fine adjustment). C re-centres. |
-| Change club | ↑ ↓ or W S |
+| Swing: power gauge | Space three times: start, set power, then stop the marker on the impact line. |
+| Swing: mouse | Hold the left mouse button, pull the mouse back, then push it forward through the ball. |
+| Aim | A D or ← → (hold Shift for fine adjustment). C re-centres. |
+| Change club | W S or ↑ ↓, or number keys 1–9 |
+| Spin | Click the ball on the HUD, or I J K L: run / bite, draw / fade. O resets. |
+| Top view | V |
 | On Fire boost on/off | F |
 | Fast-forward a shot | Space or click |
 | Raw mouse input | R |
