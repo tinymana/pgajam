@@ -10,6 +10,7 @@
 - **Title screen:** the creative director's title art, with live hotspots over its painted menu. Multiplayer and Options are placeholders.
 - **Scenery pass:** natural palettes per biome, redrawn trees, cacti, scrub, rocks, clouds and crowd, grainier ground textures, biome-specific horizons and light.
 - **HUD pass:** club, shot shape, distance and power sit in one bottom row that cannot overlap; plates are smaller; the shot result moved under the hole plate; the controls list shows until the first swing, then on H. The address and putting cameras frame the golfer and ball mid-screen, clear of the HUD.
+- **Portraits:** the creative director's twelve-expression portrait sheet is cut into an atlas (`tools/slice_portraits.py`). The face sits on the player plate and reacts to announcer calls, momentum, clutch shots and the swing; it also appears on the player card and the final screen.
 - **Engine:** course builder speed-up (results unchanged), desert waste, biome on course data, short-hitter option for the bot. New `m3` determinism corpus; `m0`–`m2` unchanged.
 
 ### Sprite golfer

@@ -1,8 +1,7 @@
-import { useEffect, useRef } from "react";
 import type { Attributes } from "../game/career";
-import type { Game, HudState } from "../game/Game";
+import { FACES, type Face, type Game, type HudState } from "../game/Game";
 import titleArt from "../assets/title.jpg";
-import { drawPortrait } from "../game/pixelArt";
+import portraitsUrl from "../assets/portraits.png";
 import { useStore } from "../game/store";
 
 const toPar = (n: number): string => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
@@ -33,20 +32,14 @@ function Dots({ attributes }: { attributes: Attributes }) {
   );
 }
 
-function Portrait() {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(drawPortrait(), 0, 0);
-  }, []);
+/** The golfer's portrait, cut from the atlas; `small` is the in-round HUD size. */
+function Portrait({ face, small = false }: { face: Face; small?: boolean }) {
+  const i = FACES.indexOf(face);
+  const position = `${((i % 4) / 3) * 100}% ${(Math.floor(i / 4) / 2) * 100}%`;
   return (
-    <div className="portrait" aria-hidden="true">
+    <div className={`portrait${small ? " portrait--small" : ""} portrait--${face}`} aria-hidden="true">
       <div className="portrait__burst" />
-      <canvas ref={ref} className="portrait__face" width={32} height={32} />
+      <div className="portrait__face" style={{ backgroundImage: `url(${portraitsUrl})`, backgroundPosition: position }} />
     </div>
   );
 }
@@ -128,7 +121,7 @@ function Card({ hud }: { hud: HudState }) {
     <div className="screen screen--panel">
       <div className="card">
         <div className="card__left">
-          <Portrait />
+          <Portrait face={c.rounds === 0 ? "wink" : "smug"} />
           <div className="card__name">{hud.initials}</div>
         </div>
         <div className="card__right">
@@ -190,6 +183,7 @@ function Summary({ hud }: { hud: HudState }) {
           <div className={`bigscore ${hud.totalToPar < 0 ? "bigscore--good" : hud.totalToPar > 0 ? "bigscore--bad" : ""}`}>{toPar(hud.totalToPar)}</div>
         </div>
         <div className="card card--compact">
+          <Portrait face={hud.totalToPar < 0 ? "triumphant" : hud.totalToPar === 0 ? "smug" : hud.totalToPar > 3 ? "defeated" : "idle"} small />
           <div className="card__right">
             <div className="card__nick">{hud.nickname}</div>
             <Dots attributes={hud.attributes} />
@@ -265,6 +259,7 @@ function Play({ hud }: { hud: HudState }) {
   return (
     <>
       <div className="plate plate--player">
+        <Portrait face={hud.face} small />
         <span className="plate__name">{hud.initials}</span>
         <span className={`plate__score ${hud.totalToPar < 0 ? "under" : hud.totalToPar > 0 ? "over" : ""}`}>{toPar(hud.totalToPar)}</span>
       </div>

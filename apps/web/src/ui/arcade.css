@@ -65,7 +65,7 @@
 
 /* --- Player card ------------------------------------------------------------------------- */
 .card { display: flex; gap: clamp(14px, 2.4vw, 34px); align-items: stretch; padding: clamp(12px, 1.8vw, 24px); text-align: left; max-width: min(94vw, 900px); box-shadow: 0 0 0 4px var(--ink), 0 0 0 8px var(--gold), 0 0 0 12px var(--ink), 16px 16px 0 rgba(0, 0, 0, 0.55); }
-.card--compact { padding: 12px 18px; }
+.card--compact { padding: 12px 18px; align-items: center; }
 .card__left { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .card__name { font-size: clamp(20px, 3.6vw, 48px); color: var(--gold); line-height: 1.2; }
 .card__right { display: flex; flex-direction: column; gap: clamp(8px, 1.4vh, 16px); justify-content: center; }
@@ -81,7 +81,7 @@
 
 .portrait { position: relative; width: clamp(96px, 15vw, 200px); aspect-ratio: 1; overflow: hidden; border: 4px solid; border-color: #fff #777 #777 #fff; box-shadow: 0 0 0 4px var(--ink); background: #1a34c0; }
 .portrait__burst { position: absolute; inset: -45%; background: repeating-conic-gradient(from 0deg, #2f8bff 0 15deg, #1a34c0 15deg 30deg); animation: spin 6s steps(24) infinite; }
-.portrait__face { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: crisp-edges; image-rendering: pixelated; }
+.portrait__face { position: absolute; inset: 0; background-size: 400% 300%; background-repeat: no-repeat; image-rendering: pixelated; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .versus { font-size: clamp(10px, 1.7vw, 22px); line-height: 1.6; }
@@ -107,7 +107,7 @@
 .plate--pin { text-align: center; }
 .pin__distance { font-size: clamp(13px, 1.7vw, 24px); line-height: 1.3; color: #fff; white-space: nowrap; }
 
-.momentum-slot { position: absolute; top: clamp(58px, 6.4vw, 84px); left: 14px; }
+.momentum-slot { position: absolute; top: calc(clamp(40px, 4.6vw, 66px) + 40px); left: 14px; }
 .momentum { display: inline-block; font-size: clamp(9px, 1.3vw, 16px); padding: 5px 10px; border: 4px solid; box-shadow: 0 0 0 4px var(--ink), 8px 8px 0 rgba(0, 0, 0, 0.55); white-space: nowrap; }
 .momentum small { font-size: 0.65em; margin-left: 8px; }
 .momentum--heating { background: linear-gradient(180deg, #ffc000 0 50%, #ff7a00 50%); border-color: #ffe9a0 #a04400 #a04400 #ffe9a0; animation: hop 0.5s steps(2) infinite; }
@@ -241,3 +241,10 @@
 .airspin { bottom: clamp(24px, 3vh, 34px) !important; }
 .hints--solo { bottom: 6px; }
 .flyover { bottom: clamp(24px, 3vh, 34px) !important; }
+
+/* --- Golfer portrait in the HUD ------------------------------------------------------------ */
+.portrait--small { width: clamp(40px, 4.6vw, 66px); border-width: 3px; box-shadow: 0 0 0 3px var(--ink); flex: none; }
+.portrait--fire { background: #7a1200; }
+.portrait--fire .portrait__burst { background: repeating-conic-gradient(from 0deg, #ff7a00 0 15deg, #c41a00 15deg 30deg); }
+.portrait--defeated .portrait__burst, .portrait--palm .portrait__burst, .portrait--angry .portrait__burst { background: repeating-conic-gradient(from 0deg, #5a3aa8 0 15deg, #2a1466 15deg 30deg); }
+.portrait--triumphant .portrait__burst, .portrait--excited .portrait__burst { background: repeating-conic-gradient(from 0deg, #ffd21a 0 15deg, #ff8a00 15deg 30deg); }

@@ -65,6 +65,11 @@ export interface MenuState {
   index: number;
 }
 export type Tone = "good" | "bad" | "fire" | "ice" | "big" | "neutral";
+/** The golfer's portrait expressions, in atlas order (four across, three down). */
+export const FACES = ["idle", "excited", "fire", "triumphant", "shocked", "angry", "focus", "palm", "wink", "defeated", "smug", "worried"] as const;
+export type Face = (typeof FACES)[number];
+const BAD_FACES: Face[] = ["angry", "palm", "shocked"];
+const GOOD_FACES: Face[] = ["excited", "wink", "smug"];
 
 export interface Callout {
   id: number;
@@ -124,6 +129,8 @@ export interface HudState {
   iceCold: boolean;
   boostOn: boolean;
   callout: Callout | null;
+  /** The expression on the golfer's portrait right now. */
+  face: Face;
   ticker: string | null;
   clutch: boolean;
   muted: boolean;
@@ -221,6 +228,9 @@ export class Game {
   private calloutUntil = 0;
   private readonly calloutQueue: { text: string; tone: Tone; speak: boolean }[] = [];
   private calloutId = 0;
+  /** A reaction on the portrait, held briefly after each announcer call. */
+  private reaction: Face | null = null;
+  private reactionUntil = 0;
   private clock = 0;
   private dirty = true;
   private board: BoardEntry[] = loadBoard();
@@ -1001,7 +1011,45 @@ export class Game {
     if (this.calloutQueue.length > 3) this.calloutQueue.shift();
   }
 
+  /** Puts a reaction on the portrait to match an announcer call. */
+  private react(tone: Tone): void {
+    const n = this.calloutId;
+    const face: Face | null =
+      tone === "big" ? "triumphant"
+      : tone === "good" ? GOOD_FACES[n % GOOD_FACES.length]!
+      : tone === "bad" ? BAD_FACES[n % BAD_FACES.length]!
+      : tone === "fire" ? "fire"
+      : tone === "ice" ? "defeated"
+      : null;
+    if (!face) return;
+    this.reaction = face;
+    this.reactionUntil = this.clock + 2.8;
+  }
+
+  /** The portrait's expression: a recent reaction first, then the state of the round. */
+  private face(): Face {
+    if (this.reaction && this.clock < this.reactionUntil) return this.reaction;
+    if (this.phase === "holeOut") {
+      const tone = this.holeOut.tone;
+      return tone === "big" ? "triumphant" : tone === "good" ? "excited" : tone === "bad" ? "palm" : "idle";
+    }
+    const level = momentumLevel(this.momentum);
+    if (level === "fire") return "fire";
+    if (this.phase === "flight") return "focus";
+    if (this.phase === "aim") {
+      if (this.tracker.stage !== "idle" || this.meter.stage !== "idle") return "focus";
+      if (this.isClutch) return "worried";
+      if (isIceCold(this.momentum)) return "defeated";
+      if (level === "heating") return "smug";
+    }
+    return "idle";
+  }
+
   private updateCallouts(): void {
+    if (this.reaction && this.clock >= this.reactionUntil) {
+      this.reaction = null;
+      this.dirty = true;
+    }
     if (this.callout && this.clock >= this.calloutUntil) {
       this.callout = null;
       this.dirty = true;
@@ -1010,6 +1058,7 @@ export class Game {
       const next = this.calloutQueue.shift()!;
       this.callout = { id: ++this.calloutId, text: next.text, tone: next.tone };
       this.calloutUntil = this.clock + 1.75;
+      this.react(next.tone);
       if (next.speak) this.audio.say(next.text);
       this.dirty = true;
     }
@@ -1536,6 +1585,7 @@ export class Game {
       iceCold: isIceCold(this.momentum),
       boostOn: this.boostOn,
       callout: this.callout,
+      face: this.face(),
       ticker: this.ticker,
       clutch: this.isClutch,
       muted: this.audio.muted,
