@@ -1,19 +1,20 @@
-import { ENGINE_VERSION, m0CorpusHash } from "@pgajam/engine";
-import golden from "@pgajam/engine/golden/m0.json";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { CORPORA, ENGINE_VERSION } from "@pgajam/engine";
+import golden from "@pgajam/engine/golden/hashes.json";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { startRendererSpike, type SpikeStatus } from "./spike/rendererSpike";
 
+const goldenHashes: Record<string, string> = golden;
+
 /**
- * Milestone 0 workbench. Two jobs:
- *  1. Run the engine's determinism corpus in this browser and show the hash.
+ * Engine workbench. Two jobs for now:
+ *  1. Run every engine determinism corpus in this browser and show the hashes.
  *  2. Run the renderer spike and report which graphics backend is in use.
  * Add ?forceWebGL=1 to the URL to exercise the WebGL 2 fallback path.
  */
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [spike, setSpike] = useState<SpikeStatus>({ state: "starting" });
-  const hash = useMemo(() => m0CorpusHash(), []);
-  const matches = hash === golden.m0CorpusHash;
+  const results = useMemo(() => CORPORA.map((corpus) => ({ ...corpus, hash: corpus.run() })), []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -31,13 +32,20 @@ export function App() {
       <dl style={panel}>
         <dt>engine</dt>
         <dd data-testid="engine-version">{ENGINE_VERSION}</dd>
-        <dt>determinism hash</dt>
-        <dd>
-          <span data-testid="corpus-hash">{hash}</span>{" "}
-          <span data-testid="corpus-match" style={{ color: matches ? "#7CFC8A" : "#FF6B6B" }}>
-            {matches ? "matches golden" : `MISMATCH (golden ${golden.m0CorpusHash})`}
-          </span>
-        </dd>
+        {results.map(({ id, title, hash }) => {
+          const matches = hash === goldenHashes[id];
+          return (
+            <Fragment key={id}>
+              <dt>determinism · {title}</dt>
+              <dd>
+                <span data-testid={`corpus-hash-${id}`}>{hash}</span>{" "}
+                <span data-testid={`corpus-match-${id}`} style={{ color: matches ? "#7CFC8A" : "#FF6B6B" }}>
+                  {matches ? "matches golden" : `MISMATCH (golden ${goldenHashes[id] ?? "missing"})`}
+                </span>
+              </dd>
+            </Fragment>
+          );
+        })}
         <dt>graphics backend</dt>
         <dd data-testid="backend">{backend}</dd>
         {spike.state === "running" && (

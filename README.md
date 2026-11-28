@@ -9,7 +9,9 @@ Browser-based 3D arcade golf from Tiny Mana Studios. Real golf underneath, outra
 
 ## Status
 
-Phase 1, milestone M0 (foundation). There is no golf yet: this milestone delivers the deterministic math and randomness the physics will be built on, the rules that keep the engine pure, and a renderer test.
+Phase 1, milestone M1 (ball flight). The engine can take a swing and compute the ball's full flight to the point it meets the ground, calibrated against real club data. Bounce, roll and putting are next (M2); nothing is playable yet.
+
+Engine reference and calibration results: [`docs/GOLF_ENGINE.md`](docs/GOLF_ENGINE.md).
 
 ## Layout
 
@@ -17,6 +19,7 @@ Phase 1, milestone M0 (foundation). There is no golf yet: this milestone deliver
 |---|---|
 | `packages/engine` | The golf engine. Pure TypeScript, zero dependencies, no DOM. |
 | `apps/web` | Vite + React workbench that hosts the engine and the renderer. |
+| `tools` | Development tools (calibration). |
 
 ## Running it
 
@@ -27,6 +30,7 @@ pnpm install
 pnpm dev              # workbench at http://localhost:5173
 pnpm check            # lint + typecheck + engine tests
 pnpm test:browsers    # determinism + renderer checks in Chromium, Firefox, WebKit
+pnpm calibrate        # refit aerodynamic coefficients against real club data
 ```
 
 The workbench shows the engine's determinism hash for the current browser and which graphics backend is active. Append `?forceWebGL=1` to the URL to exercise the WebGL 2 fallback.

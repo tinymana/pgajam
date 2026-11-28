@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Phase 1 · M1 — Ball flight
+
+- Club table: twelve clubs with real-world launch conditions (TrackMan PGA Tour averages).
+- Impact model: power, strike quality, swing path and face angle → launch velocity, spin rate and spin axis.
+- Flight model: gravity, drag, spin lift, spin decay, height-dependent wind, variable air density; fixed-step RK4.
+- Aerodynamic coefficients fitted against real carry, peak height and landing angle (`pnpm calibrate`). Eleven clubs within 3% on carry; driver 6.5% short — see `docs/GOLF_ENGINE.md`.
+- Engine version now includes a hash of all tuning and club data.
+- New determinism corpus `m1` (360 flights). Golden file renamed to `golden/hashes.json`; the `m0` hash is unchanged.
+- Workbench and browser tests check every corpus.
+
 ### Phase 1 · M0 — Foundation
 
 - Workspace scaffold: pnpm monorepo with `packages/engine` and `apps/web`.

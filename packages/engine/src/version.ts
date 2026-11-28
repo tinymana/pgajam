@@ -1,6 +1,12 @@
+import { CLUBS } from "./clubs";
+import { hashString } from "./rng";
+import { TUNING } from "./tuning";
+
+const SEMVER = "0.1.0-m1";
+
 /**
- * Engine version. Stamped onto every trajectory, round and record so that
- * results are always tied to the exact physics that produced them.
- * From M1 onward this also incorporates a hash of the tuning data.
+ * Engine version. Stamped onto every trajectory, round and record so results
+ * are always tied to the exact physics that produced them. The suffix is a
+ * hash of all tuning and club data: change any number and the version changes.
  */
-export const ENGINE_VERSION = "0.0.1-m0";
+export const ENGINE_VERSION = `${SEMVER}+${hashString(JSON.stringify({ TUNING, CLUBS })).toString(16).padStart(8, "0")}`;

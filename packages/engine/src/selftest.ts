@@ -1,6 +1,12 @@
-import { BitHasher } from "./hash";
+import { CLUBS } from "./clubs";
 import * as dm from "./dmath";
+import { simulateFlight } from "./flight";
+import { BitHasher } from "./hash";
+import { computeLaunch } from "./impact";
 import { Rng } from "./rng";
+import { TUNING } from "./tuning";
+import type { Environment, ShotInput } from "./types";
+import { CENTIDEGREE } from "./units";
 
 /**
  * Milestone 0 determinism corpus.
@@ -8,9 +14,9 @@ import { Rng } from "./rng";
  * Exercises every dmath function and the RNG over a broad, fixed set of
  * inputs and folds every output bit into one hash. The hash must be identical
  * under Node, Chromium, Firefox and WebKit, and equal to the committed golden
- * value. Later milestones add shot-trajectory corpora alongside this one.
+ * value.
  */
-export function m0CorpusHash(): string {
+function m0Corpus(): string {
   const h = new BitHasher();
   const rng = Rng.fromString("m0-corpus");
 
@@ -59,4 +65,55 @@ export function m0CorpusHash(): string {
   for (const x of [0, 1, 2, 0.5, 1e-300, 1e300, 709, -745]) h.f64(dm.exp(x)).f64(dm.log(x));
 
   return h.digest();
+}
+
+/**
+ * Milestone 1 determinism corpus: full ball flights.
+ *
+ * Several hundred shots across every club with varied power, strike, face,
+ * path, aim, wind, air density and sloping ground. Every trajectory sample
+ * and landing value is folded into the hash.
+ */
+function m1Corpus(): string {
+  const h = new BitHasher();
+  const rng = Rng.fromString("m1-corpus");
+  for (let i = 0; i < 360; i++) {
+    const club = CLUBS[i % CLUBS.length]!;
+    const input: ShotInput = {
+      clubId: club.id,
+      aimCdeg: rng.int(0, 35999),
+      powerMil: rng.int(250, 1000),
+      pathCdeg: rng.int(-800, 800),
+      faceCdeg: rng.int(-800, 800),
+      strikeMil: rng.int(400, 1000),
+      shotType: "full",
+    };
+    const env: Environment = {
+      airDensity: rng.range(0.95, 1.3),
+      windX: rng.range(-12, 12),
+      windZ: rng.range(-12, 12),
+    };
+    const slopeX = rng.range(-0.06, 0.06);
+    const slopeZ = rng.range(-0.06, 0.06);
+    const ground = (x: number, z: number): number => slopeX * x + slopeZ * z;
+    const launch = computeLaunch(input, club, { x: 0, y: 0, z: 0 }, TUNING);
+    const flight = simulateFlight(launch, env, ground, TUNING, input.aimCdeg * CENTIDEGREE);
+    for (let s = 0; s < flight.samples.length; s++) h.f64(flight.samples[s]!);
+    const { landing, stats } = flight;
+    h.f64(landing.velocity.x).f64(landing.velocity.y).f64(landing.velocity.z).f64(landing.spinRate);
+    h.f64(stats.carry).f64(stats.apex).f64(stats.landAngle).f64(stats.offline).f64(stats.hangTime);
+  }
+  return h.digest();
+}
+
+/** Every determinism corpus, by id. Each must match golden/hashes.json on every platform. */
+export const CORPORA: readonly { readonly id: string; readonly title: string; readonly run: () => string }[] = [
+  { id: "m0", title: "math + rng", run: m0Corpus },
+  { id: "m1", title: "ball flight", run: m1Corpus },
+];
+
+export function runCorpora(): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const corpus of CORPORA) result[corpus.id] = corpus.run();
+  return result;
 }

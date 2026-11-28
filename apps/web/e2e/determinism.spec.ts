@@ -3,11 +3,13 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
 const golden = JSON.parse(
-  readFileSync(fileURLToPath(new URL("../../../packages/engine/golden/m0.json", import.meta.url)), "utf8"),
-) as { m0CorpusHash: string };
+  readFileSync(fileURLToPath(new URL("../../../packages/engine/golden/hashes.json", import.meta.url)), "utf8"),
+) as Record<string, string>;
 
-test("engine determinism corpus matches the golden hash in this browser", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByTestId("corpus-hash")).toHaveText(golden.m0CorpusHash);
-  await expect(page.getByTestId("corpus-match")).toHaveText("matches golden");
-});
+for (const [id, hash] of Object.entries(golden)) {
+  test(`determinism corpus "${id}" matches the golden hash in this browser`, async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId(`corpus-hash-${id}`)).toHaveText(hash);
+    await expect(page.getByTestId(`corpus-match-${id}`)).toHaveText("matches golden");
+  });
+}
