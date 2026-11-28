@@ -8,8 +8,8 @@ import dyingGrassTile from "../assets/ground/dyingGrass.jpg";
 import healthyGrassTile from "../assets/ground/healthyGrass.jpg";
 import lightFairwayTile from "../assets/ground/lightFairway.jpg";
 import puttingGreenTile from "../assets/ground/puttingGreen.jpg";
-import pinMesh from "../assets/props/pin_red.bin?url";
-import pinSkin from "../assets/props/pin_red.jpg";
+import pinMesh from "../assets/props/pin_cup.bin?url";
+import pinSkin from "../assets/props/pin_cup.jpg";
 import postBlueMesh from "../assets/props/post_blue.bin?url";
 import postBlueSkin from "../assets/props/post_blue.jpg";
 import postRedMesh from "../assets/props/post_red.bin?url";
@@ -66,6 +66,8 @@ const FRAME = {
 } as const;
 /** The course is drawn at the screen's own resolution, up to this many device pixels per CSS pixel. */
 const MAX_PIXEL_RATIO = 2;
+/** Height of the pin-and-cup model in metres, cup included. */
+const PIN_HEIGHT = 2.1;
 const TRAIL_LENGTH = 44;
 const AIM_DOTS = 28;
 
@@ -564,16 +566,19 @@ export class SceneView {
     group.add(shadows);
   }
 
-  /** The studio's flag pin in every hole, and a pair of the studio's tee posts either side of every tee. */
+  /** The studio's pin and cup in every hole, and a pair of the studio's tee posts either side of every tee. */
   private buildPins(group: THREE.Group): void {
     const cup = new THREE.MeshBasicMaterial({ color: 0x0a1a0a });
     // Tee posts are colour-coded by par, the way tee boxes are on a real course.
     const posts: Record<number, Prop> = { 3: PROPS.postRed, 4: PROPS.postWhite, 5: PROPS.postBlue };
     for (const hole of this.terrain.course.holes) {
       const y = this.terrain.height(hole.pin.x, hole.pin.z);
-      const pin = propMesh(PROPS.pin, 2.5);
-      pin.position.set(hole.pin.x, y, hole.pin.z);
-      const disc = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20).rotateX(-Math.PI / 2), cup);
+      // The studio's pin and cup in one piece, at its own proportions: the cup is the bottom 6% of
+      // the model and 5.5% of its height across, so at 2.1 m tall the cup is 11.5 cm wide, close to
+      // regulation. It is sunk so the cup's rim sits just proud of the green.
+      const pin = propMesh(PROPS.pin, PIN_HEIGHT);
+      pin.position.set(hole.pin.x, y - PIN_HEIGHT * 0.055, hole.pin.z);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(PIN_HEIGHT * 0.024, 20).rotateX(-Math.PI / 2), cup);
       disc.position.set(hole.pin.x, y + 0.02, hole.pin.z);
       group.add(pin, disc);
       const next = hole.centerline[1] ?? hole.pin;

@@ -14,6 +14,7 @@
 - **Modern course look:** full-resolution rendering replaces the 240-line pixel look; blended turf with grain, 3D stand-in scenery with ground shadows, glossy water, 3D golfer by default. See the direction change in `docs/ART_DIRECTION.md`.
 - **Studio ground textures:** rough, fairway, green, sand and water textures from the studio's set replace the generated turf, mixed by a surface map with generated mowing stripes; per-biome choices and tints.
 - **Title screen:** sized to its container, so it is no longer cropped inside a viewer.
+- **Studio props:** the pin-and-cup assembly in every hole at its own proportions, and tee posts colour-coded by par; `tools/extract_prop.mjs` converts reduced models to the game's mesh format.
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.
