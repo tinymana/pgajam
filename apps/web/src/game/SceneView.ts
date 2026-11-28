@@ -8,6 +8,14 @@ import dyingGrassTile from "../assets/ground/dyingGrass.jpg";
 import healthyGrassTile from "../assets/ground/healthyGrass.jpg";
 import lightFairwayTile from "../assets/ground/lightFairway.jpg";
 import puttingGreenTile from "../assets/ground/puttingGreen.jpg";
+import pinMesh from "../assets/props/pin_red.bin?url";
+import pinSkin from "../assets/props/pin_red.jpg";
+import postBlueMesh from "../assets/props/post_blue.bin?url";
+import postBlueSkin from "../assets/props/post_blue.jpg";
+import postRedMesh from "../assets/props/post_red.bin?url";
+import postRedSkin from "../assets/props/post_red.jpg";
+import postWhiteMesh from "../assets/props/post_white.bin?url";
+import postWhiteSkin from "../assets/props/post_white.jpg";
 import roughGrassTile from "../assets/ground/roughGrass.jpg";
 import waterTile from "../assets/ground/water.jpg";
 import golferAtlas from "../assets/golfer.json";
@@ -556,21 +564,18 @@ export class SceneView {
     group.add(shadows);
   }
 
+  /** The studio's flag pin in every hole, and a pair of the studio's tee posts either side of every tee. */
   private buildPins(group: THREE.Group): void {
-    const pole = new THREE.MeshLambertMaterial({ color: 0xfdfdfd });
-    const flag = new THREE.MeshBasicMaterial({ color: 0xe0263c, side: THREE.DoubleSide });
     const cup = new THREE.MeshBasicMaterial({ color: 0x0a1a0a });
-    const marker = new THREE.MeshLambertMaterial({ color: 0xd83030 });
+    // Tee posts are colour-coded by par, the way tee boxes are on a real course.
+    const posts: Record<number, Prop> = { 3: PROPS.postRed, 4: PROPS.postWhite, 5: PROPS.postBlue };
     for (const hole of this.terrain.course.holes) {
       const y = this.terrain.height(hole.pin.x, hole.pin.z);
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 6), pole);
-      stick.position.set(hole.pin.x, y + 1.3, hole.pin.z);
-      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.55), flag);
-      cloth.position.set(hole.pin.x + 0.5, y + 2.3, hole.pin.z);
+      const pin = propMesh(PROPS.pin, 2.5);
+      pin.position.set(hole.pin.x, y, hole.pin.z);
       const disc = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20).rotateX(-Math.PI / 2), cup);
       disc.position.set(hole.pin.x, y + 0.02, hole.pin.z);
-      group.add(stick, cloth, disc);
-      // Tee markers either side of the tee.
+      group.add(pin, disc);
       const next = hole.centerline[1] ?? hole.pin;
       const len = Math.hypot(next.x - hole.tee.x, next.z - hole.tee.z) || 1;
       const rx = -(next.z - hole.tee.z) / len;
@@ -578,9 +583,9 @@ export class SceneView {
       for (const side of [-1, 1]) {
         const x = hole.tee.x + rx * 2.4 * side;
         const z = hole.tee.z + rz * 2.4 * side;
-        const ballMarker = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), marker);
-        ballMarker.position.set(x, this.terrain.height(x, z) + 0.16, z);
-        group.add(ballMarker);
+        const post = propMesh(posts[hole.par] ?? PROPS.postWhite, 0.5);
+        post.position.set(x, this.terrain.height(x, z) - 0.03, z);
+        group.add(post);
       }
     }
   }
@@ -987,6 +992,39 @@ function groundTile(tile: GroundTile): THREE.Texture {
   return texture;
 }
 
+/** A studio prop: a reduced mesh written by tools/extract_prop.mjs (one unit tall, base on the ground) and its texture. */
+interface Prop {
+  mesh: string;
+  skin: string;
+}
+const PROPS = {
+  pin: { mesh: pinMesh, skin: pinSkin },
+  postRed: { mesh: postRedMesh, skin: postRedSkin },
+  postWhite: { mesh: postWhiteMesh, skin: postWhiteSkin },
+  postBlue: { mesh: postBlueMesh, skin: postBlueSkin },
+} satisfies Record<string, Prop>;
+const propMaterials = new Map<string, THREE.MeshLambertMaterial>();
+
+/** One copy of a prop, the given number of metres tall. Its shape arrives a moment after it is created. */
+function propMesh(prop: Prop, height: number): THREE.Mesh {
+  let material = propMaterials.get(prop.skin);
+  if (!material) {
+    const texture = new THREE.TextureLoader().load(prop.skin);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.flipY = false;
+    material = new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide });
+    propMaterials.set(prop.skin, material);
+  }
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  mesh.visible = false;
+  mesh.scale.setScalar(height);
+  void loadPoseGeometry(prop.mesh, 10000).then((geometry) => {
+    mesh.geometry = geometry;
+    mesh.visible = true;
+  });
+  return mesh;
+}
+
 type SceneryShape = "oak" | "pine" | "cactus" | "bush" | "rock";
 
 /** One piece of a scenery model: a shape, where it sits, and its colour (darker toward its underside). */
@@ -1197,11 +1235,11 @@ function disposeTree(root: THREE.Object3D): void {
 }
 
 /**
- * Reads a pose mesh written by tools/normalise_golfer.py: vertex and index
- * counts, then int16 positions in millimetres, uint16 texture coordinates and
+ * Reads a mesh written by tools/normalise_golfer.py or tools/extract_prop.mjs: vertex and index
+ * counts, then int16 positions (millimetres for the golfer, 1/10000 of the height for props), uint16 texture coordinates and
  * uint16 indices.
  */
-async function loadPoseGeometry(url: string): Promise<THREE.BufferGeometry> {
+async function loadPoseGeometry(url: string, unitsPerMetre = 1000): Promise<THREE.BufferGeometry> {
   let bytes: Uint8Array;
   if (url.startsWith("data:")) {
     // Inlined in the single-file build: decode directly rather than fetching.
@@ -1216,7 +1254,7 @@ async function loadPoseGeometry(url: string): Promise<THREE.BufferGeometry> {
   const indexCount = view.getUint32(4, true);
   let offset = 8;
   const positions = new Float32Array(vertexCount * 3);
-  for (let i = 0; i < positions.length; i++, offset += 2) positions[i] = view.getInt16(offset, true) / 1000;
+  for (let i = 0; i < positions.length; i++, offset += 2) positions[i] = view.getInt16(offset, true) / unitsPerMetre;
   const uvs = new Float32Array(vertexCount * 2);
   for (let i = 0; i < uvs.length; i++, offset += 2) uvs[i] = view.getUint16(offset, true) / 65535;
   const indices = new Uint16Array(indexCount);
