@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 16-bit arcade art pass
+
+- Scene renders at about 240 lines with hard-pixel scaling and an ordered-dither colour reduction pass.
+- Trees are cut-out sprites on crossed panels; a sprite crowd rings each green and tee and reacts to good shots; a distant ridge-and-treeline backdrop surrounds the course.
+- Ground textures redrawn as two-tone dither patterns; golfer and ball get black cut-out outlines.
+- HUD rebuilt with a bundled bitmap font, bevelled panels, banded display type, square attribute dots and a pixel-art portrait.
+- New `docs/ART_DIRECTION.md`; decisions D-16 and D-17 added.
+- No engine changes: determinism hashes are unchanged.
+
 ### Phase 1 · M2–M4 — Playable demo
 
 - **Engine (M2):** course data format and spec-driven course builder; Mana Springs three-hole loop; full shot simulation with lie effects, spin-aware bounces, roll on slopes with per-surface resistance, cup capture, water and out of bounds; wedges and putter; stroke-play rules; momentum state; scripted bot. New determinism corpus `m2`; `m0` and `m1` unchanged.

@@ -56,7 +56,7 @@
 
 .logo { display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
 .logo__studio { font-size: clamp(7px, 1vw, 12px); letter-spacing: 0.3em; margin-bottom: 2em; color: var(--gold); }
-.logo__main { font-size: clamp(34px, 10.5vw, 148px); }
+.logo__main { font-size: clamp(34px, 10.5vw, 148px); filter: drop-shadow(0.035em 0 0 #000) drop-shadow(-0.035em 0 0 #000) drop-shadow(0 0.035em 0 #000) drop-shadow(0 -0.035em 0 #000) drop-shadow(0.06em 0.06em 0 #000); }
 .logo__main--b { background-image: linear-gradient(180deg, #fff 0 30%, #7df0ff 30% 60%, #2f8bff 60% 82%, #1a34c0 82%); }
 .logo__tag { margin-top: 2em; font-size: clamp(7px, 1.05vw, 13px); letter-spacing: 0.12em; color: #fff; }
 

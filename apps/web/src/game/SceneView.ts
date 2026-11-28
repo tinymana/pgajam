@@ -75,6 +75,10 @@ export class SceneView {
     scene.add(sun, new THREE.HemisphereLight(0xcfeaff, 0x3f7a35, 1.25));
 
     scene.add(this.buildHorizon());
+    // Land beyond the course, so the edge of the playable terrain is never the edge of the world.
+    const beyond = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1e6a34, fog: false }));
+    beyond.position.set(300, -9, 350);
+    scene.add(beyond);
     scene.add(this.buildTerrain());
     this.buildWater();
     this.buildTrees();

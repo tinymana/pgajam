@@ -265,13 +265,13 @@ function Play({ hud }: { hud: HudState }) {
               <b>HOLD MOUSE</b> PULL BACK, THEN PUSH THROUGH
             </span>
             <span>
-              <b>SPACE ×3</b> CLICK METER
+              <b>SPACE X3</b> CLICK METER
             </span>
             <span>
-              <b>← →</b> AIM
+              <b>A / D</b> AIM
             </span>
             <span>
-              <b>↑ ↓</b> CLUB
+              <b>W / S</b> CLUB
             </span>
             <span>
               <b>C</b> RE-AIM
