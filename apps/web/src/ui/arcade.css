@@ -125,9 +125,9 @@
 .meter__bar i { position: absolute; left: 0; right: 0; height: 2px; background: #fff; opacity: 0.7; }
 .meter__read { font-size: clamp(6px, 0.7vw, 9px); white-space: nowrap; min-height: 1.5em; }
 /* Three-press power gauge. */
-.gauge { position: absolute; left: 50%; bottom: 58px; width: clamp(240px, 38vw, 520px); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.gauge { position: absolute; left: 50%; bottom: 58px; width: clamp(200px, 29vw, 400px); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .gauge__bar { position: relative; width: 100%; height: clamp(18px, 2.4vw, 30px); background: #070a2c; border: 4px solid; border-color: #a8baff #0e1760 #0e1760 #a8baff; box-shadow: 0 0 0 4px var(--ink), 8px 8px 0 rgba(0, 0, 0, 0.55); }
-.gauge__fill { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, #2fd84f 0 25%, #a8e020 25% 50%, #ffe000 50% 70%, #ff8a00 70% 86%, #ff2a1a 86%); background-size: clamp(214px, 33.9vw, 464px) 100%; }
+.gauge__fill { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, #2fd84f 0 25%, #a8e020 25% 50%, #ffe000 50% 70%, #ff8a00 70% 86%, #ff2a1a 86%); background-size: clamp(178px, 25.9vw, 357px) 100%; }
 .gauge__sweet { position: absolute; top: -6px; bottom: -6px; background: #fff; box-shadow: 0 0 0 2px var(--ink); }
 .gauge__tick { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.6); }
 .gauge__tick span { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); font-style: normal; font-size: clamp(6px, 0.65vw, 8px); color: #cfd8ff; }
