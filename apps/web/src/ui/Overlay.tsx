@@ -2,6 +2,9 @@ import type { Attributes } from "../game/career";
 import { FACES, type Face, type Game, type HudState } from "../game/Game";
 import titleArt from "../assets/title.jpg";
 import portraitsUrl from "../assets/portraits.png";
+import windArrow from "../assets/ui/arrow.png";
+import perfectStamp from "../assets/ui/perfect.png";
+import whoopsStamp from "../assets/ui/whoops.png";
 import { useStore } from "../game/store";
 
 const toPar = (n: number): string => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
@@ -199,10 +202,12 @@ function Momentum({ hud }: { hud: HudState }) {
   if (hud.momentum === "fire")
     return (
       <div className={`momentum momentum--fire${hud.boostOn ? "" : " momentum--off"}`}>
-        ON FIRE <small>{hud.boostOn ? "+5 YDS CARRY" : "BOOST OFF"} · B</small>
+        ON FIRE <span className="momentum__pips">{"●".repeat(hud.fireShots)}</span>
+        <small>BIG SWEET SPOT{hud.boostOn ? " · +5 YDS" : ""} · B</small>
       </div>
     );
   if (hud.momentum === "heating") return <div className="momentum momentum--heating">HEATING UP</div>;
+  if (hud.perfectStreak === 1) return <div className="momentum momentum--streak">PERFECT ×1</div>;
   if (hud.iceCold) return <div className="momentum momentum--ice">ICE COLD</div>;
   return null;
 }
@@ -233,6 +238,7 @@ const CONTROLS: [string, string][] = [
   ["W S / 1-9", "CLUB"],
   ["F", "FLYOVER"],
   ["V", "TOP VIEW"],
+  ["G", "3D / SPRITE GOLFER"],
   ["C", "RE-AIM"],
   ["M", "SOUND"],
   ["H", "HIDE THIS"],
@@ -281,9 +287,7 @@ function Play({ hud }: { hud: HudState }) {
         </span>
       </div>
       <div className="plate plate--wind">
-        <div className="wind__arrow" style={{ transform: `rotate(${hud.windRelative}deg)` }}>
-          ▲
-        </div>
+        <img className="wind__arrow" src={windArrow} alt="" style={{ transform: `rotate(${hud.windRelative + 90}deg)` }} />
         <div className="wind__speed">
           <b>{hud.windMph}</b> MPH
         </div>
@@ -318,7 +322,7 @@ function Play({ hud }: { hud: HudState }) {
               {hud.powerReadout && <div className="swingline__read">{hud.powerReadout}</div>}
               {hud.meterStage === "accuracy" && (
                 <div className="accuracy">
-                  <div className="accuracy__sweet" />
+                  <div className={`accuracy__sweet${hud.momentum === "fire" ? " accuracy__sweet--fire" : ""}`} style={{ left: `${50 - hud.sweet * 50}%`, width: `${hud.sweet * 100}%` }} />
                   <div className="accuracy__mark" style={{ left: `${50 + hud.meterAccuracy * 50}%` }} />
                 </div>
               )}
@@ -338,6 +342,7 @@ function Play({ hud }: { hud: HudState }) {
           )}
         </>
       )}
+      {hud.stamp && <img key={hud.stamp} className="stamp" src={hud.stamp === "perfect" ? perfectStamp : whoopsStamp} alt={hud.stamp === "perfect" ? "Perfect!" : "Whoops!"} />}
       {hud.ticker && hud.phase !== "holeOut" && <div className="ticker">{hud.ticker}</div>}
       {hud.phase === "flight" && (hud.airSpinOpen || hud.airSpin !== 0) && (
         <div className={`airspin${hud.airSpinOpen ? " airspin--open" : ""}${hud.airSpin > 0 ? " airspin--back" : hud.airSpin < 0 ? " airspin--roll" : ""}`}>

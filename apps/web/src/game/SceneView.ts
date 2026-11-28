@@ -2,6 +2,15 @@ import { SURFACE, type Terrain } from "@pgajam/engine";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
 import golferAtlas from "../assets/golfer.json";
+import backswingMesh from "../assets/golfer3d/backswing.bin?url";
+import backswingSkin from "../assets/golfer3d/backswing.jpg";
+import celebrationMesh from "../assets/golfer3d/celebration.bin?url";
+import celebrationSkin from "../assets/golfer3d/celebration.jpg";
+import golferRig from "../assets/golfer3d/golfer3d.json";
+import idleMesh from "../assets/golfer3d/idle.bin?url";
+import idleSkin from "../assets/golfer3d/idle.jpg";
+import impactMesh from "../assets/golfer3d/impact.bin?url";
+import impactSkin from "../assets/golfer3d/impact.jpg";
 import {
   drawCactusSprite,
   drawCloudSprite,
@@ -24,6 +33,16 @@ import {
  */
 /** The golfer is drawn a little larger than life so the sprite reads at arcade resolution. */
 const GOLFER_SCALE = 1.55;
+/** The 3D golfer's size relative to life. */
+const MODEL_SCALE = 1.3;
+type Pose = "idle" | "backswing" | "impact" | "celebration";
+/** The studio's 3D golfer: one model per pose, reduced by tools/convert_golfer.mjs and tools/normalise_golfer.py. */
+const POSES: Record<Pose, { mesh: string; skin: string }> = {
+  idle: { mesh: idleMesh, skin: idleSkin },
+  backswing: { mesh: backswingMesh, skin: backswingSkin },
+  impact: { mesh: impactMesh, skin: impactSkin },
+  celebration: { mesh: celebrationMesh, skin: celebrationSkin },
+};
 /** Which atlas frame is which pose. Order comes from tools/slice_golfer.py (sheet rows, left to right). */
 const FRAME = {
   address: 0,
@@ -64,6 +83,12 @@ export class SceneView {
   private readonly golfer = new THREE.Group();
   private golferSprite: THREE.Sprite | undefined;
   private golferTexture: THREE.Texture | undefined;
+  /** The 3D golfer, built the first time it is asked for. */
+  private modelRig: THREE.Group | undefined;
+  private readonly poses: Partial<Record<Pose, THREE.Mesh>> = {};
+  private pose: Pose = "idle";
+  private golferStyle: "sprite" | "model" = "sprite";
+  private golferAt = { x: 0, z: 0, bearing: 0 };
   private mood: "celebrate" | "walk" | null = null;
   private readonly splashRing: THREE.Mesh;
   private splashAge = 99;
@@ -530,6 +555,54 @@ export class SceneView {
     if (this.golferTexture) this.golferTexture.offset.x = index / golferAtlas.frames.length;
   }
 
+  /**
+   * The alternative golfer: four posed 3D models of the same character (address,
+   * backswing, impact, celebration), one shown at a time. In model space he faces
+   * +z with the target to +x; the rig turns him to face the ball and places him so
+   * the club head in the address pose sits on it.
+   */
+  private buildModel(): THREE.Group {
+    const rig = new THREE.Group();
+    const body = new THREE.Group();
+    body.rotation.y = Math.PI / 2;
+    body.scale.setScalar(MODEL_SCALE);
+    body.position.set(-golferRig.ball.z * MODEL_SCALE, 0, -golferRig.ball.x * MODEL_SCALE);
+    const loader = new THREE.TextureLoader();
+    for (const pose of Object.keys(POSES) as Pose[]) {
+      const texture = loader.load(POSES[pose].skin);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: texture, emissive: 0x3a3a3a }));
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      this.poses[pose] = mesh;
+      body.add(mesh);
+      void loadPoseGeometry(POSES[pose].mesh).then((geometry) => {
+        mesh.geometry = geometry;
+        mesh.visible = pose === this.pose;
+      });
+    }
+    rig.add(body);
+    return rig;
+  }
+
+  private showPose(pose: Pose): void {
+    this.pose = pose;
+    for (const name of Object.keys(this.poses) as Pose[]) {
+      const mesh = this.poses[name];
+      if (mesh) mesh.visible = name === pose && mesh.geometry.getAttribute("position") !== undefined;
+    }
+  }
+
+  /** Switches between the sprite golfer and the 3D model. */
+  setGolferStyle(style: "sprite" | "model"): void {
+    this.golferStyle = style;
+    if (style === "model" && !this.modelRig) {
+      this.modelRig = this.buildModel();
+      this.scene.add(this.modelRig);
+    }
+    this.setGolfer(this.golferAt.x, this.golferAt.z, this.golferAt.bearing, this.golfer.visible || (this.modelRig?.visible ?? false));
+  }
+
   // --- Per-frame state --------------------------------------------------------
 
   heightAt(x: number, z: number): number {
@@ -542,7 +615,7 @@ export class SceneView {
     if (!visible) return;
     // Exaggerate the ball with distance so it stays readable, arcade-style.
     const distance = this.camera.position.distanceTo(this.tmpVec.set(x, y, z));
-    const size = Math.min(1.6, Math.max(0.07, distance * 0.0085));
+    const size = Math.min(0.9, Math.max(0.045, distance * 0.0048));
     this.ball.scale.setScalar(size);
     this.ball.position.set(x, y + size, z);
     const ground = this.terrain.height(x, z);
@@ -594,7 +667,14 @@ export class SceneView {
 
   /** Golfer at address beside the ball, for a shot along the compass bearing (radians). */
   setGolfer(x: number, z: number, bearing: number, visible: boolean): void {
-    this.golfer.visible = visible;
+    this.golferAt = { x, z, bearing };
+    const model = this.golferStyle === "model";
+    this.golfer.visible = visible && !model;
+    if (this.modelRig) {
+      this.modelRig.visible = visible && model;
+      this.modelRig.position.set(x, this.terrain.height(x, z), z);
+      this.modelRig.rotation.y = -bearing;
+    }
     if (!visible) return;
     // Stand to the left of the target line, far enough that the club head meets the ball.
     const reach = golferAtlas.ballOffsetMetres * GOLFER_SCALE;
@@ -605,6 +685,14 @@ export class SceneView {
 
   /** swing: -1 = top of backswing, 0 = address, +1 = full follow-through. */
   setSwingPose(swing: number): void {
+    if (this.golferStyle === "model") {
+      if (this.mood === "celebrate") this.showPose("celebration");
+      else if (this.mood === "walk") this.showPose("idle");
+      else if (swing < -0.3) this.showPose("backswing");
+      else if (swing <= 0) this.showPose("idle");
+      else this.showPose("impact");
+      return;
+    }
     if (this.mood === "celebrate") return this.showFrame(FRAME.celebrate);
     if (this.mood === "walk") return this.showFrame(FRAME.walk);
     if (swing < -0.55) this.showFrame(FRAME.top);
@@ -877,4 +965,37 @@ function disposeTree(root: THREE.Object3D): void {
       material.dispose();
     }
   });
+}
+
+/**
+ * Reads a pose mesh written by tools/normalise_golfer.py: vertex and index
+ * counts, then int16 positions in millimetres, uint16 texture coordinates and
+ * uint16 indices.
+ */
+async function loadPoseGeometry(url: string): Promise<THREE.BufferGeometry> {
+  let bytes: Uint8Array;
+  if (url.startsWith("data:")) {
+    // Inlined in the single-file build: decode directly rather than fetching.
+    const text = atob(url.slice(url.indexOf(",") + 1));
+    bytes = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  } else {
+    bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const vertexCount = view.getUint32(0, true);
+  const indexCount = view.getUint32(4, true);
+  let offset = 8;
+  const positions = new Float32Array(vertexCount * 3);
+  for (let i = 0; i < positions.length; i++, offset += 2) positions[i] = view.getInt16(offset, true) / 1000;
+  const uvs = new Float32Array(vertexCount * 2);
+  for (let i = 0; i < uvs.length; i++, offset += 2) uvs[i] = view.getUint16(offset, true) / 65535;
+  const indices = new Uint16Array(indexCount);
+  for (let i = 0; i < indexCount; i++, offset += 2) indices[i] = view.getUint16(offset, true);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.computeVertexNormals();
+  return geometry;
 }

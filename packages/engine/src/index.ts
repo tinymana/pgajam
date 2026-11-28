@@ -38,8 +38,10 @@ export {
   ON_FIRE_CARRY_YARDS,
   isIceCold,
   momentumAfterHole,
+  momentumAfterShot,
   momentumCarryBonus,
   momentumLevel,
+  momentumSweetScale,
   type MomentumLevel,
   type MomentumState,
 } from "./momentum";

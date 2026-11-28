@@ -18,6 +18,8 @@ import {
   hashString,
   isIceCold,
   momentumAfterHole,
+  momentumAfterShot,
+  momentumSweetScale,
   momentumCarryBonus,
   momentumLevel,
   planShot,
@@ -47,7 +49,7 @@ import { EMPTY_CAREER, attributes, loadBoard, loadCareer, nickname, saveBoard, s
 import { pickLine, type LineKind } from "./lines";
 import { SceneView } from "./SceneView";
 import { Store } from "./store";
-import { ClickMeter, SwingTracker, type SwingOutcome } from "./swing";
+import { ClickMeter, SwingTracker, type SwingOutcome, isPerfect } from "./swing";
 import { loadVault, saveVault, type VaultEntry } from "./vault";
 
 export type Phase = "loading" | "title" | "initials" | "card" | "menu" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
@@ -131,6 +133,15 @@ export interface HudState {
   callout: Callout | null;
   /** The expression on the golfer's portrait right now. */
   face: Face;
+  /** The stamp shown right after a swing. */
+  stamp: "perfect" | "whoops" | null;
+  /** Half-width of the accuracy sweet spot, 0 to 1. Wider while On Fire. */
+  sweet: number;
+  /** Full swings left On Fire. */
+  fireShots: number;
+  /** Perfect swings in a row. */
+  perfectStreak: number;
+  golfer3d: boolean;
   ticker: string | null;
   clutch: boolean;
   muted: boolean;
@@ -229,6 +240,12 @@ export class Game {
   private readonly calloutQueue: { text: string; tone: Tone; speak: boolean }[] = [];
   private calloutId = 0;
   /** A reaction on the portrait, held briefly after each announcer call. */
+  /** The PERFECT! / WHOOPS! stamp after a swing. */
+  private stamp: "perfect" | "whoops" | null = null;
+  private stampUntil = 0;
+  private pendingMomentum = false;
+  /** Sprite golfer, or the studio's 3D model (G switches). */
+  private golfer3d = false;
   private reaction: Face | null = null;
   private reactionUntil = 0;
   private clock = 0;
@@ -762,6 +779,12 @@ export class Game {
   }
 
   private fireSwing(outcome: SwingOutcome): void {
+    if (!this.club.putter) {
+      const perfect = isPerfect(outcome);
+      this.stamp = perfect ? "perfect" : outcome.strikeMil < 700 || Math.abs(outcome.faceCdeg) > 450 ? "whoops" : null;
+      this.stampUntil = this.clock + 1.3;
+      this.pendingMomentum = perfect;
+    }
     this.fireInput({
       clubId: this.club.id,
       aimCdeg: this.aimCdeg,
@@ -775,6 +798,29 @@ export class Game {
     });
   }
 
+  /** Momentum after a full swing: perfect swings heat up and ignite, On Fire burns down. */
+  private shotMomentum(perfect: boolean): void {
+    const was = momentumLevel(this.momentum);
+    this.momentum = momentumAfterShot(this.momentum, perfect);
+    this.announceMomentum(was);
+  }
+
+  private announceMomentum(was: MomentumLevel): void {
+    const level = momentumLevel(this.momentum);
+    if (level === "fire" && was !== "fire") {
+      this.say(pickLine("fire"), "fire");
+      this.audio.ignite();
+    } else if (level === "heating" && was === "none") {
+      this.say(pickLine("heating"), "fire");
+      this.audio.ignite();
+    } else if (level === "none" && was === "fire") {
+      this.say(pickLine("extinguished"), "ice");
+    }
+    const scale = momentumSweetScale(this.momentum);
+    this.tracker.sweetScale = scale;
+    this.meter.sweetScale = scale;
+  }
+
   private fireInput(input: ShotInput): void {
     if (this.phase !== "aim") return;
     const club = CLUBS.find((c) => c.id === input.clubId) ?? this.club;
@@ -782,6 +828,9 @@ export class Game {
     this.aimDeg = input.aimCdeg / 100;
     const seed = hashString(`${this.initials}:${this.roundNumber}:${this.holeIndex}:${this.holeState.strokes}`);
     const carryBonus = this.fireActive ? momentumCarryBonus(this.momentum) : 0;
+    // This shot uses the momentum it was struck with; the swing then moves momentum for the next one.
+    if (!club.putter) this.shotMomentum(this.pendingMomentum);
+    this.pendingMomentum = false;
     const ctx: ShotContext = { ball: this.ball, pin: this.hole.pin, env: this.env, carryBonus, seed };
     const result = simulateShot(this.terrain, ctx, input);
 
@@ -939,16 +988,7 @@ export class Game {
     const wasLevel = momentumLevel(this.momentum);
     const wasCold = isIceCold(this.momentum);
     this.momentum = momentumAfterHole(this.momentum, toPar);
-    const level = momentumLevel(this.momentum);
-    if (level === "fire" && wasLevel !== "fire") {
-      this.say(pickLine("fire"), "fire");
-      this.audio.ignite();
-    } else if (level === "heating" && wasLevel === "none") {
-      this.say(pickLine("heating"), "fire");
-      this.audio.ignite();
-    } else if (level === "none" && wasLevel !== "none") {
-      this.say(pickLine("extinguished"), "ice");
-    }
+    this.announceMomentum(wasLevel);
     if (isIceCold(this.momentum) && !wasCold) this.say(pickLine("cold"), "ice");
 
     saveCareer(this.initials, c);
@@ -1046,6 +1086,10 @@ export class Game {
   }
 
   private updateCallouts(): void {
+    if (this.stamp && this.clock >= this.stampUntil) {
+      this.stamp = null;
+      this.dirty = true;
+    }
     if (this.reaction && this.clock >= this.reactionUntil) {
       this.reaction = null;
       this.dirty = true;
@@ -1152,6 +1196,12 @@ export class Game {
           this.dirty = true;
         } else if (key === "h") {
           this.help = !this.help;
+          this.audio.blip();
+          this.dirty = true;
+        } else if (key === "g") {
+          this.golfer3d = !this.golfer3d;
+          this.view.setGolferStyle(this.golfer3d ? "model" : "sprite");
+          this.say(this.golfer3d ? "3D GOLFER" : "SPRITE GOLFER", "neutral", false);
           this.audio.blip();
           this.dirty = true;
         } else if (key === "v") {
@@ -1586,6 +1636,11 @@ export class Game {
       boostOn: this.boostOn,
       callout: this.callout,
       face: this.face(),
+      stamp: this.stamp,
+      sweet: this.meter.sweet,
+      fireShots: this.momentum.fireShots,
+      perfectStreak: this.momentum.perfectStreak,
+      golfer3d: this.golfer3d,
       ticker: this.ticker,
       clutch: this.isClutch,
       muted: this.audio.muted,
@@ -1666,7 +1721,8 @@ export class Game {
       }
     },
     setMomentum: (birdies: number): void => {
-      this.momentum = { birdieStreak: birdies, eagleStreak: 0, coldStreak: 0 };
+      this.momentum = { perfectStreak: birdies, fireShots: birdies >= 3 ? 3 : 0, birdieStreak: 0, coldStreak: 0 };
+      this.tracker.sweetScale = this.meter.sweetScale = momentumSweetScale(this.momentum);
       this.view.setFire(this.fireActive);
       this.previewDirty = true;
       this.publish();

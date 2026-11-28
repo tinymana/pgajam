@@ -3,33 +3,62 @@ import { YARD } from "./units";
 /**
  * Momentum: Heating Up, On Fire, Ice Cold.
  *
- * Pure bookkeeping from hole results. The only gameplay effect is the On Fire
- * carry bonus, which is passed into the shot explicitly and shown on the HUD.
- * Thresholds follow the master prompt; expiry and cross-round behaviour are
- * provisional pending decisions D-01 and D-02.
+ * Pure bookkeeping from shot and hole results. Built for three-hole rounds, so
+ * it moves quickly (creative director's call, superseding the master prompt's
+ * birdie-streak thresholds):
+ *
+ * - Two perfect full swings in a row: Heating Up. Three: On Fire.
+ * - An eagle, or two birdies in a row, also lights the fire. One birdie heats up.
+ * - On Fire lasts for the next FIRE_SHOTS full swings. Perfect swings while on
+ *   fire keep counting, so three more re-light it.
+ * - Putts neither build nor use it up.
+ *
+ * On Fire has two effects, both passed into the shot explicitly and shown on
+ * the HUD: extra carry, and a wider accuracy sweet spot.
  */
 export type MomentumLevel = "none" | "heating" | "fire";
 
 export interface MomentumState {
+  /** Perfect full swings in a row. */
+  readonly perfectStreak: number;
+  /** Full swings left on fire. */
+  readonly fireShots: number;
   readonly birdieStreak: number;
-  readonly eagleStreak: number;
   readonly coldStreak: number;
 }
 
-export const NO_MOMENTUM: MomentumState = { birdieStreak: 0, eagleStreak: 0, coldStreak: 0 };
+export const NO_MOMENTUM: MomentumState = { perfectStreak: 0, fireShots: 0, birdieStreak: 0, coldStreak: 0 };
+
+export const PERFECTS_TO_HEAT = 2;
+export const PERFECTS_TO_FIRE = 3;
+export const FIRE_SHOTS = 3;
+export const ON_FIRE_CARRY_YARDS = 5;
+/** How many times wider the accuracy sweet spot is while On Fire. */
+export const ON_FIRE_SWEET_SCALE = 2.4;
+
+/** Update after a full swing (not a putt). `perfect`: the swing landed in the accuracy sweet spot. */
+export function momentumAfterShot(state: MomentumState, perfect: boolean): MomentumState {
+  const perfectStreak = perfect ? state.perfectStreak + 1 : 0;
+  let fireShots = state.fireShots > 0 ? state.fireShots - 1 : 0;
+  if (perfect && perfectStreak % PERFECTS_TO_FIRE === 0) fireShots = FIRE_SHOTS;
+  return { ...state, perfectStreak, fireShots };
+}
 
 /** Update after a hole. scoreToPar: −1 birdie, −2 eagle, +1 bogey… */
 export function momentumAfterHole(state: MomentumState, scoreToPar: number): MomentumState {
+  const birdieStreak = scoreToPar <= -1 ? state.birdieStreak + 1 : 0;
+  const lit = scoreToPar <= -2 || birdieStreak >= 2;
   return {
-    birdieStreak: scoreToPar <= -1 ? state.birdieStreak + 1 : 0,
-    eagleStreak: scoreToPar <= -2 ? state.eagleStreak + 1 : 0,
+    perfectStreak: state.perfectStreak,
+    fireShots: lit && state.fireShots < FIRE_SHOTS ? FIRE_SHOTS : state.fireShots,
+    birdieStreak,
     coldStreak: scoreToPar >= 1 ? state.coldStreak + 1 : 0,
   };
 }
 
 export function momentumLevel(state: MomentumState): MomentumLevel {
-  if (state.eagleStreak >= 2 || state.birdieStreak >= 3) return "fire";
-  if (state.eagleStreak >= 1 || state.birdieStreak >= 2) return "heating";
+  if (state.fireShots > 0) return "fire";
+  if (state.perfectStreak >= PERFECTS_TO_HEAT || state.birdieStreak >= 1) return "heating";
   return "none";
 }
 
@@ -37,9 +66,12 @@ export function isIceCold(state: MomentumState): boolean {
   return state.coldStreak >= 2;
 }
 
-export const ON_FIRE_CARRY_YARDS = 5;
-
 /** Extra carry in metres for the current momentum. Zero unless On Fire. */
 export function momentumCarryBonus(state: MomentumState): number {
   return momentumLevel(state) === "fire" ? ON_FIRE_CARRY_YARDS * YARD : 0;
+}
+
+/** Width of the accuracy sweet spot relative to normal. One unless On Fire. */
+export function momentumSweetScale(state: MomentumState): number {
+  return momentumLevel(state) === "fire" ? ON_FIRE_SWEET_SCALE : 1;
 }

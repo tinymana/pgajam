@@ -99,6 +99,10 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await shot(page, "05c-top-view", 1500);
   await page.keyboard.press("v");
   await page.waitForTimeout(1200);
+  await page.keyboard.press("g");
+  await shot(page, "05e-3d-golfer", 2500);
+  await page.keyboard.press("g");
+  await page.waitForTimeout(300);
 
   // One real mouse swing: pull back, push through.
   const box = (await page.locator("canvas").boundingBox())!;

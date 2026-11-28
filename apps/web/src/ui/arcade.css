@@ -248,3 +248,25 @@
 .portrait--fire .portrait__burst { background: repeating-conic-gradient(from 0deg, #ff7a00 0 15deg, #c41a00 15deg 30deg); }
 .portrait--defeated .portrait__burst, .portrait--palm .portrait__burst, .portrait--angry .portrait__burst { background: repeating-conic-gradient(from 0deg, #5a3aa8 0 15deg, #2a1466 15deg 30deg); }
 .portrait--triumphant .portrait__burst, .portrait--excited .portrait__burst { background: repeating-conic-gradient(from 0deg, #ffd21a 0 15deg, #ff8a00 15deg 30deg); }
+
+/* --- Modern gold UI pack (art/source/ui-pack) ---------------------------------------------- */
+.plate--player, .plate--hole, .plate--wind, .plate--club, .plate--pin, .ticker {
+  border: 0; box-shadow: none; background-color: transparent; background-repeat: no-repeat; background-size: 100% 100%;
+  filter: drop-shadow(4px 5px 0 rgba(0, 0, 0, 0.45));
+}
+.plate--player { background-image: url("../assets/ui/score.png"); padding: 15px 30px 9px 26px; top: 10px; left: 10px; }
+.plate--hole { background-image: url("../assets/ui/hole.png"); padding: 17px 38px 11px 38px; top: 10px; }
+.plate--wind { background-image: url("../assets/ui/wind.png"); padding: 17px 26px 11px 30px; top: 10px; right: 10px; }
+.plate--club { background-image: url("../assets/ui/club.png"); padding: 17px 30px 11px 30px; }
+.plate--pin { background-image: url("../assets/ui/pin.png"); padding: 17px 30px 11px 30px; }
+.ticker { background-image: url("../assets/ui/ticker.png"); padding: 13px 34px 9px 34px; top: clamp(64px, 6.6vw, 90px); }
+.wind__arrow { width: clamp(16px, 1.9vw, 28px); height: auto; }
+.momentum-slot { top: calc(clamp(40px, 4.6vw, 66px) + 46px); left: 12px; }
+.momentum__pips { color: #fff; letter-spacing: 2px; margin-left: 6px; }
+.momentum--streak { background: #10142e; border-color: #f2c14e #7a5a12 #7a5a12 #f2c14e; color: var(--gold); }
+.meter__bar { border: 0; box-shadow: none; background: url("../assets/ui/meter.png") center / 100% 100% no-repeat; overflow: visible; width: 100%; height: clamp(110px, 24vh, 220px); filter: drop-shadow(4px 5px 0 rgba(0, 0, 0, 0.45)); }
+.meter__bar i { display: none; }
+.meter__fill { left: 20%; right: 20%; bottom: 3.6%; max-height: 92.8%; background: url("../assets/ui/fill.png") bottom / 100% calc(clamp(110px, 24vh, 220px) * 0.928) no-repeat; }
+.accuracy__sweet { transition: none; }
+.accuracy__sweet--fire { background: linear-gradient(180deg, #ffe000, #ff7a00); box-shadow: 0 0 10px 2px rgba(255, 150, 0, 0.9); }
+.stamp { position: absolute; left: 50%; top: 30%; width: clamp(200px, 30vw, 420px); transform: translateX(-50%); animation: slam 0.2s steps(4) both; pointer-events: none; }

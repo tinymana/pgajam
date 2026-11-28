@@ -4,7 +4,7 @@ import { CLUBS } from "../src/clubs";
 import { SURFACE, Terrain } from "../src/course";
 import { buildCourse, buildFlatCourse } from "../src/courseBuilder";
 import { demoCourse } from "../src/courses/demo";
-import { isIceCold, momentumAfterHole, momentumCarryBonus, momentumLevel, NO_MOMENTUM } from "../src/momentum";
+import { isIceCold, momentumAfterHole, momentumAfterShot, momentumCarryBonus, momentumLevel, momentumSweetScale, NO_MOMENTUM } from "../src/momentum";
 import { Rng } from "../src/rng";
 import { applyShot, scoreName, startHole, strokeLimit } from "../src/round";
 import { fullCarry, simulateShot, type ShotContext } from "../src/shot";
@@ -308,32 +308,46 @@ describe("hazards and rules", () => {
 });
 
 describe("momentum", () => {
-  it("two birdies heat up, three catch fire, a par puts it out", () => {
-    let m = momentumAfterHole(NO_MOMENTUM, -1);
+  it("two perfect swings heat up, three catch fire for the next three swings", () => {
+    let m = momentumAfterShot(NO_MOMENTUM, true);
     expect(momentumLevel(m)).toBe("none");
-    m = momentumAfterHole(m, -1);
+    m = momentumAfterShot(m, true);
     expect(momentumLevel(m)).toBe("heating");
-    m = momentumAfterHole(m, -1);
+    m = momentumAfterShot(m, true);
     expect(momentumLevel(m)).toBe("fire");
     expect(momentumCarryBonus(m)).toBeCloseTo(5 * YARD, 12);
-    m = momentumAfterHole(m, 0);
+    expect(momentumSweetScale(m)).toBeGreaterThan(1);
+    m = momentumAfterShot(m, false);
+    m = momentumAfterShot(m, false);
+    expect(momentumLevel(m)).toBe("fire");
+    m = momentumAfterShot(m, false);
     expect(momentumLevel(m)).toBe("none");
     expect(momentumCarryBonus(m)).toBe(0);
+    expect(momentumSweetScale(m)).toBe(1);
   });
 
-  it("one eagle heats up, two catch fire", () => {
-    let m = momentumAfterHole(NO_MOMENTUM, -2);
+  it("a miss breaks the streak; three more perfects on fire re-light it", () => {
+    let m = momentumAfterShot(momentumAfterShot(NO_MOMENTUM, true), false);
+    expect(m.perfectStreak).toBe(0);
+    for (let i = 0; i < 6; i++) m = momentumAfterShot(m, true);
+    expect(m.fireShots).toBe(3);
+  });
+
+  it("a birdie heats up; two in a row or an eagle catch fire", () => {
+    let m = momentumAfterHole(NO_MOMENTUM, -1);
     expect(momentumLevel(m)).toBe("heating");
-    m = momentumAfterHole(m, -2);
+    m = momentumAfterHole(m, -1);
     expect(momentumLevel(m)).toBe("fire");
+    expect(momentumLevel(momentumAfterHole(NO_MOMENTUM, -2))).toBe("fire");
+    expect(momentumLevel(momentumAfterHole(NO_MOMENTUM, 0))).toBe("none");
   });
 
-  it("two bad holes in a row is ice cold, with no gameplay effect", () => {
+  it("two bogeys in a row go ice cold", () => {
     let m = momentumAfterHole(NO_MOMENTUM, 1);
     expect(isIceCold(m)).toBe(false);
     m = momentumAfterHole(m, 2);
     expect(isIceCold(m)).toBe(true);
-    expect(momentumCarryBonus(m)).toBe(0);
+    expect(isIceCold(momentumAfterHole(m, 0))).toBe(false);
   });
 
   it("the On Fire bonus adds about five yards to a full shot and nothing else changes", () => {

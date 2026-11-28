@@ -39,6 +39,8 @@ function deadzone(angle: number, zone: number): number {
 }
 
 export class SwingTracker {
+  /** Widens the straight-swing tolerance; above 1 while On Fire. */
+  sweetScale = 1;
   stage: SwingStage = "idle";
   /** 0–1 backswing loaded so far. */
   back = 0;
@@ -109,8 +111,8 @@ export class SwingTracker {
     // Forward stroke angle, and the angle of the line the backswing was taken on (both: 0 = straight).
     const forwardAngle = Math.atan2(travelX, travelY) * DEG;
     const backAngle = Math.atan2(-this.bottomX, this.bottomY) * DEG;
-    const path = deadzone(forwardAngle, 4) * 0.22;
-    const bend = deadzone(forwardAngle - backAngle, 5) * 0.2;
+    const path = deadzone(forwardAngle, 4 * this.sweetScale) * 0.22;
+    const bend = deadzone(forwardAngle - backAngle, 5 * this.sweetScale) * 0.2;
 
     // Strike quality: how far the forward stroke wandered off a straight line.
     let wobble = 0;
@@ -130,7 +132,7 @@ export class SwingTracker {
       powerMil: Math.round(Math.max(0.02, Math.min(1, power)) * 1000),
       pathCdeg: Math.round(Math.max(-8, Math.min(8, path)) * 100),
       faceCdeg: Math.round(Math.max(-8, Math.min(8, -bend)) * 100),
-      strikeMil: Math.round(1000 - Math.min(450, wobble * 22)),
+      strikeMil: Math.round(1000 - Math.min(450, (wobble * 22) / this.sweetScale)),
     };
   }
 }
@@ -140,11 +142,21 @@ export class SwingTracker {
  * players who prefer it. Press once to start, again to set power, again to
  * set accuracy.
  */
+/** Normal half-width of the click meter's sweet spot. */
+const SWEET = 0.07;
+
 export class ClickMeter {
+  /** Widens the sweet spot; above 1 while On Fire. */
+  sweetScale = 1;
   stage: "idle" | "power" | "accuracy" = "idle";
   power = 0;
   accuracy = 0;
   private t = 0;
+
+  /** Half-width of the sweet spot on the accuracy sweep (−1 to 1). */
+  get sweet(): number {
+    return SWEET * this.sweetScale;
+  }
 
   press(): SwingOutcome | null {
     if (this.stage === "idle") {
@@ -160,7 +172,7 @@ export class ClickMeter {
       return null;
     }
     this.stage = "idle";
-    const a = Math.abs(this.accuracy) < 0.07 ? 0 : this.accuracy;
+    const a = Math.abs(this.accuracy) < this.sweet ? 0 : this.accuracy;
     return {
       powerMil: Math.round(Math.max(0.02, this.power) * 1000),
       pathCdeg: 0,
@@ -185,4 +197,9 @@ export class ClickMeter {
       this.accuracy = (phase < 1 ? phase : 2 - phase) * 2 - 1;
     }
   }
+}
+
+/** A perfect swing: dead straight and cleanly struck. This is what builds toward On Fire. */
+export function isPerfect(outcome: SwingOutcome): boolean {
+  return outcome.faceCdeg === 0 && outcome.pathCdeg === 0 && outcome.strikeMil >= 940;
 }

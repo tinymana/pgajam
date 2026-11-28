@@ -25,7 +25,7 @@ The golfer is a sprite cut from a sheet supplied by the creative director (`art/
 
 A 3D version of the same character was tried, from four posed models the creative director supplied, and then dropped in favour of the sprites. The reduced meshes are kept in `art/golfer3d/` with their tools (`tools/convert_golfer.mjs`, `tools/normalise_golfer.py`) in case that direction is revisited; none of it ships in the game.
 
-The sheet's "PGA JAM" title art is not used in the game. The title remains open under D-15.
+The game is named Tee Jam (D-18). The title screen is the studio's art in `art/source/title-screen-teejam.png`; the HUD frames come from the studio's gold UI pack in `art/source/ui-pack`.
 
 ## Scenery
 
