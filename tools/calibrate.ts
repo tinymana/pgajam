@@ -7,12 +7,13 @@
  * Paste the printed coefficients into packages/engine/src/tuning.ts, then
  * run `pnpm golden:update` because the physics has changed.
  */
-import { CLUBS } from "../packages/engine/src/clubs";
+import { CLUBS as ALL_CLUBS } from "../packages/engine/src/clubs";
 import { simulateFlight } from "../packages/engine/src/flight";
 import { computeLaunch } from "../packages/engine/src/impact";
 import { TUNING, type AeroTuning, type Tuning } from "../packages/engine/src/tuning";
 import { STANDARD_ENVIRONMENT, type ShotInput } from "../packages/engine/src/types";
 
+const CLUBS = ALL_CLUBS.filter((c) => !c.estimated && !c.putter);
 const flat = (): number => 0;
 const KEYS = ["cd0", "cd1", "cdLowSpeed", "cdSpeedRef", "clRoot", "clLinear", "clMax", "spinDecayTime"] as const;
 const SCALE = [0.05, 0.1, 0.1, 10, 0.1, 0.2, 0.05, 5];

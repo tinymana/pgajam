@@ -1,9 +1,13 @@
+import { planShot } from "./bot";
 import { CLUBS } from "./clubs";
+import { demoCourse } from "./courses/demo";
 import * as dm from "./dmath";
 import { simulateFlight } from "./flight";
 import { BitHasher } from "./hash";
 import { computeLaunch } from "./impact";
 import { Rng } from "./rng";
+import { applyShot, startHole } from "./round";
+import { simulateShot } from "./shot";
 import { TUNING } from "./tuning";
 import type { Environment, ShotInput } from "./types";
 import { CENTIDEGREE } from "./units";
@@ -74,11 +78,14 @@ function m0Corpus(): string {
  * path, aim, wind, air density and sloping ground. Every trajectory sample
  * and landing value is folded into the hash.
  */
+// The original twelve measured clubs, so this corpus is unaffected by later additions to the bag.
+const FLIGHT_CLUBS = CLUBS.filter((c) => !c.putter && !c.estimated);
+
 function m1Corpus(): string {
   const h = new BitHasher();
   const rng = Rng.fromString("m1-corpus");
   for (let i = 0; i < 360; i++) {
-    const club = CLUBS[i % CLUBS.length]!;
+    const club = FLIGHT_CLUBS[i % FLIGHT_CLUBS.length]!;
     const input: ShotInput = {
       clubId: club.id,
       aimCdeg: rng.int(0, 35999),
@@ -106,10 +113,71 @@ function m1Corpus(): string {
   return h.digest();
 }
 
+/**
+ * Milestone 2 determinism corpus: complete shots on real terrain.
+ *
+ * Builds the demo course from its spec (hashing the terrain itself), then
+ * plays scripted and random shots through flight, bounces, roll, hazards and
+ * putting, hashing every trajectory and outcome.
+ */
+function m2Corpus(): string {
+  const h = new BitHasher();
+  const terrain = demoCourse();
+  const course = terrain.course;
+  for (let i = 0; i < course.heights.length; i += 7) h.f64(course.heights[i]!);
+  for (let i = 0; i < course.surfaces.length; i += 5) h.u32(course.surfaces[i]!);
+
+  const hashShot = (result: ReturnType<typeof simulateShot>): void => {
+    for (let s = 0; s < result.samples.length; s++) h.f64(result.samples[s]!);
+    h.u32(result.events.length).u32(result.final.surface).u32(result.outcome.length);
+    h.f64(result.stats.carry).f64(result.stats.total).f64(result.stats.toPin).f64(result.stats.duration);
+  };
+
+  // The bot plays each hole in three different winds.
+  const winds = [
+    { airDensity: 1.225, windX: 0, windZ: 0 },
+    { airDensity: 1.19, windX: 5.5, windZ: -2 },
+    { airDensity: 1.25, windX: -3, windZ: 6 },
+  ];
+  for (const env of winds) {
+    for (const hole of course.holes) {
+      let state = startHole(hole);
+      for (let n = 0; n < 12 && !state.complete; n++) {
+        const input = planShot(terrain, hole, state.ball, env, n + 1);
+        const result = simulateShot(terrain, { ball: state.ball, pin: hole.pin, env, carryBonus: 0, seed: n + 1 }, input);
+        hashShot(result);
+        state = applyShot(state, result);
+      }
+      h.u32(state.strokes);
+    }
+  }
+
+  // Random shots from tees, fairways, rough and greens.
+  const rng = Rng.fromString("m2-corpus");
+  for (let i = 0; i < 160; i++) {
+    const hole = course.holes[i % course.holes.length]!;
+    const club = CLUBS[rng.int(0, CLUBS.length - 1)]!;
+    const from = i % 4 === 0 ? hole.tee : i % 4 === 1 ? hole.greenCenter : { x: hole.greenCenter.x + rng.range(-60, 60), z: hole.greenCenter.z + rng.range(-60, 60) };
+    const input: ShotInput = {
+      clubId: club.id,
+      aimCdeg: rng.int(0, 35999),
+      powerMil: rng.int(60, 1000),
+      pathCdeg: rng.int(-700, 700),
+      faceCdeg: rng.int(-700, 700),
+      strikeMil: rng.int(400, 1000),
+      shotType: club.putter ? "putt" : "full",
+    };
+    const env: Environment = { airDensity: rng.range(1.0, 1.28), windX: rng.range(-8, 8), windZ: rng.range(-8, 8) };
+    hashShot(simulateShot(terrain, { ball: from, pin: hole.pin, env, carryBonus: i % 5 === 0 ? 4.572 : 0, seed: i }, input));
+  }
+  return h.digest();
+}
+
 /** Every determinism corpus, by id. Each must match golden/hashes.json on every platform. */
 export const CORPORA: readonly { readonly id: string; readonly title: string; readonly run: () => string }[] = [
   { id: "m0", title: "math + rng", run: m0Corpus },
   { id: "m1", title: "ball flight", run: m1Corpus },
+  { id: "m2", title: "full shots", run: m2Corpus },
 ];
 
 export function runCorpora(): Record<string, string> {

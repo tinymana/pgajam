@@ -22,7 +22,7 @@ describe("calibration against real-world club data", () => {
   // Every other club is within 3%. See docs/GOLF_ENGINE.md.
   const carryTolerance = (id: string): number => (id === "1w" ? 0.07 : 0.03);
 
-  for (const club of CLUBS) {
+  for (const club of CLUBS.filter((c) => !c.estimated && !c.putter)) {
     it(`${club.name}: carry, peak height and landing angle`, () => {
       const { stats, landed } = fly(shot(club.id));
       expect(landed).toBe(true);
@@ -33,7 +33,7 @@ describe("calibration against real-world club data", () => {
   }
 
   it("clubs are ordered by distance, longest first", () => {
-    const carries = CLUBS.map((club) => fly(shot(club.id)).stats.carry);
+    const carries = CLUBS.filter((c) => !c.putter).map((club) => fly(shot(club.id)).stats.carry);
     for (let i = 1; i < carries.length; i++) expect(carries[i]!).toBeLessThan(carries[i - 1]!);
   });
 });

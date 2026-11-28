@@ -14,14 +14,30 @@ import { CENTIDEGREE } from "./units";
  *   right, closed bends it left. The lower the club's spin loft, the more a
  *   given face/path mismatch tilts the axis.
  */
-export function computeLaunch(input: ShotInput, club: Club, position: Vec3, tuning: Tuning): LaunchConditions {
+/** Adjustments applied at impact: the lie, and any explicit HUD-visible modifier. */
+export interface ImpactModifiers {
+  readonly speedFactor: number;
+  readonly spinFactor: number;
+  readonly mishitScale: number;
+}
+
+export const NO_MODIFIERS: ImpactModifiers = { speedFactor: 1, spinFactor: 1, mishitScale: 1 };
+
+export function computeLaunch(
+  input: ShotInput,
+  club: Club,
+  position: Vec3,
+  tuning: Tuning,
+  mods: ImpactModifiers = NO_MODIFIERS,
+): LaunchConditions {
   const power = clampUnit(input.powerMil / 1000);
   const strike = clampUnit(input.strikeMil / 1000);
   const miss = 1 - strike;
 
-  const speed =
-    club.ballSpeed * power * (1 - tuning.impact.mishitSpeedLoss * miss * miss) * tuning.impact.arcadeBallSpeedScale;
-  const spinRate = club.spin * power;
+  let mishit = tuning.impact.mishitSpeedLoss * miss * miss * mods.mishitScale;
+  if (mishit > 0.9) mishit = 0.9;
+  const speed = club.ballSpeed * power * (1 - mishit) * tuning.impact.arcadeBallSpeedScale * mods.speedFactor;
+  const spinRate = club.spin * power * mods.spinFactor;
 
   const aim = input.aimCdeg * CENTIDEGREE;
   const path = input.pathCdeg * CENTIDEGREE;

@@ -8,7 +8,8 @@ import { DEGREE, MPH, RPM } from "./units";
  * The same dataset's carry, peak height and landing angle are kept alongside
  * as calibration targets — the flight model is tested against them.
  *
- * Wedges beyond PW and the putter arrive with the short-game work in M2.
+ * The gap, sand and lob wedges use estimated launch data (flagged), since the
+ * dataset stops at the pitching wedge.
  */
 export interface Club {
   readonly id: string;
@@ -27,6 +28,10 @@ export interface Club {
   readonly spinLoft: number;
   /** Real-world reference results for a stock shot, used only by calibration tests. */
   readonly reference: { readonly carry: number; readonly apex: number; readonly landAngle: number };
+  /** True when the launch data is an estimate rather than published measurements. */
+  readonly estimated: boolean;
+  /** The putter rolls the ball along the ground instead of launching it. */
+  readonly putter: boolean;
 }
 
 function club(
@@ -39,6 +44,7 @@ function club(
   carryM: number,
   apexM: number,
   landDeg: number,
+  estimated = false,
 ): Club {
   return {
     id,
@@ -48,6 +54,8 @@ function club(
     spin: spinRpm * RPM,
     spinLoft: spinLoftDeg * DEGREE,
     reference: { carry: carryM, apex: apexM, landAngle: landDeg * DEGREE },
+    estimated,
+    putter: false,
   };
 }
 
@@ -65,6 +73,21 @@ export const CLUBS: readonly Club[] = [
   club("8i", "8 Iron", 115, 18.1, 7998, 35, 146, 28, 50),
   club("9i", "9 Iron", 109, 20.4, 8647, 39, 135, 27, 51),
   club("pw", "Pitching Wedge", 102, 24.2, 9304, 43, 124, 27, 52),
+  // Estimated: no published tour averages for these lofts.
+  club("gw", "Gap Wedge", 93, 27, 9800, 47, 110, 26, 53, true),
+  club("sw", "Sand Wedge", 85, 30, 10200, 51, 95, 25, 54, true),
+  club("lw", "Lob Wedge", 77, 33, 10500, 55, 80, 24, 55, true),
+  {
+    id: "pt",
+    name: "Putter",
+    ballSpeed: 0,
+    launchAngle: 0,
+    spin: 0,
+    spinLoft: 4 * DEGREE,
+    reference: { carry: 0, apex: 0, landAngle: 0 },
+    estimated: false,
+    putter: true,
+  },
 ];
 
 export function getClub(id: string): Club {

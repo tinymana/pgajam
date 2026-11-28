@@ -9,7 +9,7 @@ export interface Vec3 {
   readonly z: number;
 }
 
-export type ShotType = "full";
+export type ShotType = "full" | "putt";
 
 /**
  * Everything needed to reproduce a shot. All fields are integers so that the

@@ -1,0 +1,315 @@
+import { SURFACE, Terrain, distance, segmentDistance, type CourseData, type HoleData, type Point2, type Pond, type Tree } from "./course";
+import { Rng } from "./rng";
+
+/**
+ * Turns a compact description of holes into full course data: shaped terrain
+ * plus a surface map. Hand-authored courses use it now; the procedural
+ * generator will produce these specs from a seed in Phase 2.
+ */
+export interface GreenSpec {
+  readonly rx: number;
+  readonly rz: number;
+  /** Overall tilt as rise per metre along x and z. */
+  readonly slopeX: number;
+  readonly slopeZ: number;
+  /** Optional tier: height step across the green along the given direction. */
+  readonly tierHeight?: number;
+  readonly tierDirX?: number;
+  readonly tierDirZ?: number;
+  /** Pin position relative to the green centre. */
+  readonly pinDX: number;
+  readonly pinDZ: number;
+}
+
+export interface HoleSpec {
+  readonly par: number;
+  /** Tee, any turning points, then the green centre. */
+  readonly path: readonly Point2[];
+  readonly fairwayWidth: number;
+  /** Fairway begins this far from the tee (0 = from the tee; par 3s typically have none). */
+  readonly fairwayStart: number;
+  readonly green: GreenSpec;
+  readonly bunkers: readonly { x: number; z: number; r: number }[];
+}
+
+export interface CourseSpec {
+  readonly id: string;
+  readonly name: string;
+  readonly seed: string;
+  readonly originX: number;
+  readonly originZ: number;
+  readonly width: number;
+  readonly depth: number;
+  /** Height of the broad landforms and of the fine bumps, metres. */
+  readonly reliefBroad: number;
+  readonly reliefFine: number;
+  readonly holes: readonly HoleSpec[];
+  readonly ponds: readonly { x: number; z: number; rx: number; rz: number }[];
+  readonly treeCount: number;
+  /** Testing aid: make every in-bounds cell this surface. */
+  readonly uniformSurface?: number;
+}
+
+const HEIGHT_CELL = 2;
+const SURFACE_CELL = 1;
+const OB_MARGIN = 6;
+
+function smoothstep(e0: number, e1: number, x: number): number {
+  let t = (x - e0) / (e1 - e0);
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  return t * t * (3 - 2 * t);
+}
+
+/** Smooth value noise over the unit square on a seeded lattice. */
+function makeNoise(rng: Rng, cellsX: number, cellsZ: number): (u: number, v: number) => number {
+  const w = cellsX + 2;
+  const lattice = new Float64Array(w * (cellsZ + 2));
+  for (let i = 0; i < lattice.length; i++) lattice[i] = rng.next();
+  return (u, v) => {
+    const fx = u * cellsX;
+    const fz = v * cellsZ;
+    let x0 = Math.floor(fx);
+    let z0 = Math.floor(fz);
+    if (x0 < 0) x0 = 0;
+    else if (x0 > cellsX) x0 = cellsX;
+    if (z0 < 0) z0 = 0;
+    else if (z0 > cellsZ) z0 = cellsZ;
+    const tx = fx - x0;
+    const tz = fz - z0;
+    const sx = tx * tx * (3 - 2 * tx);
+    const sz = tz * tz * (3 - 2 * tz);
+    const i = z0 * w + x0;
+    const top = lattice[i]! + (lattice[i + 1]! - lattice[i]!) * sx;
+    const bottom = lattice[i + w]! + (lattice[i + w + 1]! - lattice[i + w]!) * sx;
+    return top + (bottom - top) * sz;
+  };
+}
+
+function pathLength(path: readonly Point2[]): number {
+  let total = 0;
+  for (let i = 1; i < path.length; i++) total += distance(path[i - 1]!, path[i]!);
+  return total;
+}
+
+/** Distance from p to a polyline, and distance travelled along it to the nearest point. */
+function polylineDistance(p: Point2, path: readonly Point2[]): { d: number; along: number } {
+  let best = Infinity;
+  let bestAlong = 0;
+  let travelled = 0;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1]!;
+    const b = path[i]!;
+    const len = distance(a, b);
+    const { d, t } = segmentDistance(p, a, b);
+    if (d < best) {
+      best = d;
+      bestAlong = travelled + t * len;
+    }
+    travelled += len;
+  }
+  return { d: best, along: bestAlong };
+}
+
+function ellipseNorm(x: number, z: number, cx: number, cz: number, rx: number, rz: number): number {
+  const dx = (x - cx) / rx;
+  const dz = (z - cz) / rz;
+  return Math.sqrt(dx * dx + dz * dz);
+}
+
+export function buildCourse(spec: CourseSpec): CourseData {
+  const root = Rng.fromString(spec.seed);
+  const cols = Math.floor(spec.width / HEIGHT_CELL) + 1;
+  const rows = Math.floor(spec.depth / HEIGHT_CELL) + 1;
+  const broad = makeNoise(root.stream("broad"), 6, 6);
+  const mid = makeNoise(root.stream("mid"), 16, 16);
+  const fine = makeNoise(root.stream("fine"), 60, 60);
+
+  const smoothBase = (x: number, z: number): number => {
+    const u = (x - spec.originX) / spec.width;
+    const v = (z - spec.originZ) / spec.depth;
+    return (broad(u, v) - 0.5) * spec.reliefBroad + (mid(u, v) - 0.5) * spec.reliefBroad * 0.3;
+  };
+  const bumps = (x: number, z: number): number => {
+    const u = (x - spec.originX) / spec.width;
+    const v = (z - spec.originZ) / spec.depth;
+    return (fine(u, v) - 0.5) * spec.reliefFine;
+  };
+
+  const holesMeta = spec.holes.map((hole) => {
+    const tee = hole.path[0]!;
+    const greenCenter = hole.path[hole.path.length - 1]!;
+    const length = pathLength(hole.path);
+    return { hole, tee, greenCenter, length, greenBase: smoothBase(greenCenter.x, greenCenter.z), teeBase: smoothBase(tee.x, tee.z) };
+  });
+  const ponds: Pond[] = spec.ponds.map((p) => ({ ...p, level: smoothBase(p.x, p.z) - 0.5 }));
+
+  /** How strongly a point belongs to some fairway, 0–1. */
+  const fairwayWeight = (p: Point2): number => {
+    let w = 0;
+    for (const m of holesMeta) {
+      const { d, along } = polylineDistance(p, m.hole.path);
+      if (along < m.hole.fairwayStart) continue;
+      const half = m.hole.fairwayWidth / 2;
+      const here = 1 - smoothstep(half, half + 10, d);
+      if (here > w) w = here;
+    }
+    return w;
+  };
+
+  const heightAt = (x: number, z: number): number => {
+    const p = { x, z };
+    let h = smoothBase(x, z) + bumps(x, z) * (1 - 0.85 * fairwayWeight(p));
+
+    for (const m of holesMeta) {
+      const g = m.hole.green;
+      const c = m.greenCenter;
+      const norm = ellipseNorm(x, z, c.x, c.z, g.rx, g.rz);
+      if (norm < 2.2) {
+        let target = m.greenBase + g.slopeX * (x - c.x) + g.slopeZ * (z - c.z);
+        if (g.tierHeight) {
+          const across = (x - c.x) * (g.tierDirX ?? 0) + (z - c.z) * (g.tierDirZ ?? 1);
+          target += g.tierHeight * (smoothstep(-4, 4, across) - 0.5);
+        }
+        h = target + (h - target) * smoothstep(1.05, 2.2, norm);
+      }
+      const dTee = distance(p, m.tee);
+      if (dTee < 12) h = m.teeBase + 0.25 + (h - m.teeBase - 0.25) * smoothstep(5, 12, dTee);
+      for (const b of m.hole.bunkers) {
+        const d = distance(p, b);
+        if (d < b.r) {
+          const q = d / b.r;
+          h -= 0.75 * (1 - q * q);
+        }
+      }
+    }
+    for (const pond of ponds) {
+      const norm = ellipseNorm(x, z, pond.x, pond.z, pond.rx, pond.rz);
+      if (norm < 1.6) {
+        const bed = pond.level - 0.2 - 1.0 * (1 - (norm < 1 ? norm * norm : 1));
+        h = bed + (h - bed) * smoothstep(1, 1.6, norm);
+      }
+    }
+    return h;
+  };
+
+  const heights = new Float32Array(cols * rows);
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      heights[j * cols + i] = heightAt(spec.originX + i * HEIGHT_CELL, spec.originZ + j * HEIGHT_CELL);
+    }
+  }
+
+  const surfaceCols = Math.floor(spec.width / SURFACE_CELL);
+  const surfaceRows = Math.floor(spec.depth / SURFACE_CELL);
+  const surfaces = new Uint8Array(surfaceCols * surfaceRows);
+  const classify = (x: number, z: number): number => {
+    if (
+      x < spec.originX + OB_MARGIN ||
+      z < spec.originZ + OB_MARGIN ||
+      x > spec.originX + spec.width - OB_MARGIN ||
+      z > spec.originZ + spec.depth - OB_MARGIN
+    )
+      return SURFACE.OB;
+    if (spec.uniformSurface !== undefined) return spec.uniformSurface;
+    const p = { x, z };
+    for (const pond of ponds) if (ellipseNorm(x, z, pond.x, pond.z, pond.rx, pond.rz) < 1) return SURFACE.WATER;
+    for (const m of holesMeta) for (const b of m.hole.bunkers) if (distance(p, b) < b.r) return SURFACE.SAND;
+    let fringe = false;
+    for (const m of holesMeta) {
+      const g = m.hole.green;
+      const norm = ellipseNorm(x, z, m.greenCenter.x, m.greenCenter.z, g.rx, g.rz);
+      if (norm < 1) return SURFACE.GREEN;
+      if (ellipseNorm(x, z, m.greenCenter.x, m.greenCenter.z, g.rx + 3, g.rz + 3) < 1) fringe = true;
+    }
+    if (fringe) return SURFACE.FRINGE;
+    for (const m of holesMeta) {
+      const dir = m.hole.path[1]!;
+      const len = distance(m.tee, dir);
+      const fx = (dir.x - m.tee.x) / len;
+      const fz = (dir.z - m.tee.z) / len;
+      const along = (x - m.tee.x) * fx + (z - m.tee.z) * fz;
+      const across = (x - m.tee.x) * -fz + (z - m.tee.z) * fx;
+      if (along > -4 && along < 4 && across > -5 && across < 5) return SURFACE.TEE;
+    }
+    for (const m of holesMeta) {
+      const { d, along } = polylineDistance(p, m.hole.path);
+      if (along >= m.hole.fairwayStart && d < m.hole.fairwayWidth / 2) return SURFACE.FAIRWAY;
+    }
+    return SURFACE.ROUGH;
+  };
+  for (let j = 0; j < surfaceRows; j++) {
+    for (let i = 0; i < surfaceCols; i++) {
+      surfaces[j * surfaceCols + i] = classify(spec.originX + (i + 0.5) * SURFACE_CELL, spec.originZ + (j + 0.5) * SURFACE_CELL);
+    }
+  }
+
+  const holes: HoleData[] = holesMeta.map((m, index) => ({
+    index,
+    par: m.hole.par,
+    length: m.length,
+    tee: m.tee,
+    pin: { x: m.greenCenter.x + m.hole.green.pinDX, z: m.greenCenter.z + m.hole.green.pinDZ },
+    greenCenter: m.greenCenter,
+    centerline: m.hole.path,
+  }));
+
+  // Trees: scenery in the rough, kept clear of every playing corridor.
+  const trees: Tree[] = [];
+  const treeRng = root.stream("trees");
+  let attempts = spec.treeCount * 8;
+  while (trees.length < spec.treeCount && attempts-- > 0) {
+    const x = spec.originX + OB_MARGIN + treeRng.next() * (spec.width - 2 * OB_MARGIN);
+    const z = spec.originZ + OB_MARGIN + treeRng.next() * (spec.depth - 2 * OB_MARGIN);
+    const height = treeRng.range(7, 15);
+    const radius = treeRng.range(2.2, 4.2);
+    if (classify(x, z) !== SURFACE.ROUGH) continue;
+    let clear = true;
+    for (const m of holesMeta) {
+      const { d } = polylineDistance({ x, z }, m.hole.path);
+      if (d < m.hole.fairwayWidth / 2 + 13 || distance({ x, z }, m.greenCenter) < 30 || distance({ x, z }, m.tee) < 16) clear = false;
+    }
+    for (const pond of ponds) if (ellipseNorm(x, z, pond.x, pond.z, pond.rx + 6, pond.rz + 6) < 1) clear = false;
+    if (clear) trees.push({ x, z, height, radius });
+  }
+
+  return {
+    formatVersion: 1,
+    id: spec.id,
+    name: spec.name,
+    originX: spec.originX,
+    originZ: spec.originZ,
+    cell: HEIGHT_CELL,
+    cols,
+    rows,
+    heights,
+    surfaceCell: SURFACE_CELL,
+    surfaceCols,
+    surfaceRows,
+    surfaces,
+    holes,
+    ponds,
+    trees,
+  };
+}
+
+/** A featureless course of one surface, for physics tests. */
+export function buildFlatCourse(surface: number, size = 500): Terrain {
+  return new Terrain(
+    buildCourse({
+      id: "flat",
+      name: "Flat",
+      seed: "flat",
+      originX: -size / 2,
+      originZ: -size,
+      width: size,
+      depth: size * 1.2,
+      reliefBroad: 0,
+      reliefFine: 0,
+      holes: [],
+      ponds: [],
+      treeCount: 0,
+      uniformSurface: surface,
+    }),
+  );
+}

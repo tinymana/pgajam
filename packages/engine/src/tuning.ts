@@ -34,6 +34,42 @@ export interface ImpactTuning {
   readonly arcadeBallSpeedScale: number;
 }
 
+/** How a surface treats the ball. Indexed by SURFACE id. */
+export interface SurfaceTuning {
+  /** Fraction of vertical speed kept on a gentle bounce. */
+  readonly restitution: number;
+  /** How much forward speed the turf takes on a steep landing (0 = none, 1 = all). */
+  readonly grab: number;
+  /** How strongly backspin checks the ball on landing. */
+  readonly check: number;
+  /** Rolling deceleration as a multiple of gravity. */
+  readonly rolling: number;
+  /** Extra resistance for a fast-moving ball: deceleration is multiplied by (1 + speed * drag). */
+  readonly drag: number;
+  /** Ball-speed range kept when hitting out of this lie (min, max), and spin kept. */
+  readonly lieSpeedMin: number;
+  readonly lieSpeedMax: number;
+  readonly lieSpin: number;
+  /** Multiplier on the mishit penalty from this lie. */
+  readonly lieMishit: number;
+}
+
+export interface GroundTuning {
+  /** Higher = bounces stay lively at high impact speed. Metres per second. */
+  readonly softness: number;
+  /** Below this rebound speed the ball stops bouncing and rolls. */
+  readonly minBounceSpeed: number;
+  readonly maxBounces: number;
+  /** Rolling stops below this speed if the slope cannot keep it moving. */
+  readonly stopSpeed: number;
+  readonly maxRollTime: number;
+  /** Cup radius and the fastest dead-centre speed that still drops, m/s. */
+  readonly cupRadius: number;
+  readonly cupMaxSpeed: number;
+  /** Putter: ball speed at full power, m/s. */
+  readonly putterMaxSpeed: number;
+}
+
 export interface Tuning {
   readonly ball: { readonly mass: number; readonly radius: number };
   readonly gravity: number;
@@ -48,6 +84,8 @@ export interface Tuning {
   readonly windMaxFactor: number;
   readonly aero: AeroTuning;
   readonly impact: ImpactTuning;
+  readonly ground: GroundTuning;
+  readonly surfaces: readonly SurfaceTuning[];
 }
 
 export const TUNING: Tuning = {
@@ -70,4 +108,25 @@ export const TUNING: Tuning = {
     spinDecayTime: 49.4003,
   },
   impact: { faceShare: 0.85, mishitSpeedLoss: 0.18, arcadeBallSpeedScale: 1 },
+  ground: {
+    softness: 12,
+    minBounceSpeed: 0.6,
+    maxBounces: 10,
+    stopSpeed: 0.04,
+    maxRollTime: 45,
+    cupRadius: 0.06,
+    cupMaxSpeed: 2.2,
+    putterMaxSpeed: 7,
+  },
+  // Order matches SURFACE ids: tee, fairway, fringe, green, rough, sand, water, out of bounds.
+  surfaces: [
+    { restitution: 0.33, grab: 0.6, check: 0.5, rolling: 0.2, drag: 0.22, lieSpeedMin: 1, lieSpeedMax: 1, lieSpin: 1, lieMishit: 1 },
+    { restitution: 0.33, grab: 0.6, check: 0.5, rolling: 0.2, drag: 0.22, lieSpeedMin: 1, lieSpeedMax: 1, lieSpin: 1, lieMishit: 1 },
+    { restitution: 0.3, grab: 0.55, check: 0.9, rolling: 0.1, drag: 0.15, lieSpeedMin: 1, lieSpeedMax: 1, lieSpin: 1, lieMishit: 1 },
+    { restitution: 0.3, grab: 0.55, check: 1.3, rolling: 0.056, drag: 0.08, lieSpeedMin: 1, lieSpeedMax: 1, lieSpin: 1, lieMishit: 1 },
+    { restitution: 0.18, grab: 0.8, check: 0.6, rolling: 0.5, drag: 0.3, lieSpeedMin: 0.82, lieSpeedMax: 0.94, lieSpin: 0.6, lieMishit: 1.5 },
+    { restitution: 0.05, grab: 0.95, check: 1, rolling: 0.9, drag: 0.5, lieSpeedMin: 0.8, lieSpeedMax: 0.88, lieSpin: 0.8, lieMishit: 2.5 },
+    { restitution: 0, grab: 1, check: 1, rolling: 1, drag: 0, lieSpeedMin: 1, lieSpeedMax: 1, lieSpin: 1, lieMishit: 1 },
+    { restitution: 0.18, grab: 0.8, check: 0.6, rolling: 0.5, drag: 0.3, lieSpeedMin: 0.82, lieSpeedMax: 0.94, lieSpin: 0.6, lieMishit: 1.5 },
+  ],
 };
