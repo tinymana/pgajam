@@ -46,6 +46,13 @@ export interface CourseSpec {
   readonly holes: readonly HoleSpec[];
   readonly ponds: readonly { x: number; z: number; rx: number; rz: number }[];
   readonly treeCount: number;
+  /** Environment id (see generator BIOMES). Defaults to parkland. */
+  readonly biome?: string;
+  /**
+   * Desert-style waste: ground further than this many metres from any fairway,
+   * green or tee is sand instead of rough. Omit for ordinary rough everywhere.
+   */
+  readonly wasteBeyond?: number;
   /** Testing aid: make every in-bounds cell this surface. */
   readonly uniformSurface?: number;
 }
@@ -140,7 +147,21 @@ export function buildCourse(spec: CourseSpec): CourseData {
     const tee = hole.path[0]!;
     const greenCenter = hole.path[hole.path.length - 1]!;
     const length = pathLength(hole.path);
-    return { hole, tee, greenCenter, length, greenBase: smoothBase(greenCenter.x, greenCenter.z), teeBase: smoothBase(tee.x, tee.z) };
+    // Everything a hole does to the land happens within 60 m of its route, so points
+    // outside this box can skip the hole entirely. Purely a speed-up: results are identical.
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const p of hole.path) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.z < minZ) minZ = p.z;
+      if (p.z > maxZ) maxZ = p.z;
+    }
+    const reach = 60;
+    const near = (x: number, z: number): boolean => x > minX - reach && x < maxX + reach && z > minZ - reach && z < maxZ + reach;
+    return { hole, tee, greenCenter, length, near, greenBase: smoothBase(greenCenter.x, greenCenter.z), teeBase: smoothBase(tee.x, tee.z) };
   });
   const ponds: Pond[] = spec.ponds.map((p) => ({ ...p, level: smoothBase(p.x, p.z) - 0.5 }));
 
@@ -148,6 +169,7 @@ export function buildCourse(spec: CourseSpec): CourseData {
   const fairwayWeight = (p: Point2): number => {
     let w = 0;
     for (const m of holesMeta) {
+      if (!m.near(p.x, p.z)) continue;
       const { d, along } = polylineDistance(p, m.hole.path);
       if (along < m.hole.fairwayStart) continue;
       const half = m.hole.fairwayWidth / 2;
@@ -162,6 +184,7 @@ export function buildCourse(spec: CourseSpec): CourseData {
     let h = smoothBase(x, z) + bumps(x, z) * (1 - 0.85 * fairwayWeight(p));
 
     for (const m of holesMeta) {
+      if (!m.near(x, z)) continue;
       const g = m.hole.green;
       const c = m.greenCenter;
       const norm = ellipseNorm(x, z, c.x, c.z, g.rx, g.rz);
@@ -214,9 +237,10 @@ export function buildCourse(spec: CourseSpec): CourseData {
     if (spec.uniformSurface !== undefined) return spec.uniformSurface;
     const p = { x, z };
     for (const pond of ponds) if (ellipseNorm(x, z, pond.x, pond.z, pond.rx, pond.rz) < 1) return SURFACE.WATER;
-    for (const m of holesMeta) for (const b of m.hole.bunkers) if (distance(p, b) < b.r) return SURFACE.SAND;
+    for (const m of holesMeta) if (m.near(x, z)) for (const b of m.hole.bunkers) if (distance(p, b) < b.r) return SURFACE.SAND;
     let fringe = false;
     for (const m of holesMeta) {
+      if (!m.near(x, z)) continue;
       const g = m.hole.green;
       const norm = ellipseNorm(x, z, m.greenCenter.x, m.greenCenter.z, g.rx, g.rz);
       if (norm < 1) return SURFACE.GREEN;
@@ -224,6 +248,7 @@ export function buildCourse(spec: CourseSpec): CourseData {
     }
     if (fringe) return SURFACE.FRINGE;
     for (const m of holesMeta) {
+      if (!m.near(x, z)) continue;
       const dir = m.hole.path[1]!;
       const len = distance(m.tee, dir);
       const fx = (dir.x - m.tee.x) / len;
@@ -232,10 +257,16 @@ export function buildCourse(spec: CourseSpec): CourseData {
       const across = (x - m.tee.x) * -fz + (z - m.tee.z) * fx;
       if (along > -4 && along < 4 && across > -5 && across < 5) return SURFACE.TEE;
     }
+    let nearest = Infinity;
     for (const m of holesMeta) {
+      if (!m.near(x, z)) continue;
       const { d, along } = polylineDistance(p, m.hole.path);
       if (along >= m.hole.fairwayStart && d < m.hole.fairwayWidth / 2) return SURFACE.FAIRWAY;
+      const edge = along >= m.hole.fairwayStart ? d - m.hole.fairwayWidth / 2 : d;
+      if (edge < nearest) nearest = edge;
     }
+    // Desert waste: beyond a band of rough beside each hole, the ground is sand.
+    if (spec.wasteBeyond !== undefined && nearest > spec.wasteBeyond) return SURFACE.SAND;
     return SURFACE.ROUGH;
   };
   for (let j = 0; j < surfaceRows; j++) {
@@ -263,11 +294,14 @@ export function buildCourse(spec: CourseSpec): CourseData {
     const z = spec.originZ + OB_MARGIN + treeRng.next() * (spec.depth - 2 * OB_MARGIN);
     const height = treeRng.range(7, 15);
     const radius = treeRng.range(2.2, 4.2);
-    if (classify(x, z) !== SURFACE.ROUGH) continue;
+    const ground = classify(x, z);
+    // Scenery stands in the rough, or out in the waste on desert courses.
+    if (ground !== SURFACE.ROUGH && !(spec.wasteBeyond !== undefined && ground === SURFACE.SAND)) continue;
     let clear = true;
     for (const m of holesMeta) {
       const { d } = polylineDistance({ x, z }, m.hole.path);
       if (d < m.hole.fairwayWidth / 2 + 13 || distance({ x, z }, m.greenCenter) < 30 || distance({ x, z }, m.tee) < 16) clear = false;
+      for (const b of m.hole.bunkers) if (distance({ x, z }, b) < b.r + 4) clear = false;
     }
     for (const pond of ponds) if (ellipseNorm(x, z, pond.x, pond.z, pond.rx + 6, pond.rz + 6) < 1) clear = false;
     if (clear) trees.push({ x, z, height, radius });
@@ -277,6 +311,7 @@ export function buildCourse(spec: CourseSpec): CourseData {
     formatVersion: 1,
     id: spec.id,
     name: spec.name,
+    biome: spec.biome ?? "parkland",
     originX: spec.originX,
     originZ: spec.originZ,
     cell: HEIGHT_CELL,

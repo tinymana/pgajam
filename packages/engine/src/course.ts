@@ -58,6 +58,8 @@ export interface CourseData {
   readonly formatVersion: 1;
   readonly id: string;
   readonly name: string;
+  /** Which environment this course belongs to; drives scenery, wind and air density. */
+  readonly biome: string;
   readonly originX: number;
   readonly originZ: number;
   /** Height grid: cell size in metres, dimensions, row-major heights. */

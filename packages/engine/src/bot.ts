@@ -68,7 +68,11 @@ export function suggestClub(terrain: Terrain, hole: HoleData, ball: Point2): Clu
   return pick;
 }
 
-export function planShot(terrain: Terrain, hole: HoleData, ball: Point2, env: Environment, seed: number): ShotInput {
+/**
+ * @param powerCap 1 for a scratch golfer who can swing flat out; lower (say 0.8) for a
+ *   shorter hitter, used to check that a hole is playable without heroics.
+ */
+export function planShot(terrain: Terrain, hole: HoleData, ball: Point2, env: Environment, seed: number, powerCap = 1): ShotInput {
   const club = suggestClub(terrain, hole, ball);
   const toPin = distance(ball, hole.pin);
   const ctx: ShotContext = { ball, pin: hole.pin, env, carryBonus: 0, seed };
@@ -93,17 +97,18 @@ export function planShot(terrain: Terrain, hole: HoleData, ball: Point2, env: En
     return best;
   }
 
-  const reach = fullCarry(club);
+  const top = Math.round(1000 * powerCap);
+  const reach = fullCarry(club) * powerCap;
   const target = toPin <= reach * 1.03 ? hole.pin : targetAlong(hole, ball, reach * 0.98);
   const want = distance(ball, target);
   let aimCdeg = bearingCdeg(ball, target);
   let lo = 150;
-  let hi = 1000;
-  let powerMil = 1000;
+  let hi = top;
+  let powerMil = top;
   // Two passes: find the power, then correct the aim for wind and slope, then refine the power.
   for (let pass = 0; pass < 2; pass++) {
     lo = 150;
-    hi = 1000;
+    hi = top;
     for (let i = 0; i < 9; i++) {
       powerMil = Math.round((lo + hi) / 2);
       const result = simulateShot(terrain, ctx, { ...base, aimCdeg, powerMil, shotType: "full" });

@@ -3,9 +3,10 @@ import { CLUBS } from "./clubs";
 import { demoCourse } from "./courses/demo";
 import * as dm from "./dmath";
 import { simulateFlight } from "./flight";
+import { buildLoop, generateCourse } from "./generator";
 import { BitHasher } from "./hash";
 import { computeLaunch } from "./impact";
-import { Rng } from "./rng";
+import { Rng, hashString } from "./rng";
 import { applyShot, startHole } from "./round";
 import { simulateShot } from "./shot";
 import { TUNING } from "./tuning";
@@ -173,11 +174,47 @@ function m2Corpus(): string {
   return h.digest();
 }
 
+/**
+ * Phase 2 determinism corpus: procedural generation.
+ *
+ * Generates two complete courses and hashes everything about them: routing,
+ * hazards, the shaped terrain, and the scripted golfers' validation rounds.
+ * A generated course must be the same course on every machine.
+ */
+function m3Corpus(): string {
+  const h = new BitHasher();
+  for (const [seed, biome] of [
+    ["m3-corpus", undefined],
+    ["m3-links", "links"],
+  ] as const) {
+    const course = generateCourse(seed, biome);
+    h.u32(hashString(course.name)).u32(hashString(course.biome)).u32(course.par).u32(course.difficulty).f64(course.length);
+    course.loops.forEach((loop, index) => {
+      h.u32(loop.attempts);
+      for (const hole of loop.spec.holes) {
+        h.u32(hole.par).f64(hole.fairwayWidth).f64(hole.fairwayStart);
+        for (const p of hole.path) h.f64(p.x).f64(p.z);
+        h.f64(hole.green.rx).f64(hole.green.rz).f64(hole.green.pinDX).f64(hole.green.pinDZ);
+        for (const b of hole.bunkers) h.f64(b.x).f64(b.z).f64(b.r);
+      }
+      for (const pond of loop.spec.ponds) h.f64(pond.x).f64(pond.z).f64(pond.rx);
+      for (const strokes of loop.scratch) h.u32(strokes);
+      for (const strokes of loop.bogey) h.u32(strokes);
+      const terrain = buildLoop(course, index).course;
+      for (let i = 0; i < terrain.heights.length; i += 11) h.f64(terrain.heights[i]!);
+      for (let i = 0; i < terrain.surfaces.length; i += 13) h.u32(terrain.surfaces[i]!);
+      h.u32(terrain.trees.length);
+    });
+  }
+  return h.digest();
+}
+
 /** Every determinism corpus, by id. Each must match golden/hashes.json on every platform. */
 export const CORPORA: readonly { readonly id: string; readonly title: string; readonly run: () => string }[] = [
   { id: "m0", title: "math + rng", run: m0Corpus },
   { id: "m1", title: "ball flight", run: m1Corpus },
   { id: "m2", title: "full shots", run: m2Corpus },
+  { id: "m3", title: "course generation", run: m3Corpus },
 ];
 
 export function runCorpora(): Record<string, string> {

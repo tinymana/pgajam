@@ -54,3 +54,20 @@ export {
   type ShotType,
   type Vec3,
 } from "./types";
+export {
+  BIOMES,
+  GENERATOR_VERSION,
+  biomeForSeed,
+  buildLoop,
+  courseName,
+  courseYards,
+  generateCourse,
+  generateCourseSteps,
+  validateLoop,
+  type Biome,
+  type BiomeId,
+  type GeneratedCourse,
+  type GenerationStep,
+  type LoopInfo,
+  type LoopReport,
+} from "./generator";

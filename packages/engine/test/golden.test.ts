@@ -16,12 +16,12 @@ describe("determinism golden hashes", () => {
   const golden = JSON.parse(readFileSync(goldenPath, "utf8")) as Record<string, string>;
 
   for (const corpus of CORPORA) {
-    it(`${corpus.id} (${corpus.title}) matches the committed hash`, () => {
+    it(`${corpus.id} (${corpus.title}) matches the committed hash`, { timeout: 60_000 }, () => {
       expect(corpus.run()).toBe(golden[corpus.id]);
     });
   }
 
-  it("is stable across repeated runs in one process", () => {
+  it("is stable across repeated runs in one process", { timeout: 60_000 }, () => {
     expect(runCorpora()).toEqual(runCorpora());
   });
 });
