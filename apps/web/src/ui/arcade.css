@@ -124,7 +124,7 @@
 .meter__fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, #2fd84f 0 25%, #a8e020 25% 50%, #ffe000 50% 70%, #ff8a00 70% 86%, #ff2a1a 86%); background-size: 100% clamp(140px, 34vh, 320px); background-position: bottom; }
 .meter__bar i { position: absolute; left: 0; right: 0; height: 2px; background: #fff; opacity: 0.7; }
 .meter__read { font-size: clamp(6px, 0.7vw, 9px); white-space: nowrap; min-height: 1.5em; }
-.accuracy { position: absolute; right: calc(100% + 22px); bottom: 20%; width: clamp(180px, 26vw, 340px); height: 22px; background: #070a2c; border: 4px solid; border-color: #a8baff #0e1760 #0e1760 #a8baff; box-shadow: 0 0 0 4px var(--ink); }
+.accuracy { position: absolute; right: calc(100% + 22px); bottom: 52%; width: clamp(180px, 26vw, 340px); height: 22px; background: #070a2c; border: 4px solid; border-color: #a8baff #0e1760 #0e1760 #a8baff; box-shadow: 0 0 0 4px var(--ink); }
 .accuracy__sweet { position: absolute; left: 46.5%; width: 7%; top: 0; bottom: 0; background: #2fd84f; }
 .accuracy__mark { position: absolute; top: -8px; bottom: -8px; width: 6px; margin-left: -3px; background: var(--gold); box-shadow: 0 0 0 2px var(--ink); }
 
