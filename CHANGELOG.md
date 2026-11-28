@@ -29,6 +29,8 @@
 - **Putting grid:** a one-metre grid draped over the green while putting.
 - **Club picture:** the club box shows a picture of the club in hand, rendered from the studio's club models.
 - **Studio mountains:** alpine range, snowy mountain and highland ridges ring parkland courses; red rock ridge, long plateau and the Sedona butte ring desert courses. They replace the drawn pixel horizon there (links keeps its sea horizon). `tools/reduce_model.py` reduces multi-million-triangle models to game weight.
+- **Left-handed play:** L switches between right- and left-handed (remembered); the golfer mirrors and the camera moves to his open side.
+- **Club lie:** iron, wedge and putter heads are set at a lie angle so the sole sits flat at address; the toe always points away from the golfer.
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.

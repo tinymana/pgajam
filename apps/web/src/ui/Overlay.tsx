@@ -256,6 +256,7 @@ const CONTROLS: [string, string][] = [
   ["W S / 1-9", "CLUB"],
   ["F", "FLYOVER"],
   ["V", "TOP VIEW"],
+  ["L", "LEFT / RIGHT-HANDED"],
   ["G", "3D / SPRITE GOLFER"],
   ["C", "RE-AIM"],
   ["M", "SOUND"],

@@ -376,3 +376,13 @@
 .plate--club { display: flex; align-items: center; gap: 10px; }
 .club__picture { height: clamp(34px, 4.4vw, 60px); width: auto; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)); }
 .club__picture { height: clamp(46px, 5.4vw, 74px); margin: -10px 0 -8px -6px; padding: 2px 6px; border-radius: 10px; background: radial-gradient(ellipse at 50% 60%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.12) 60%, transparent 75%); }
+
+/* In-air roll and spin, in the modern style: a glass pill with a gold rim that glows green for roll, red for spin back. */
+.airspin { padding: 8px 20px; border: 2px solid rgba(255, 210, 26, 0.85); border-radius: 999px; background: var(--glass); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2); gap: 14px; }
+.airspin--roll { background: linear-gradient(180deg, rgba(20, 110, 60, 0.95), rgba(8, 50, 28, 0.96)); border-color: #7dffb0; box-shadow: 0 0 22px rgba(60, 255, 140, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.airspin--back { background: linear-gradient(180deg, rgba(150, 30, 24, 0.95), rgba(70, 10, 8, 0.96)); border-color: #ff9a8a; box-shadow: 0 0 22px rgba(255, 80, 60, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.airspin__label { font-weight: 800; font-style: italic; color: #fff; text-shadow: var(--outline); }
+.airspin__pips i { border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.35); }
+.airspin__pips i.on { background: var(--gold); border-color: #fff; box-shadow: 0 0 8px rgba(255, 210, 26, 0.9); }
+.airspin__hint { color: #dfe6ff; }
+.airspin--open .airspin__hint { animation: none; opacity: 0.85; }

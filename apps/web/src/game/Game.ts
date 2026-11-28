@@ -251,6 +251,9 @@ export class Game {
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
   private golfer3d = true;
+  /** Left-handed golfer; remembered between visits. L switches. */
+  private leftHanded = readHanded();
+  private appliedHanded: boolean | null = null;
   /** Where the distance tag sits, in percent of the screen; −1 when hidden. */
   private pinTagX = -1;
   private pinTagY = -1;
@@ -1200,6 +1203,14 @@ export class Game {
           this.help = !this.help;
           this.audio.blip();
           this.dirty = true;
+        } else if (key === "l") {
+          this.leftHanded = !this.leftHanded;
+          writeHanded(this.leftHanded);
+          this.say(this.leftHanded ? "LEFT-HANDED" : "RIGHT-HANDED", "neutral", false);
+          this.audio.blip();
+          this.placeAtAddress();
+          this.addressCamera(false);
+          this.dirty = true;
         } else if (key === "g") {
           this.golfer3d = !this.golfer3d;
           this.view.setGolferStyle(this.golfer3d ? "model" : "sprite");
@@ -1392,8 +1403,10 @@ export class Game {
     const a = this.aimDeg * DEG;
     const fx = Math.sin(a);
     const fz = -Math.cos(a);
-    const rx = Math.cos(a);
-    const rz = Math.sin(a);
+    // The camera sits on the open side of the ball: the golfer's back is never to it, whichever hand he plays.
+    const open = this.leftHanded ? -1 : 1;
+    const rx = Math.cos(a) * open;
+    const rz = Math.sin(a) * open;
     const b = this.ball;
     const by = this.terrain.height(b.x, b.z);
     if (this.club.putter) {
@@ -1413,6 +1426,10 @@ export class Game {
   private placeAtAddress(): void {
     const b = this.ball;
     this.view.setBall(b.x, this.terrain.height(b.x, b.z), b.z);
+    if (this.appliedHanded !== this.leftHanded) {
+      this.appliedHanded = this.leftHanded;
+      this.view.setGolferHanded(this.leftHanded);
+    }
     this.view.setGolferClub(this.clubKind);
     this.view.setGreenGrid(this.hole.pin.x, this.hole.pin.z, this.club.putter);
     this.view.setGolfer(b.x, b.z, this.aimDeg * DEG, true);
@@ -1743,4 +1760,22 @@ export class Game {
       this.publish();
     },
   };
+}
+
+const HANDED_KEY = "teejam:left-handed";
+
+function readHanded(): boolean {
+  try {
+    return window.localStorage.getItem(HANDED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeHanded(left: boolean): void {
+  try {
+    window.localStorage.setItem(HANDED_KEY, left ? "1" : "0");
+  } catch {
+    // Storage can be unavailable (private windows); the choice then lasts for this visit only.
+  }
 }

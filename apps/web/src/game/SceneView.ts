@@ -765,6 +765,12 @@ export class SceneView {
     return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
   }
 
+  /** Right- or left-handed golfer. */
+  setGolferHanded(left: boolean): void {
+    this.golferModel?.setHanded(left);
+    this.setGolfer(this.golferAt.x, this.golferAt.z, this.golferAt.bearing, this.modelRig?.visible ?? false);
+  }
+
   /** Puts the right kind of club in the 3D golfer's hands. */
   setGolferClub(kind: ClubKind): void {
     this.golferModel?.setClub(kind);
@@ -852,8 +858,9 @@ export class SceneView {
       this.modelRig.rotation.y = -bearing;
       // Stand him so the club head, wherever this club puts it, rests on the ball.
       const ball = this.golferModel.ball;
-      this.golferModel.group.position.set(-ball.z, 0, ball.x);
-      this.modelRig.getObjectByName("shadow")?.position.set(-ball.z, 0.05, ball.x);
+      const side = this.golferModel.leftHanded ? 1 : -1;
+      this.golferModel.group.position.set(side * ball.z, 0, ball.x);
+      this.modelRig.getObjectByName("shadow")?.position.set(side * ball.z, 0.05, ball.x);
     }
     if (!visible) return;
     // Stand to the left of the target line, far enough that the club head meets the ball.

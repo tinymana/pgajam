@@ -103,6 +103,9 @@ export class GolferRig {
   private readonly material: THREE.MeshLambertMaterial;
   private readonly clubs = {} as Record<ClubKind, THREE.Mesh>;
   private club: ClubKind = "driver";
+  /** Which side of the shaft each club's toe is on in its model: +1 or −1 along the model's x. */
+  private readonly toe: Record<ClubKind, number> = { driver: 1, iron: 1, wedge: 1, putter: 1 };
+  leftHanded = false;
   private address: Pose = POSES.address;
   private readonly grip = new THREE.Vector3();
   private readonly clubDir = new THREE.Vector3(0, -0.8, 0.6);
@@ -157,11 +160,34 @@ export class GolferRig {
       this.clubs[kind] = mesh;
       this.group.add(mesh);
       void loadStatic(spec.mesh).then((geometry) => {
+        if (!spec.flat) this.toe[kind] = setLie(geometry, spec.headAtTop, this.lieAngle(kind));
         mesh.geometry = geometry;
         mesh.visible = kind === this.club;
+        this.last = Number.NaN;
+        this.setSwing(0, null);
       });
     }
     this.setClub("driver");
+  }
+
+  /** How steeply this club's shaft drops from the hands to the ground at address (the downward share of its direction). */
+  private dropOf(kind: ClubKind): number {
+    this.solve(POSES.address);
+    return Math.min(0.985, Math.max(0.2, (this.grip.y - 0.02) / (CLUBS[kind].length - BUTT)));
+  }
+
+  /** The angle the head must be set at, against a head square to the shaft, for its sole to lie flat at address. */
+  private lieAngle(kind: ClubKind): number {
+    const drop = this.dropOf(kind);
+    return Math.atan2(Math.sqrt(1 - drop * drop), drop);
+  }
+
+  /** Right- or left-handed. A left-hander is the mirror image, standing on the other side of the ball. */
+  setHanded(left: boolean): void {
+    this.leftHanded = left;
+    this.group.scale.z = left ? -1 : 1;
+    this.material.side = left ? THREE.DoubleSide : THREE.FrontSide;
+    this.material.needsUpdate = true;
   }
 
   /** Puts a different club in his hands and re-fits the address so its head rests on the ground. */
@@ -313,6 +339,7 @@ export class GolferRig {
       const away = this.v2.set(0, 0, 1).addScaledVector(along, -along.z);
       if (away.lengthSq() < 1e-6) away.set(1, 0, 0).addScaledVector(along, -along.x);
       away.normalize();
+      away.multiplyScalar(this.toe[this.club]);
       this.basis.makeBasis(away, up, this.v4.crossVectors(away, up));
     }
     mesh.quaternion.setFromRotationMatrix(this.basis);
@@ -380,4 +407,49 @@ async function loadStatic(url: string): Promise<THREE.BufferGeometry> {
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   geometry.computeVertexNormals();
   return geometry;
+}
+
+/**
+ * The studio's irons and putter are modelled with the head square to the shaft, like a capital L.
+ * A real club's head is set at an angle (its lie) so the sole sits flat while the shaft leans.
+ * This turns the head about the point where it meets the shaft by that angle, in place, and
+ * returns which side of the shaft the toe is on (+1 or −1 along the model's x).
+ */
+function setLie(geometry: THREE.BufferGeometry, headAtTop: boolean, angle: number): number {
+  const position = geometry.getAttribute("position");
+  // The head is the last 13% of the club's length; the hosel is where it starts.
+  const hosel = headAtTop ? 0.87 : 0.13;
+  const inHead = (y: number): boolean => (headAtTop ? y > hosel : y < hosel);
+  let shaftX = 0;
+  let shaftCount = 0;
+  let headX = 0;
+  let headCount = 0;
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    if (Math.abs(y - hosel) < 0.03) {
+      shaftX += position.getX(i);
+      shaftCount += 1;
+    }
+    if (inHead(y)) {
+      headX += position.getX(i);
+      headCount += 1;
+    }
+  }
+  if (shaftCount === 0 || headCount === 0) return 1;
+  shaftX /= shaftCount;
+  const toe = headX / headCount >= shaftX ? 1 : -1;
+  // Tip the toe side further along the shaft (past its end), which is "down and flat" once the shaft leans.
+  const turn = angle * toe * (headAtTop ? 1 : -1);
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    if (!inHead(y)) continue;
+    const dx = position.getX(i) - shaftX;
+    const dy = y - hosel;
+    position.setXY(i, shaftX + dx * cos - dy * sin, hosel + dx * sin + dy * cos);
+  }
+  position.needsUpdate = true;
+  geometry.computeVertexNormals();
+  return toe;
 }
