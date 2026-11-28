@@ -583,7 +583,7 @@ export class SceneView {
       for (const side of [-1, 1]) {
         const x = hole.tee.x + rx * 2.4 * side;
         const z = hole.tee.z + rz * 2.4 * side;
-        const post = propMesh(posts[hole.par] ?? PROPS.postWhite, 0.5);
+        const post = propMesh(posts[hole.par] ?? PROPS.postWhite, 0.75);
         post.position.set(x, this.terrain.height(x, z) - 0.03, z);
         group.add(post);
       }
