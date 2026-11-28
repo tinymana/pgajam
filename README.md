@@ -33,6 +33,7 @@ Engine reference and calibration results: [`docs/GOLF_ENGINE.md`](docs/GOLF_ENGI
 | Fast-forward a shot | Space or click |
 | Raw mouse input | R |
 | Mute | M |
+| H | Show or hide the controls list |
 
 Two birdies in a row and you are Heating Up; three and you are On Fire, with five extra yards of carry and a flaming ball. Streaks carry over into your next round.
 

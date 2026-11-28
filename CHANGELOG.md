@@ -9,6 +9,7 @@
 - **Mystery Course and Course Vault:** generate a new course (with a progress screen) or replay a saved one; play 3, 6 or 9 holes; best scores kept per length. The vault stores the recipe, not the terrain (see `docs/PROCEDURAL_GENERATION.md`).
 - **Title screen:** the creative director's title art, with live hotspots over its painted menu. Multiplayer and Options are placeholders.
 - **Scenery pass:** natural palettes per biome, redrawn trees, cacti, scrub, rocks, clouds and crowd, grainier ground textures, biome-specific horizons and light.
+- **HUD pass:** club, shot shape, distance and power sit in one bottom row that cannot overlap; plates are smaller; the shot result moved under the hole plate; the controls list shows until the first swing, then on H. The address and putting cameras frame the golfer and ball mid-screen, clear of the HUD.
 - **Engine:** course builder speed-up (results unchanged), desert waste, biome on course data, short-hitter option for the bot. New `m3` determinism corpus; `m0`–`m2` unchanged.
 
 ### Sprite golfer

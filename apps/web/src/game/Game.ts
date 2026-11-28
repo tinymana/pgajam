@@ -1290,7 +1290,7 @@ export class Game {
       const ahead = Math.min(6, distance(b, this.hole.pin));
       const lx = b.x + fx * ahead;
       const lz = b.z + fz * ahead;
-      this.view.setCamera(b.x - fx * 5.6 + rx * 0.9, by + 2.6, b.z - fz * 5.6 + rz * 0.9, lx + rx * 1.0, by + 0.1, lz + rz * 1.0, snap);
+      this.view.setCamera(b.x - fx * 8 + rx * 1.0, by + 3.3, b.z - fz * 8 + rz * 1.0, lx + rx * 1.4, by + 0.2, lz + rz * 1.4, snap);
     } else {
       // Framed relative to the ball, not the land ahead, so the golfer and ball always sit in the
       // middle of the screen, clear of the HUD along the bottom, whatever the slope.

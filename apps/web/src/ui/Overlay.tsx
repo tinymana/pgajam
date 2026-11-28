@@ -330,7 +330,7 @@ function Play({ hud }: { hud: HudState }) {
               {hud.shaping && <div className="shape-hint blink">HOLD ARROWS: LEFT DRAW · RIGHT FADE · UP ROLL · DOWN SPIN</div>}
             </div>
           )}
-          {hud.help ? (
+          {hud.swingStage !== "idle" || hud.meterStage !== "idle" ? null : hud.help ? (
             <div className="help">
               {CONTROLS.map(([key, what]) => (
                 <span key={key}>
