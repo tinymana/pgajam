@@ -89,6 +89,8 @@ export interface HudState {
   spinY: number;
   /** True once power is set and the arrow keys are shaping the shot. */
   shaping: boolean;
+  /** True while the hole flyover is playing. */
+  flyover: boolean;
   /** In-air spin taps on the current shot: −3 (full roll) to 3 (full spin back). */
   airSpin: number;
   /** True while the ball is in the air and taps still count. */
@@ -162,6 +164,8 @@ export class Game {
   private spinX = 0;
   private spinY = 0;
   private topView = false;
+  /** Hole flyover in progress: metres travelled along the hole, and the hole's remaining length. */
+  private flyover: { travelled: number; length: number; hold: number } | null = null;
   private clubIndex = 0;
   private aimDeg = 0;
   private previewDirty = true;
@@ -312,6 +316,7 @@ export class Game {
     this.clubIndex = CLUBS.indexOf(club);
     this.aimAtDefault();
     this.shot = null;
+    this.flyover = null;
     this.follow = 0;
     this.tracker.cancel();
     this.meter.cancel();
@@ -326,6 +331,55 @@ export class Game {
     const target = toPin <= reach * 1.03 ? this.hole.pin : targetAlong(this.hole, this.ball, reach * 0.98);
     this.aimDeg = bearingCdeg(this.ball, target) / 100;
     this.previewDirty = true;
+  }
+
+  /** F: fly the camera down the rest of the hole to the green, then cut back to the ball. */
+  private toggleFlyover(): void {
+    if (this.flyover) {
+      this.flyover = null;
+      this.addressCamera(true);
+    } else {
+      if (this.tracker.stage !== "idle" || this.meter.stage !== "idle") return;
+      let length = 0;
+      while (length < 900 && distance(targetAlong(this.hole, this.ball, length), this.hole.pin) > 0.5) length += 5;
+      this.flyover = { travelled: 0, length, hold: 0 };
+      this.topView = false;
+      this.audio.select();
+    }
+    this.dirty = true;
+  }
+
+  /** Advance the flyover camera. Returns false when it has finished. */
+  private updateFlyover(dt: number): boolean {
+    const fly = this.flyover;
+    if (!fly) return false;
+    const speed = Math.max(45, fly.length / 5); // the whole hole in about five seconds
+    if (fly.travelled < fly.length) fly.travelled = Math.min(fly.length, fly.travelled + speed * dt);
+    else fly.hold += dt;
+    if (fly.hold > 1.6) {
+      this.toggleFlyover();
+      return false;
+    }
+    const here = targetAlong(this.hole, this.ball, fly.travelled);
+    const ahead = targetAlong(this.hole, this.ball, fly.travelled + 60);
+    const back = targetAlong(this.hole, this.ball, Math.max(0, fly.travelled - 30));
+    // Direction of travel: toward the point ahead, or along the last stretch once the pin is reached.
+    let dx = ahead.x - here.x;
+    let dz = ahead.z - here.z;
+    if (Math.hypot(dx, dz) < 1) {
+      dx = here.x - back.x;
+      dz = here.z - back.z;
+    }
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    const nearGreen = Math.min(1, Math.max(0, 1 - (fly.length - fly.travelled) / 80));
+    const height = 30 - 14 * nearGreen;
+    const trail = 38 - 16 * nearGreen;
+    const lx = here.x + dx * 30 * (1 - nearGreen);
+    const lz = here.z + dz * 30 * (1 - nearGreen);
+    this.view.setCamera(here.x - dx * trail, this.terrain.height(here.x, here.z) + height, here.z - dz * trail, lx, this.terrain.height(lx, lz), lz, fly.travelled === 0 && fly.hold === 0);
+    return true;
   }
 
   private get airSpinOpen(): boolean {
@@ -467,6 +521,7 @@ export class Game {
       landTime: result.events.find((e) => e.type === "land")?.t ?? 0,
     };
     this.phase = "flight";
+    this.flyover = null;
     this.spinX = 0;
     this.spinY = 0;
     this.topView = false;
@@ -723,6 +778,11 @@ export class Game {
         else if (!event.repeat && key === "ArrowDown") this.tapAirSpin(1);
         break;
       case "aim":
+        if (this.flyover) {
+          // Any key ends the flyover and returns to the shot.
+          if (!event.repeat) this.toggleFlyover();
+          break;
+        }
         this.keys.add(key);
         if (event.repeat) break;
         if (this.canShape) {
@@ -732,6 +792,8 @@ export class Game {
         if (key === "ArrowUp" || key === "w") this.changeClub(-1);
         else if (key === "ArrowDown" || key === "s") this.changeClub(1);
         else if (key === "f") {
+          this.toggleFlyover();
+        } else if (key === "b") {
           this.boostOn = !this.boostOn;
           this.view.setFire(this.fireActive);
           this.previewDirty = true;
@@ -795,6 +857,10 @@ export class Game {
         if (this.shot) this.shot.speed = 5;
         break;
       case "aim":
+        if (this.flyover) {
+          this.toggleFlyover();
+          break;
+        }
         if (this.meter.stage !== "idle") break;
         this.tracker.begin();
         try {
@@ -862,7 +928,7 @@ export class Game {
     this.lastFrame = timeMs;
     this.clock += dt;
     let glide = 4;
-    this.view.cutWhenFar = this.phase === "aim" || this.phase === "holeOut";
+    this.view.cutWhenFar = (this.phase === "aim" && !this.flyover) || this.phase === "holeOut";
 
     switch (this.phase) {
       case "intro":
@@ -973,7 +1039,9 @@ export class Game {
     const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.power;
     this.view.setSwingPose(-back);
     this.view.setAim(b.x, b.z, this.preview.x, this.preview.z, !this.club.putter, true);
-    if (this.topView) {
+    if (this.flyover && this.updateFlyover(dt)) {
+      // The flyover owns the camera.
+    } else if (this.topView) {
       // Overhead map of the shot, from ball to target.
       const tx = this.club.putter ? this.hole.pin.x : this.preview.x;
       const tz = this.club.putter ? this.hole.pin.z : this.preview.z;
@@ -1143,6 +1211,7 @@ export class Game {
       spinX: this.spinX,
       spinY: this.spinY,
       shaping: this.canShape,
+      flyover: this.flyover !== null,
       airSpin: this.shot?.airSpin ?? 0,
       airSpinOpen: this.airSpinOpen,
       topView: this.topView,

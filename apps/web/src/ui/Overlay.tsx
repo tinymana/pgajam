@@ -182,7 +182,7 @@ function Momentum({ hud }: { hud: HudState }) {
   if (hud.momentum === "fire")
     return (
       <div className={`momentum momentum--fire${hud.boostOn ? "" : " momentum--off"}`}>
-        ON FIRE <small>{hud.boostOn ? "+5 YDS CARRY" : "BOOST OFF"} · F</small>
+        ON FIRE <small>{hud.boostOn ? "+5 YDS CARRY" : "BOOST OFF"} · B</small>
       </div>
     );
   if (hud.momentum === "heating") return <div className="momentum momentum--heating">HEATING UP</div>;
@@ -264,7 +264,13 @@ function Play({ hud }: { hud: HudState }) {
         </div>
       </div>
 
-      {aiming && (
+      {aiming && hud.flyover && (
+        <div className="flyover">
+          <span className="flyover__title">FLYOVER</span>
+          <span className="blink">ANY KEY TO RETURN</span>
+        </div>
+      )}
+      {aiming && !hud.flyover && (
         <>
           <div className="plate plate--club">
             <div className="club__name">{hud.clubName.toUpperCase()}</div>
@@ -296,6 +302,9 @@ function Play({ hud }: { hud: HudState }) {
             </span>
             <span>
               <b>W S / 1-9</b> CLUB
+            </span>
+            <span>
+              <b>F</b> FLYOVER
             </span>
             <span>
               <b>V</b> TOP VIEW

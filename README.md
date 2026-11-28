@@ -25,8 +25,9 @@ Engine reference and calibration results: [`docs/GOLF_ENGINE.md`](docs/GOLF_ENGI
 | Spin in the air | While the ball is flying, **tap ↑** to make it roll out or **tap ↓** to make it spin back. Up to three taps each way; they take effect when the ball lands. |
 | Aim | A D, or ← → before you start the swing (hold Shift for fine adjustment). C re-centres. |
 | Change club | W S, or ↑ ↓ before you start the swing, or number keys 1–9 |
+| Flyover of the hole | F (any key returns) |
 | Top view | V |
-| On Fire boost on/off | F |
+| On Fire boost on/off | B |
 | Fast-forward a shot | Space or click |
 | Raw mouse input | R |
 | Mute | M |

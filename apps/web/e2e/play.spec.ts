@@ -81,6 +81,13 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   expect(released.spinX).toBe(0);
   expect(released.spinY).toBe(0);
   await page.keyboard.press("c");
+  // F flies the camera down the hole; any key brings it back.
+  await page.keyboard.press("f");
+  expect((await state(page)).flyover).toBe(true);
+  await shot(page, "05d-flyover", 2200);
+  await page.keyboard.press("f");
+  expect((await state(page)).flyover).toBe(false);
+  await page.waitForTimeout(600);
   await page.keyboard.press("v");
   await shot(page, "05c-top-view", 1500);
   await page.keyboard.press("v");

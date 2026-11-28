@@ -6,6 +6,7 @@
 
 - **In-air spin:** while the ball is flying, tap Up for roll or Down for spin-back, up to three taps each way. The flight is unchanged; the effect is applied at the first landing. Spin-back only brings the ball back if it is carrying real backspin, so wedges zip back on a green and a driver merely stops sooner.
 - **Engine:** new optional `landingSpinMil` shot input. The shot is re-resolved when the player taps, and the final value is part of the recorded input, so replays and server validation stay exact. Existing golden hashes are unchanged.
+- **Flyover:** F flies the camera down the rest of the hole to the green and cuts back; any key returns early. The On Fire boost toggle moved from F to B.
 - **Graphics:** removed the dither colour-reduction pass, the scanline overlay and the stippled ground textures, which read as screen static.
 
 ### Controls: shot shaping on the arrow keys
