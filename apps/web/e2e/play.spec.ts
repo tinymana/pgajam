@@ -43,13 +43,20 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await shot(page, "01-title");
 
   // Arcade front end, driven by the keyboard like a player would.
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter"); // any key wakes the title
+  expect((await state(page)).titleAwake).toBe(true);
+  await shot(page, "01b-title-menu");
+  await page.keyboard.press("Enter"); // ARCADE PLAY
   await waitPhase(page, ["initials"]);
   await page.keyboard.type("TMS");
   await shot(page, "02-initials");
   await page.keyboard.press("Enter");
   await waitPhase(page, ["card"]);
   await shot(page, "03-player-card");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["menu"]);
+  expect((await state(page)).menu?.id).toBe("lobby");
+  await shot(page, "03b-lobby-menu");
   await page.keyboard.press("Enter");
   await waitPhase(page, ["intro"]);
   await shot(page, "04-hole-intro", 900);
@@ -178,4 +185,48 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await shot(page, "13-summary");
   expect(errors).toEqual([]);
   expect(mouseSwingWorked, "the simulated mouse swing should launch the ball").toBe(true);
+});
+
+test("mystery courses generate and play in every biome", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Runs once, in Chromium");
+  test.setTimeout(240_000);
+  mkdirSync(SHOTS, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  await waitPhase(page, ["title"]);
+
+  for (const biome of ["desert", "links", "parkland"] as const) {
+    await page.evaluate((b) => window.__arcadeGolf!.generate(`e2e-${b}`, b), biome);
+    await waitPhase(page, ["menu"]);
+    const menu = (await state(page)).menu;
+    expect(menu?.id).toBe("course");
+    expect(menu?.items).toHaveLength(6);
+    if (biome === "desert") await shot(page, "20-course-menu", 1200);
+
+    // Play the first hole of a nine-hole round with the scripted golfer.
+    await page.evaluate(() => window.__arcadeGolf!.playCourse(9));
+    await waitPhase(page, ["intro", "aim"]);
+    await page.evaluate(() => window.__arcadeGolf!.settle());
+    await waitPhase(page, ["aim"]);
+    expect((await state(page)).holeCount).toBe(9);
+    await shot(page, `21-${biome}-tee`, 2200);
+    await page.keyboard.press("f");
+    await shot(page, `22-${biome}-flyover`, 2600);
+    await page.keyboard.press("f");
+    for (let guard = 0; guard < 14; guard++) {
+      const s = await state(page);
+      if (s.phase === "holeOut") break;
+      await page.evaluate(() => window.__arcadeGolf!.autoShot());
+      await waitPhase(page, ["flight"]);
+      await page.evaluate(() => window.__arcadeGolf!.settle());
+      await waitPhase(page, ["aim", "holeOut"]);
+    }
+    const done = await state(page);
+    expect(done.phase).toBe("holeOut");
+    expect(done.scores[0]).toBeGreaterThan(0);
+    if (biome === "desert") await shot(page, "23-desert-green");
+  }
+  expect(errors).toEqual([]);
 });

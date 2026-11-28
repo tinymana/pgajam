@@ -2,7 +2,16 @@ import { SURFACE, type Terrain } from "@pgajam/engine";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
 import golferAtlas from "../assets/golfer.json";
-import { drawCrowdStrip, drawHorizonStrip, drawOakSprite, drawPineSprite } from "./pixelArt";
+import {
+  drawCactusSprite,
+  drawCloudSprite,
+  drawCrowdStrip,
+  drawHorizonStrip,
+  drawOakSprite,
+  drawPineSprite,
+  drawScrubSprite,
+  type HorizonStyle,
+} from "./pixelArt";
 
 /**
  * Everything drawn in 3D. Presentation only: it reads course data and is told
@@ -30,7 +39,6 @@ const FRAME = {
 } as const;
 /** Target number of rendered lines; the canvas is scaled up from this by a whole number. */
 const TARGET_LINES = 240;
-const SKY = 0xa6e0ff;
 const TRAIL_LENGTH = 44;
 const AIM_DOTS = 28;
 
@@ -39,6 +47,13 @@ export class SceneView {
   readonly camera = new THREE.PerspectiveCamera(52, 1, 0.3, 2400);
 
   private readonly scene = new THREE.Scene();
+  private terrain: Terrain;
+  private courseGroup = new THREE.Group();
+  private readonly sun = new THREE.DirectionalLight(0xfff4dc, 2.4);
+  private readonly fill = new THREE.HemisphereLight(0xcfeaff, 0x3f7a35, 1.25);
+  /** Middle of the current course and its longest side, for cameras that frame the whole thing. */
+  center = { x: 300, z: 350 };
+  span = 600;
   private readonly ball: THREE.Mesh;
   private readonly ballShadow: THREE.Mesh;
   private readonly trail: THREE.InstancedMesh;
@@ -76,29 +91,16 @@ export class SceneView {
   private constructor(
     private readonly renderer: THREE.WebGPURenderer,
     private readonly canvas: HTMLCanvasElement,
-    private readonly terrain: Terrain,
+    terrain: Terrain,
   ) {
+    this.terrain = terrain;
     this.backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
     const scene = this.scene;
-    scene.background = new THREE.Color(SKY);
-    scene.fog = new THREE.Fog(SKY, 380, 1500);
-
-    scene.add(this.buildSky());
-
-    const sun = new THREE.DirectionalLight(0xfff4dc, 2.4);
-    sun.position.set(-0.5, 1, 0.35);
-    scene.add(sun, new THREE.HemisphereLight(0xcfeaff, 0x3f7a35, 1.25));
-
-    scene.add(this.buildHorizon());
-    // Land beyond the course, so the edge of the playable terrain is never the edge of the world.
-    const beyond = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1e6a34, fog: false }));
-    beyond.position.set(300, -9, 350);
-    scene.add(beyond);
-    scene.add(this.buildTerrain());
-    this.buildWater();
-    this.buildTrees();
-    this.buildCrowd();
-    this.buildPins();
+    scene.background = new THREE.Color(0xbfe2f5);
+    scene.fog = new THREE.Fog(0xbfe2f5, 420, 1700);
+    this.sun.position.set(-0.5, 1, 0.35);
+    scene.add(this.sun, this.fill);
+    this.setCourse(terrain);
 
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x555555 }));
     this.ballShadow = new THREE.Mesh(
@@ -158,13 +160,51 @@ export class SceneView {
 
   // --- Course ---------------------------------------------------------------
 
-  /** Gradient sky dome: deep blue overhead, pale at the horizon. */
-  private buildSky(): THREE.Mesh {
+  /**
+   * Show a different course (or loop of a course). Everything that belongs to
+   * the land — terrain, water, scenery, crowd, pins, sky and horizon — is
+   * rebuilt for it, in that course's biome.
+   */
+  setCourse(terrain: Terrain): void {
+    disposeTree(this.courseGroup);
+    this.scene.remove(this.courseGroup);
+    this.courseGroup = new THREE.Group();
+    this.terrain = terrain;
+    const c = terrain.course;
+    const width = (c.cols - 1) * c.cell;
+    const depth = (c.rows - 1) * c.cell;
+    this.center = { x: c.originX + width / 2, z: c.originZ + depth / 2 };
+    this.span = Math.max(width, depth);
+    const look = LOOKS[c.biome] ?? LOOKS["parkland"]!;
+    (this.scene.background as THREE.Color).setHex(look.haze);
+    (this.scene.fog as THREE.Fog).color.setHex(look.haze);
+    this.sun.color.setHex(look.sun);
+    this.fill.color.setHex(look.skyLight);
+    this.fill.groundColor.setHex(look.groundLight);
+
+    const g = this.courseGroup;
+    g.add(this.buildSky(look));
+    g.add(this.buildHorizon(look));
+    // Land (or sea) beyond the course, so the edge of the playable terrain is never the edge of the world.
+    const beyond = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: look.beyond, fog: false }));
+    beyond.position.set(this.center.x, -9, this.center.z);
+    g.add(beyond);
+    g.add(this.buildTerrain(look));
+    this.buildWater(look, g);
+    this.buildScenery(look, g);
+    this.buildClouds(look, g);
+    this.buildCrowd(g);
+    this.buildPins(g);
+    this.scene.add(g);
+  }
+
+  /** Gradient sky dome: deeper overhead, hazy at the horizon. */
+  private buildSky(look: BiomeLook): THREE.Mesh {
     const geometry = new THREE.SphereGeometry(2200, 24, 12);
     const position = geometry.getAttribute("position");
     const colors = new Float32Array(position.count * 3);
-    const top = new THREE.Color(0x1f6fe0);
-    const horizon = new THREE.Color(0xa6e0ff);
+    const top = new THREE.Color(look.skyTop);
+    const horizon = new THREE.Color(look.haze);
     for (let i = 0; i < position.count; i++) {
       const t = Math.min(1, Math.max(0, position.getY(i) / 1500));
       this.tmpColor.copy(horizon).lerp(top, Math.sqrt(t));
@@ -174,36 +214,49 @@ export class SceneView {
     }
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     const sky = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
-    sky.position.set(300, -60, 350);
+    sky.position.set(this.center.x, -60, this.center.z);
     sky.renderOrder = -1;
     return sky;
   }
 
-  /** A ring of distant ridges and treeline around the course, like a parallax backdrop. */
-  private buildHorizon(): THREE.Mesh {
-    const texture = pixelTexture(drawHorizonStrip());
+  /** A ring of distant ridges, dunes or mesas around the course, like a parallax backdrop. */
+  private buildHorizon(look: BiomeLook): THREE.Mesh {
+    const texture = pixelTexture(drawHorizonStrip(look.horizon));
     texture.wrapS = THREE.RepeatWrapping;
     texture.repeat.set(10, 1);
     const ring = new THREE.Mesh(
       new THREE.CylinderGeometry(1500, 1500, 300, 48, 1, true),
       new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5, side: THREE.BackSide, fog: false, depthWrite: false }),
     );
-    ring.position.set(300, 95, 350);
+    ring.position.set(this.center.x, 95, this.center.z);
     ring.renderOrder = -0.5;
     return ring;
   }
 
+  /** A few cumulus clouds drifting high over the course. */
+  private buildClouds(look: BiomeLook, group: THREE.Group): void {
+    const textures = [0, 1, 2].map((seed) => pixelTexture(drawCloudSprite(seed)));
+    for (let i = 0; i < look.clouds; i++) {
+      const angle = (i / look.clouds) * Math.PI * 2 + i * 1.7;
+      const radius = 500 + ((i * 197) % 600);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures[i % 3]!, fog: false, transparent: true, depthWrite: false }));
+      const size = 210 + ((i * 83) % 160);
+      sprite.scale.set(size, size * 0.42, 1);
+      sprite.position.set(this.center.x + Math.sin(angle) * radius, 250 + ((i * 59) % 190), this.center.z + Math.cos(angle) * radius);
+      group.add(sprite);
+    }
+  }
+
   /** Spectators: rows of cut-out fans ringing each green and standing behind each tee. */
-  private buildCrowd(): void {
+  private buildCrowd(group: THREE.Group): void {
     const terrain = this.terrain;
     const positions: number[] = [];
     const uvs: number[] = [];
     const indices: number[] = [];
     let u = 0;
     const addPanel = (cx: number, cz: number, tx: number, tz: number, width: number, lift: number): void => {
-      const surface = terrain.surface(cx, cz);
-      if (surface !== SURFACE.ROUGH) return;
-      const height = 2.7;
+      if (terrain.surface(cx, cz) !== SURFACE.ROUGH) return;
+      const height = 3.1;
       const base = positions.length / 3;
       const span = width / 12; // the strip texture shows sixteen fans across twelve metres
       for (const [side, top] of [[-1, 0], [1, 0], [1, 1], [-1, 1]] as const) {
@@ -257,7 +310,7 @@ export class SceneView {
     this.crowdTexture = texture;
     this.crowd = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5, side: THREE.DoubleSide }));
     this.crowd.frustumCulled = false;
-    this.scene.add(this.crowd);
+    group.add(this.crowd);
   }
 
   /** The gallery reacts: 0 = polite, 1+ = losing their minds. */
@@ -265,7 +318,7 @@ export class SceneView {
     this.excitement = Math.max(this.excitement, Math.min(2, level));
   }
 
-  private buildTerrain(): THREE.Mesh {
+  private buildTerrain(look: BiomeLook): THREE.Mesh {
     const c = this.terrain.course;
     const width = (c.cols - 1) * c.cell;
     const depth = (c.rows - 1) * c.cell;
@@ -303,7 +356,7 @@ export class SceneView {
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     geometry.computeVertexNormals();
 
-    const texture = new THREE.CanvasTexture(this.paintSurfaceTexture());
+    const texture = new THREE.CanvasTexture(this.paintSurfaceTexture(look));
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.flipY = false;
     // Hard-edged texels up close; mipmaps keep the distance from shimmering.
@@ -312,8 +365,12 @@ export class SceneView {
     return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: texture }));
   }
 
-  /** Paints the surface map: two pixels per metre, each surface shaded between a dark and a light tone. */
-  private paintSurfaceTexture(): HTMLCanvasElement {
+  /**
+   * Paints the surface map, two pixels per metre. Each surface is shaded
+   * between a dark and a light natural tone: broad patches of wear, fine
+   * grain, soft mowing stripes on fairways and greens, ripples in sand.
+   */
+  private paintSurfaceTexture(look: BiomeLook): HTMLCanvasElement {
     const c = this.terrain.course;
     const scale = 2;
     const w = c.surfaceCols * scale;
@@ -325,18 +382,6 @@ export class SceneView {
     if (!ctx) return canvas;
     const image = ctx.createImageData(w, h);
     const data = image.data;
-    type Tone = [number, number, number];
-    const tones: Record<number, [Tone, Tone]> = {
-      [SURFACE.TEE]: [[84, 196, 66], [124, 230, 90]],
-      [SURFACE.FAIRWAY]: [[62, 176, 50], [106, 222, 72]],
-      [SURFACE.FRINGE]: [[84, 196, 66], [120, 226, 88]],
-      [SURFACE.GREEN]: [[108, 212, 98], [152, 242, 122]],
-      [SURFACE.ROUGH]: [[28, 104, 44], [52, 150, 50]],
-      [SURFACE.SAND]: [[220, 192, 124], [252, 234, 172]],
-      [SURFACE.WATER]: [[28, 92, 176], [48, 128, 212]],
-      [SURFACE.OB]: [[20, 80, 38], [36, 112, 44]],
-    };
-    // Blotchy low-frequency variation so large areas are not flat.
     const hash = (i: number, j: number): number => {
       let n = Math.imul(i, 374761393) ^ Math.imul(j, 668265263);
       n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -349,24 +394,26 @@ export class SceneView {
       const j = Math.floor(fz);
       const tx = fx - i;
       const tz = fz - j;
-      const top = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * tx;
-      const bottom = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * tx;
-      return top + (bottom - top) * tz;
+      const sx = tx * tx * (3 - 2 * tx);
+      const sz = tz * tz * (3 - 2 * tz);
+      const top = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * sx;
+      const bottom = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * sx;
+      return top + (bottom - top) * sz;
     };
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const surface = c.surfaces[Math.floor(y / scale) * c.surfaceCols + Math.floor(x / scale)] ?? SURFACE.ROUGH;
         const mx = x / scale;
         const mz = y / scale;
+        const grain = (hash(x, y) - 0.5) * 0.22;
         let v: number;
-        if (surface === SURFACE.FAIRWAY) v = (Math.floor((mx + mz) / 7) % 2 === 0 ? 0.74 : 0.26) + (blotch(mx, mz, 9) - 0.5) * 0.2;
-        else if (surface === SURFACE.GREEN) v = (Math.floor(mx / 2.5) + Math.floor(mz / 2.5)) % 2 === 0 ? 0.7 : 0.34;
-        else if (surface === SURFACE.SAND) v = 0.35 + blotch(mx, mz, 2) * 0.5;
+        if (surface === SURFACE.FAIRWAY) v = (Math.floor((mx + mz) / 7) % 2 === 0 ? 0.62 : 0.4) + (blotch(mx, mz, 11) - 0.5) * 0.3 + grain * 0.6;
+        else if (surface === SURFACE.GREEN) v = (Math.floor((mx - mz) / 3) % 2 === 0 ? 0.6 : 0.46) + (blotch(mx, mz, 8) - 0.5) * 0.18 + grain * 0.4;
+        else if (surface === SURFACE.SAND) v = 0.5 + Math.sin((mx + blotch(mx, mz, 6) * 5) * 1.6) * 0.14 + (blotch(mx, mz, 14) - 0.5) * 0.5 + grain;
         else if (surface === SURFACE.WATER) v = 0.3 + blotch(mx, mz, 5) * 0.4;
-        else if (surface === SURFACE.ROUGH || surface === SURFACE.OB) v = 0.12 + blotch(mx, mz, 7) * 0.8;
-        else v = 0.3 + blotch(mx, mz, 6) * 0.4;
-        const pair = tones[surface] ?? tones[SURFACE.ROUGH]!;
-        // Blend smoothly between the surface's dark and light shade: no stipple.
+        else if (surface === SURFACE.ROUGH || surface === SURFACE.OB) v = 0.1 + blotch(mx, mz, 9) * 0.55 + blotch(mx, mz, 2.5) * 0.3 + grain;
+        else v = 0.4 + blotch(mx, mz, 7) * 0.3 + grain * 0.6;
+        const pair = look.tones[surface] ?? look.tones[SURFACE.ROUGH]!;
         const t = Math.min(1, Math.max(0, v));
         const k = (y * w + x) * 4;
         data[k] = pair[0][0] + (pair[1][0] - pair[0][0]) * t;
@@ -379,51 +426,52 @@ export class SceneView {
     return canvas;
   }
 
-  private buildWater(): void {
-    const material = new THREE.MeshBasicMaterial({ color: 0x3aa6ff, transparent: true, opacity: 0.82, depthWrite: false });
+  private buildWater(look: BiomeLook, group: THREE.Group): void {
+    const material = new THREE.MeshBasicMaterial({ color: look.water, transparent: true, opacity: 0.86, depthWrite: false });
     for (const pond of this.terrain.course.ponds) {
       const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), material);
       mesh.scale.set(pond.rx * 1.08, 1, pond.rz * 1.08);
       mesh.position.set(pond.x, pond.level, pond.z);
-      this.scene.add(mesh);
+      group.add(mesh);
     }
   }
 
-  /** Trees are cut-out sprites on crossed panels, the way 90s arcade courses drew them. */
-  private buildTrees(): void {
+  /** Scenery is cut-out sprites on crossed panels, the way 90s arcade courses drew them. What grows depends on the biome. */
+  private buildScenery(look: BiomeLook, group: THREE.Group): void {
     const trees = this.terrain.course.trees;
-    const variants = [drawOakSprite(0), drawPineSprite(0), drawOakSprite(1), drawPineSprite(1), drawOakSprite(5)];
+    if (trees.length === 0) return;
+    const kinds = look.scenery();
     const geometry = crossedPanels();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
-    variants.forEach((canvas, v) => {
-      const mine = trees.filter((_, i) => i % variants.length === v);
+    kinds.forEach((kind, v) => {
+      const mine = trees.filter((_, i) => i % kinds.length === v);
       const mesh = new THREE.InstancedMesh(
         geometry,
-        new THREE.MeshBasicMaterial({ map: pixelTexture(canvas), alphaTest: 0.5, side: THREE.DoubleSide }),
+        new THREE.MeshBasicMaterial({ map: pixelTexture(kind.canvas), alphaTest: 0.5, side: THREE.DoubleSide }),
         mine.length,
       );
       mine.forEach((tree, i) => {
-        const height = tree.height * 1.15;
+        const height = tree.height * kind.height;
         q.setFromAxisAngle(up, (i * 2.399) % Math.PI);
         this.tmpMatrix.compose(
-          new THREE.Vector3(tree.x, this.terrain.height(tree.x, tree.z) + height / 2 - 0.2, tree.z),
+          new THREE.Vector3(tree.x, this.terrain.height(tree.x, tree.z) + height / 2 - 0.15, tree.z),
           q,
-          new THREE.Vector3(height * 0.75, height, height * 0.75),
+          new THREE.Vector3(height * 0.8, height, height * 0.8),
         );
         mesh.setMatrixAt(i, this.tmpMatrix);
       });
       mesh.instanceMatrix.needsUpdate = true;
       mesh.frustumCulled = false;
-      this.scene.add(mesh);
+      group.add(mesh);
     });
   }
 
-  private buildPins(): void {
+  private buildPins(group: THREE.Group): void {
     const pole = new THREE.MeshLambertMaterial({ color: 0xfdfdfd });
-    const flag = new THREE.MeshBasicMaterial({ color: 0xff2b4f, side: THREE.DoubleSide });
+    const flag = new THREE.MeshBasicMaterial({ color: 0xe0263c, side: THREE.DoubleSide });
     const cup = new THREE.MeshBasicMaterial({ color: 0x0a1a0a });
-    const marker = new THREE.MeshLambertMaterial({ color: 0xff3b3b });
+    const marker = new THREE.MeshLambertMaterial({ color: 0xd83030 });
     for (const hole of this.terrain.course.holes) {
       const y = this.terrain.height(hole.pin.x, hole.pin.z);
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 6), pole);
@@ -432,7 +480,7 @@ export class SceneView {
       cloth.position.set(hole.pin.x + 0.5, y + 2.3, hole.pin.z);
       const disc = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20).rotateX(-Math.PI / 2), cup);
       disc.position.set(hole.pin.x, y + 0.02, hole.pin.z);
-      this.scene.add(stick, cloth, disc);
+      group.add(stick, cloth, disc);
       // Tee markers either side of the tee.
       const next = hole.centerline[1] ?? hole.pin;
       const len = Math.hypot(next.x - hole.tee.x, next.z - hole.tee.z) || 1;
@@ -443,7 +491,7 @@ export class SceneView {
         const z = hole.tee.z + rz * 2.4 * side;
         const ballMarker = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), marker);
         ballMarker.position.set(x, this.terrain.height(x, z) + 0.16, z);
-        this.scene.add(ballMarker);
+        group.add(ballMarker);
       }
     }
   }
@@ -713,4 +761,120 @@ function crossedPanels(): THREE.BufferGeometry {
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   return geometry;
+}
+
+type Tone = [number, number, number];
+
+/** How a biome looks: palette, light, backdrop and what grows there. */
+interface BiomeLook {
+  skyTop: number;
+  haze: number;
+  sun: number;
+  skyLight: number;
+  groundLight: number;
+  beyond: number;
+  water: number;
+  clouds: number;
+  /** Dark and light tone for each surface, indexed by SURFACE id. */
+  tones: Record<number, [Tone, Tone]>;
+  horizon: HorizonStyle;
+  /** Scenery sprites, and how tall each stands relative to the course's tree heights. */
+  scenery: () => { canvas: HTMLCanvasElement; height: number }[];
+}
+
+const LOOKS: Record<string, BiomeLook> = {
+  // Lush and tree-lined under a clear summer sky.
+  parkland: {
+    skyTop: 0x2d6fce,
+    haze: 0xc4e2f4,
+    sun: 0xfff2d8,
+    skyLight: 0xd6ecff,
+    groundLight: 0x4a7a3c,
+    beyond: 0x2c5a30,
+    water: 0x2f6f9e,
+    clouds: 9,
+    tones: {
+      [SURFACE.TEE]: [[74, 134, 62], [104, 166, 80]],
+      [SURFACE.FAIRWAY]: [[60, 122, 50], [96, 160, 72]],
+      [SURFACE.FRINGE]: [[70, 134, 58], [102, 166, 78]],
+      [SURFACE.GREEN]: [[92, 162, 82], [130, 198, 106]],
+      [SURFACE.ROUGH]: [[34, 78, 38], [62, 110, 52]],
+      [SURFACE.SAND]: [[204, 184, 134], [238, 222, 176]],
+      [SURFACE.WATER]: [[30, 70, 110], [48, 100, 148]],
+      [SURFACE.OB]: [[26, 62, 32], [44, 86, 44]],
+    },
+    horizon: { far: [[96, 120, 176], [134, 158, 206]], near: [[28, 78, 46], [48, 106, 58]], farHeight: 0.85, farPeaks: 5, nearHeight: 1, mesas: false },
+    scenery: () => [
+      { canvas: drawOakSprite(0), height: 1.15 },
+      { canvas: drawPineSprite(0), height: 1.25 },
+      { canvas: drawOakSprite(1), height: 1.05 },
+      { canvas: drawPineSprite(1), height: 1.1 },
+      { canvas: drawOakSprite(4), height: 1.2 },
+    ],
+  },
+  // Seaside: pale firm turf, tawny fescue, grey-blue light, the sea all around.
+  links: {
+    skyTop: 0x5a82b4,
+    haze: 0xd2dde4,
+    sun: 0xf4f0e6,
+    skyLight: 0xdfe8ee,
+    groundLight: 0x8a8660,
+    beyond: 0x3e6c88,
+    water: 0x3e6c88,
+    clouds: 16,
+    tones: {
+      [SURFACE.TEE]: [[104, 142, 76], [136, 172, 96]],
+      [SURFACE.FAIRWAY]: [[100, 136, 72], [138, 168, 94]],
+      [SURFACE.FRINGE]: [[106, 144, 78], [140, 174, 100]],
+      [SURFACE.GREEN]: [[110, 162, 90], [148, 194, 116]],
+      [SURFACE.ROUGH]: [[136, 122, 74], [186, 170, 108]],
+      [SURFACE.SAND]: [[212, 194, 150], [242, 228, 190]],
+      [SURFACE.WATER]: [[44, 86, 112], [66, 116, 142]],
+      [SURFACE.OB]: [[120, 110, 68], [162, 148, 94]],
+    },
+    horizon: { far: [[110, 128, 150], [140, 156, 174]], near: [[150, 138, 92], [188, 174, 118]], farHeight: 0.3, farPeaks: 4, nearHeight: 0.7, mesas: false },
+    scenery: () => [],
+  },
+  // Ribbons of green through red-orange sand, mesas on the horizon, hard bright light.
+  desert: {
+    skyTop: 0x2a66c8,
+    haze: 0xf0dcc0,
+    sun: 0xfff0d0,
+    skyLight: 0xf4e8d4,
+    groundLight: 0xb48a5c,
+    beyond: 0xb4825a,
+    water: 0x2f7a9a,
+    clouds: 3,
+    tones: {
+      [SURFACE.TEE]: [[80, 146, 66], [110, 176, 84]],
+      [SURFACE.FAIRWAY]: [[70, 136, 58], [104, 170, 78]],
+      [SURFACE.FRINGE]: [[78, 144, 64], [110, 176, 84]],
+      [SURFACE.GREEN]: [[96, 170, 84], [132, 202, 108]],
+      [SURFACE.ROUGH]: [[112, 122, 66], [150, 152, 88]],
+      [SURFACE.SAND]: [[190, 142, 98], [228, 186, 134]],
+      [SURFACE.WATER]: [[30, 84, 110], [50, 116, 144]],
+      [SURFACE.OB]: [[176, 130, 90], [212, 170, 120]],
+    },
+    horizon: { far: [[150, 82, 58], [200, 122, 84]], near: [[168, 124, 84], [206, 162, 112]], farHeight: 0.9, farPeaks: 6, nearHeight: 0.5, mesas: true },
+    scenery: () => [
+      { canvas: drawCactusSprite(0), height: 0.6 },
+      { canvas: drawScrubSprite(0, false), height: 0.45 },
+      { canvas: drawCactusSprite(1), height: 0.5 },
+      { canvas: drawScrubSprite(1, true), height: 0.5 },
+      { canvas: drawScrubSprite(2, false), height: 0.4 },
+    ],
+  },
+};
+
+/** Free the GPU resources of everything under a node. */
+function disposeTree(root: THREE.Object3D): void {
+  root.traverse((node) => {
+    const mesh = node as THREE.Mesh;
+    mesh.geometry?.dispose();
+    const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+    for (const material of materials) {
+      (material as THREE.MeshBasicMaterial).map?.dispose();
+      material.dispose();
+    }
+  });
 }

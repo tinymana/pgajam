@@ -211,3 +211,24 @@
 @media (prefers-reduced-motion: reduce) {
   .callout, .holeout, .intro, .momentum, .blink, .portrait__burst, .clutch { animation: none !important; }
 }
+
+/* --- Title art with live menu hotspots ------------------------------------------------- */
+.title { position: absolute; inset: 0; display: grid; place-items: center; background: #05030f; text-shadow: none; }
+.title__art { position: relative; width: min(100%, calc(100vh * 1672 / 941)); aspect-ratio: 1672 / 941; background-size: 100% 100%; }
+.title__hot { position: absolute; left: 35.2%; width: 29.6%; height: 4.5%; padding: 0; background: transparent; border: 0; border-radius: 999px; pointer-events: auto; cursor: pointer; }
+.title__hot--on { background: rgba(255, 224, 0, 0.2); box-shadow: 0 0 0 3px var(--gold), 0 0 18px 4px rgba(255, 180, 0, 0.75); animation: hop 0.5s steps(2) infinite; }
+.title__press { position: absolute; left: 32.6%; width: 35%; top: 66.4%; height: 6.4%; border-radius: 999px; box-shadow: 0 0 0 3px #fff, 0 0 26px 8px rgba(255, 200, 0, 0.9); animation: blink 0.8s steps(1) infinite; }
+
+/* --- Menus ---------------------------------------------------------------------------------- */
+.screen--menu { background: linear-gradient(180deg, rgba(6, 8, 48, 0.9) 0 50%, rgba(18, 8, 72, 0.9) 50%); gap: clamp(10px, 2.2vh, 24px); }
+.menu__subtitle { font-size: clamp(8px, 1.2vw, 15px); color: var(--gold); }
+.menu { display: flex; flex-direction: column; gap: clamp(12px, 1.8vh, 18px); width: min(92vw, 760px); }
+.menu--long { gap: 10px; max-height: 58vh; overflow: hidden; }
+.menu__item { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: clamp(8px, 1.3vh, 14px) 16px; font: inherit; color: #fff; text-transform: uppercase; text-shadow: var(--outline); text-align: left; background: var(--panel); border: 4px solid; border-color: #a8baff #0e1760 #0e1760 #a8baff; box-shadow: 0 0 0 4px var(--ink), 8px 8px 0 rgba(0, 0, 0, 0.55); pointer-events: auto; cursor: pointer; }
+.menu__item--on { background: linear-gradient(180deg, #ffe000 0 34%, #ffb000 34% 67%, #ff7a00 67%); border-color: #fff6b0 #9a4a00 #9a4a00 #fff6b0; transform: translateX(10px); }
+.menu__label { font-size: clamp(10px, 1.5vw, 19px); }
+.menu__detail { font-size: clamp(7px, 0.85vw, 11px); color: #dbe6ff; text-align: right; }
+.menu__item--on .menu__detail { color: #fff; }
+
+.scorecard--long { border-spacing: 6px; font-size: clamp(8px, 1.05vw, 14px); }
+.scorecard--long th, .scorecard--long td { padding: 5px clamp(5px, 0.7vw, 10px); border-width: 3px; box-shadow: 0 0 0 3px var(--ink); }

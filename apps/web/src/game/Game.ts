@@ -1,4 +1,5 @@
 import {
+  BIOMES,
   CLUBS,
   ENGINE_VERSION,
   NO_MOMENTUM,
@@ -7,9 +8,13 @@ import {
   SURFACE_NAMES,
   applyShot,
   bearingCdeg,
+  buildLoop,
+  courseYards,
   demoCourse,
   distance,
   fullCarry,
+  generateCourseSteps,
+  GENERATOR_VERSION,
   hashString,
   isIceCold,
   momentumAfterHole,
@@ -23,7 +28,9 @@ import {
   suggestClub,
   targetAlong,
   units,
+  type BiomeId,
   type Club,
+  type GeneratedCourse,
   type Environment,
   type HoleData,
   type HoleState,
@@ -41,8 +48,22 @@ import { pickLine, type LineKind } from "./lines";
 import { SceneView } from "./SceneView";
 import { Store } from "./store";
 import { ClickMeter, SwingTracker, type SwingOutcome } from "./swing";
+import { loadVault, saveVault, type VaultEntry } from "./vault";
 
-export type Phase = "loading" | "title" | "initials" | "card" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
+export type Phase = "loading" | "title" | "initials" | "card" | "menu" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
+
+export type MenuId = "title" | "lobby" | "biome" | "course" | "vault";
+export interface MenuItem {
+  label: string;
+  detail?: string;
+}
+export interface MenuState {
+  id: MenuId;
+  title: string;
+  subtitle: string;
+  items: MenuItem[];
+  index: number;
+}
 export type Tone = "good" | "bad" | "fire" | "ice" | "big" | "neutral";
 
 export interface Callout {
@@ -109,11 +130,24 @@ export interface HudState {
   holeOutTone: Tone;
   /** Local high-score board for the attract screen. */
   board: BoardEntry[];
+  /** The menu on screen, if any. */
+  menu: MenuState | null;
+  /** False until the first key or click on the title screen. */
+  titleAwake: boolean;
+  /** Progress line while a course is being generated. */
+  generating: string;
+  biomeName: string;
 }
 
 const { YARD } = units;
 const DEG = Math.PI / 180;
 const yards = (m: number): number => m / YARD;
+/** A fresh, short, typeable course seed. */
+const newSeed = (): string => Math.floor(Date.now() % 2176782336 ^ (Math.random() * 2176782336))
+  .toString(36)
+  .toUpperCase()
+  .replace("-", "")
+  .padStart(6, "0");
 const feet = (m: number): number => m / 0.3048;
 
 interface ActiveShot {
@@ -186,6 +220,17 @@ export class Game {
   private clock = 0;
   private dirty = true;
   private board: BoardEntry[] = loadBoard();
+  private vault: VaultEntry[] = loadVault();
+  /** The generated course being played, or null for the built-in demo course. */
+  private course: GeneratedCourse | null = null;
+  /** The holes of the current round, in order: which loop and which hole within it. */
+  private roundHoles: { loop: number; hole: number }[] = [{ loop: 0, hole: 0 }];
+  private roundPars: number[] = [];
+  private menu: MenuState | null = null;
+  private titleAwake = false;
+  private afterInitials: "lobby" | "card" | "vault" = "lobby";
+  private generation: { steps: Generator<unknown, GeneratedCourse, void>; seed: string; biome: BiomeId | undefined } | null = null;
+  private generatingText = "";
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -215,10 +260,8 @@ export class Game {
     this.canvas.addEventListener("pointerup", this.onPointerUp);
     this.canvas.addEventListener("pointercancel", this.onPointerUp);
     this.canvas.addEventListener("contextmenu", this.onContextMenu);
-    this.phase = "title";
-    this.view.setBall(0, 0, 0, false);
     this.view.start(this.frame);
-    this.publish();
+    this.openMenu("title");
   }
 
   dispose(): void {
@@ -237,7 +280,7 @@ export class Game {
   // --- Derived values ----------------------------------------------------------
 
   private get hole(): HoleData {
-    return this.terrain.course.holes[this.holeIndex]!;
+    return this.terrain.course.holes[this.roundHoles[this.holeIndex]?.hole ?? 0]!;
   }
   private get club(): Club {
     return CLUBS[this.clubIndex]!;
@@ -262,10 +305,157 @@ export class Game {
 
   // --- Flow ----------------------------------------------------------------------
 
-  private toInitials(): void {
+  // --- Menus ----------------------------------------------------------------------
+
+  private openMenu(id: MenuId): void {
+    const course = this.course;
+    let menu: MenuState;
+    if (id === "title") {
+      menu = { id, title: "", subtitle: "", index: 0, items: ["ARCADE PLAY", "MULTIPLAYER", "MY CAREER", "COURSE VAULT", "OPTIONS"].map((label) => ({ label })) };
+    } else if (id === "lobby") {
+      menu = {
+        id,
+        title: "ARCADE PLAY",
+        subtitle: `${this.initials} · ${nickname(this.career)}`,
+        index: 0,
+        items: [
+          { label: "QUICK PLAY", detail: "MANA SPRINGS · 3 HOLES" },
+          { label: "MYSTERY COURSE", detail: "GENERATE A BRAND NEW NINE" },
+          { label: "COURSE VAULT", detail: `${this.vault.length} SAVED` },
+          { label: "BACK" },
+        ],
+      };
+    } else if (id === "biome") {
+      menu = {
+        id,
+        title: "MYSTERY COURSE",
+        subtitle: "WHERE ARE WE PLAYING?",
+        index: 0,
+        items: [
+          { label: "SURPRISE ME" },
+          { label: "PARKLAND", detail: "TREES · PONDS · LIGHT BREEZE" },
+          { label: "LINKS", detail: "NO TREES · POT BUNKERS · BIG WIND" },
+          { label: "DESERT", detail: "SAND WASTE · THIN AIR · BALL FLIES" },
+          { label: "BACK" },
+        ],
+      };
+    } else if (id === "vault") {
+      menu = {
+        id,
+        title: "COURSE VAULT",
+        subtitle: this.vault.length ? "PICK A COURSE TO REPLAY" : "EMPTY · PLAY A MYSTERY COURSE FIRST",
+        index: 0,
+        items: [
+          ...this.vault.map((entry) => {
+            const best = Object.entries(entry.best)
+              .map(([length, score]) => `${length}H ${score === 0 ? "E" : score > 0 ? `+${score}` : score}`)
+              .join(" ");
+            return { label: entry.name.toUpperCase(), detail: `${entry.biome.toUpperCase()} · PAR ${entry.par} · ${entry.yards} YDS${best ? ` · BEST ${best}` : ""}` };
+          }),
+          { label: "BACK" },
+        ],
+      };
+    } else {
+      const loop = (i: number): string => (course ? `PAR ${course.loops[i]?.par} · ${Math.round((course.loops[i]?.length ?? 0) / YARD)} YDS` : "");
+      menu = {
+        id,
+        title: course?.name.toUpperCase() ?? "",
+        subtitle: course ? `${BIOMES[course.biome].name.toUpperCase()} · PAR ${course.par} · ${courseYards(course)} YDS · DIFFICULTY ${course.difficulty}/5` : "",
+        index: 0,
+        items: [
+          { label: "QUICK PLAY · FRONT THREE", detail: loop(0) },
+          { label: "QUICK PLAY · MIDDLE THREE", detail: loop(1) },
+          { label: "QUICK PLAY · BACK THREE", detail: loop(2) },
+          { label: "CLUB CHALLENGE · 6 HOLES", detail: "FRONT + MIDDLE" },
+          { label: "CHAMPIONSHIP · 9 HOLES", detail: "THE WHOLE COURSE" },
+          { label: "BACK" },
+        ],
+      };
+    }
+    this.menu = menu;
+    this.phase = id === "title" ? "title" : "menu";
+    this.view.setBall(0, 0, 0, false);
+    this.view.setGolfer(0, 0, 0, false);
+    this.view.setAim(0, 0, 0, 0, false, false);
+    this.publish();
+  }
+
+  private menuMove(delta: number): void {
+    const menu = this.menu;
+    if (!menu) return;
+    menu.index = (menu.index + delta + menu.items.length) % menu.items.length;
+    this.audio.blip();
+    this.publish();
+  }
+
+  /** Choose a menu item (by keyboard on the highlighted one, or by clicking any). */
+  menuActivate(index?: number): void {
+    const menu = this.menu;
+    if (!menu || (this.phase !== "menu" && this.phase !== "title")) return;
+    if (this.phase === "title" && !this.titleAwake) return this.wakeTitle();
+    const i = index ?? menu.index;
+    menu.index = i;
+    const last = i === menu.items.length - 1;
+    this.audio.select();
+    switch (menu.id) {
+      case "title":
+        if (i === 0) this.needInitials("lobby");
+        else if (i === 1) this.say("MULTIPLAYER ARRIVES WITH DYNASTY MODE", "neutral", false);
+        else if (i === 2) this.needInitials("card");
+        else if (i === 3) this.needInitials("vault");
+        else {
+          this.audio.setMuted(!this.audio.muted);
+          this.say(this.audio.muted ? "SOUND OFF" : "SOUND ON", "neutral", false);
+        }
+        break;
+      case "lobby":
+        if (i === 0) this.startDemoRound();
+        else if (i === 1) this.openMenu("biome");
+        else if (i === 2) this.openMenu("vault");
+        else this.openMenu("title");
+        break;
+      case "biome":
+        if (last) this.openMenu("lobby");
+        else this.beginGeneration(newSeed(), ([undefined, "parkland", "links", "desert"] as const)[i]);
+        break;
+      case "vault": {
+        const entry = this.vault[i];
+        if (last || !entry) this.openMenu("lobby");
+        else this.beginGeneration(entry.seed, entry.biome);
+        break;
+      }
+      case "course":
+        if (last || !this.course) this.openMenu("lobby");
+        else {
+          const loops = i < 3 ? [i] : i === 3 ? [0, 1] : [0, 1, 2];
+          this.startRound(loops.flatMap((loop) => [0, 1, 2].map((hole) => ({ loop, hole }))));
+        }
+        break;
+      default:
+        break;
+    }
+    this.publish();
+  }
+
+  private menuBack(): void {
+    const id = this.menu?.id;
+    if (id === "lobby") this.openMenu("title");
+    else if (id === "biome" || id === "vault" || id === "course") this.openMenu("lobby");
+  }
+
+  private wakeTitle(): void {
     this.audio.unlock();
     this.audio.start();
+    this.titleAwake = true;
+    this.publish();
+  }
+
+  /** Go on to `next`, asking for initials first if we do not have them yet. */
+  private needInitials(next: "lobby" | "card" | "vault"): void {
+    this.afterInitials = next;
+    if (this.initials.length === 3) return this.afterCard(next === "card");
     this.initials = "";
+    this.menu = null;
     this.phase = "initials";
     this.publish();
   }
@@ -274,29 +464,110 @@ export class Game {
     while (this.initials.length < 3) this.initials += "A";
     this.career = loadCareer(this.initials);
     this.audio.select();
+    this.menu = null;
     this.phase = "card";
     this.publish();
   }
 
-  private startRound(): void {
+  /** Leave the player card (or skip it) for wherever the player was heading. */
+  private afterCard(showCard = false): void {
+    if (showCard) return this.toCard();
+    this.openMenu(this.afterInitials === "vault" ? "vault" : "lobby");
+  }
+
+  // --- Course generation -------------------------------------------------------------
+
+  private beginGeneration(seed: string, biome: BiomeId | undefined): void {
+    this.generation = { steps: generateCourseSteps(seed, biome), seed, biome };
+    this.generatingText = "SURVEYING THE LAND";
+    this.menu = null;
+    this.phase = "generating";
+    this.publish();
+  }
+
+  /** Runs the generator a slice at a time so the screen keeps updating. */
+  private updateGeneration(): void {
+    const job = this.generation;
+    if (!job) return;
+    const started = performance.now();
+    while (performance.now() - started < 24) {
+      let next: IteratorResult<unknown, GeneratedCourse>;
+      try {
+        next = job.steps.next();
+      } catch (error) {
+        this.generation = null;
+        this.say("THAT LAND WOULD NOT TAKE A COURSE. TRY AGAIN.", "bad", false);
+        console.warn(error);
+        this.openMenu("biome");
+        return;
+      }
+      if (next.done) {
+        this.generation = null;
+        this.finishGeneration(next.value);
+        return;
+      }
+      const step = next.value as { loop: number; attempt: number; stage: string };
+      const verb = step.stage === "routing" ? "ROUTING" : step.stage === "shaping" ? "SHAPING" : step.stage === "testing" ? "TEST-PLAYING" : "ACCEPTED";
+      this.generatingText = `${verb} ${["FRONT", "MIDDLE", "BACK"][step.loop]} THREE · DRAFT ${step.attempt + 1}`;
+      this.dirty = true;
+      if (step.stage !== "routing") break; // the slow stages get a frame each
+    }
+  }
+
+  private finishGeneration(course: GeneratedCourse): void {
+    this.course = course;
+    const existing = this.vault.find((e) => e.seed === course.seed && e.biome === course.biome);
+    if (!existing) {
+      this.vault = [
+        { seed: course.seed, biome: course.biome, name: course.name, par: course.par, yards: courseYards(course), difficulty: course.difficulty, generatorVersion: GENERATOR_VERSION, created: Date.now(), best: {} },
+        ...this.vault,
+      ];
+      saveVault(this.vault);
+    }
+    this.useTerrain(buildLoop(course, 0));
+    this.audio.fanfare(1);
+    this.openMenu("course");
+  }
+
+  private useTerrain(terrain: Terrain): void {
+    if (terrain === this.terrain) return;
+    this.terrain = terrain;
+    this.view.setCourse(terrain);
+  }
+
+  // --- Rounds ---------------------------------------------------------------------------
+
+  private startDemoRound(): void {
+    this.course = null;
+    this.useTerrain(demoCourse());
+    this.startRound([0, 1, 2].map((hole) => ({ loop: 0, hole })));
+  }
+
+  private startRound(holes: { loop: number; hole: number }[]): void {
     this.audio.unlock();
     this.audio.start();
+    this.menu = null;
     this.roundNumber += 1;
     this.roundRng = Rng.fromString(`round-${this.initials}-${this.career.rounds}-${this.roundNumber}`);
-    this.scores = this.terrain.course.holes.map(() => null);
+    this.roundHoles = holes;
+    const course = this.course;
+    this.roundPars = holes.map(({ loop, hole }) => (course ? (course.loops[loop]?.spec.holes[hole]?.par ?? 4) : (this.terrain.course.holes[hole]?.par ?? 4)));
+    this.scores = holes.map(() => null);
     this.roundPutts = 0;
     this.beginHole(0);
   }
 
   private beginHole(index: number): void {
     this.holeIndex = index;
+    if (this.course) this.useTerrain(buildLoop(this.course, this.roundHoles[index]?.loop ?? 0));
     this.holeState = startHole(this.hole);
     this.greenHitThisHole = false;
     const windRng = this.roundRng.stream(`wind-${index}`);
-    this.windMph = Math.round(windRng.range(0, 14));
+    const biome = BIOMES[this.terrain.course.biome as BiomeId] ?? BIOMES.parkland;
+    this.windMph = Math.round(windRng.range(biome.wind[0], biome.wind[1]));
     this.windBearing = windRng.range(0, 360);
     const speed = this.windMph * units.MPH;
-    this.env = { airDensity: 1.225, windX: speed * Math.sin(this.windBearing * DEG), windZ: -speed * Math.cos(this.windBearing * DEG) };
+    this.env = { airDensity: biome.airDensity, windX: speed * Math.sin(this.windBearing * DEG), windZ: -speed * Math.cos(this.windBearing * DEG) };
     this.ticker = null;
     // Anything still queued about the last hole is stale now, except momentum news.
     for (let i = this.calloutQueue.length - 1; i >= 0; i--) {
@@ -676,11 +947,11 @@ export class Game {
   private advance(): void {
     if (this.phase !== "holeOut") return;
     this.audio.select();
-    if (this.holeIndex < this.terrain.course.holes.length - 1) {
+    if (this.holeIndex < this.roundHoles.length - 1) {
       this.beginHole(this.holeIndex + 1);
       return;
     }
-    const total = this.scores.reduce<number>((sum, s, i) => sum + ((s ?? 0) - (this.terrain.course.holes[i]?.par ?? 0)), 0);
+    const total = this.scores.reduce<number>((sum, s, i) => sum + ((s ?? 0) - (this.roundPars[i] ?? 0)), 0);
     const c = this.career;
     c.rounds += 1;
     if (c.bestRoundToPar === null || total < c.bestRoundToPar) c.bestRoundToPar = total;
@@ -688,7 +959,17 @@ export class Game {
     this.phase = "summary";
     this.calloutQueue.length = 0;
     this.callout = null;
-    this.registerOnBoard(total);
+    if (this.course) {
+      // Record the best score for this round length against the course in the vault.
+      const entry = this.vault.find((e) => e.seed === this.course?.seed && e.biome === this.course?.biome);
+      const key = String(this.roundHoles.length);
+      if (entry && (entry.best[key] === undefined || total < entry.best[key])) {
+        entry.best[key] = total;
+        saveVault(this.vault);
+      }
+    } else {
+      this.registerOnBoard(total);
+    }
     this.view.setBall(0, 0, 0, false);
     this.view.setGolfer(0, 0, 0, false);
     this.publish();
@@ -762,11 +1043,20 @@ export class Game {
 
     switch (this.phase) {
       case "title":
-        if (confirm) this.toInitials();
+      case "menu":
+        if (event.repeat) break;
+        if (this.phase === "title" && !this.titleAwake) this.wakeTitle();
+        else if (key === "ArrowUp" || key === "w") this.menuMove(-1);
+        else if (key === "ArrowDown" || key === "s") this.menuMove(1);
+        else if (confirm) this.menuActivate();
+        else if (key === "Escape" || key === "Backspace") this.menuBack();
         break;
       case "card":
+        if (confirm && !event.repeat) this.afterCard();
+        else if (key === "Escape") this.openMenu("title");
+        break;
       case "summary":
-        if (confirm && !event.repeat) this.startRound();
+        if (confirm && !event.repeat) this.openMenu(this.course ? "course" : "lobby");
         break;
       case "intro":
         if (confirm && !event.repeat) this.introTime = 99;
@@ -840,14 +1130,16 @@ export class Game {
     if (event.button !== 0) return;
     switch (this.phase) {
       case "title":
-        this.toInitials();
+        if (!this.titleAwake) this.wakeTitle();
         break;
       case "initials":
         if (this.initials.length > 0) this.toCard();
         break;
       case "card":
+        this.afterCard();
+        break;
       case "summary":
-        this.startRound();
+        this.openMenu(this.course ? "course" : "lobby");
         break;
       case "intro":
         this.introTime = 99;
@@ -946,14 +1238,23 @@ export class Game {
         this.updateHoleOut(dt);
         glide = 2;
         break;
+      case "generating":
+        this.updateGeneration();
+        if (this.phase !== "generating") break;
+      // falls through
       case "title":
       case "initials":
       case "card":
-      case "summary":
+      case "menu":
+      case "summary": {
+        // Attract mode: a slow orbit of whichever course is loaded.
         this.orbit += dt * 0.07;
-        this.view.setCamera(300 + Math.sin(this.orbit) * 380, 150, 350 + Math.cos(this.orbit) * 380, 300, 0, 350);
+        const c = this.view.center;
+        const r = this.view.span * 0.6;
+        this.view.setCamera(c.x + Math.sin(this.orbit) * r, 150, c.z + Math.cos(this.orbit) * r, c.x, 0, c.z);
         glide = 1.2;
         break;
+      }
       default:
         break;
     }
@@ -1160,6 +1461,7 @@ export class Game {
   private snapshot(): HudState {
     const ready = this.terrain !== undefined && this.holeState !== undefined;
     const holes = this.terrain?.course.holes ?? [];
+    void holes;
     const hole = ready ? this.hole : undefined;
     const club = this.club;
     const toPinM = ready && hole ? distance(this.ball, hole.pin) : 0;
@@ -1177,7 +1479,7 @@ export class Game {
         : `${Math.round(back * 100)}% · ~${yards(fullCarry(club) * Math.pow(back, 1.35)).toFixed(0)} YDS`;
     let total = 0;
     this.scores.forEach((s, i) => {
-      if (s !== null) total += s - (holes[i]?.par ?? 0);
+      if (s !== null) total += s - (this.roundPars[i] ?? 0);
     });
     return {
       phase: this.phase,
@@ -1188,14 +1490,14 @@ export class Game {
       nickname: nickname(this.career),
       attributes: attributes(this.career),
       career: { ...this.career },
-      courseName: this.terrain?.course.name ?? "",
+      courseName: this.course?.name ?? this.terrain?.course.name ?? "",
       roundNumber: this.roundNumber,
       holeNumber: this.holeIndex + 1,
-      holeCount: holes.length,
+      holeCount: this.roundHoles.length,
       par: hole?.par ?? 0,
       holeYards: hole ? Math.round(yards(hole.length)) : 0,
       strokes: ready ? this.holeState.strokes : 0,
-      pars: holes.map((h) => h.par),
+      pars: [...this.roundPars],
       scores: [...this.scores],
       totalToPar: total,
       clubName: club.name,
@@ -1230,6 +1532,10 @@ export class Game {
       holeOutDetail: this.holeOut.detail,
       holeOutTone: this.holeOut.tone,
       board: this.board,
+      menu: this.menu ? { ...this.menu } : null,
+      titleAwake: this.titleAwake,
+      generating: this.generatingText,
+      biomeName: BIOMES[this.terrain?.course.biome as BiomeId]?.name.toUpperCase() ?? "",
     };
   }
 
@@ -1246,7 +1552,26 @@ export class Game {
     start: (initials: string): void => {
       this.initials = initials.toUpperCase().slice(0, 3);
       this.toCard();
-      this.startRound();
+      this.startDemoRound();
+      this.introTime = 99;
+    },
+    /** Generate a course in one go and open its menu. */
+    generate: (seed: string, biome?: BiomeId): void => {
+      if (this.initials.length < 3) this.initials = "TMS";
+      this.career = loadCareer(this.initials);
+      const steps = generateCourseSteps(seed, biome);
+      for (;;) {
+        const next = steps.next();
+        if (next.done) {
+          this.finishGeneration(next.value);
+          break;
+        }
+      }
+    },
+    /** Start a round on the generated course: 3, 6 or 9 holes. */
+    playCourse: (holes: number): void => {
+      const loops = holes <= 3 ? [0] : holes <= 6 ? [0, 1] : [0, 1, 2];
+      this.startRound(loops.flatMap((loop) => [0, 1, 2].map((hole) => ({ loop, hole }))));
       this.introTime = 99;
     },
     /** Let the scripted golfer play the next stroke. */

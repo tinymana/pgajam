@@ -63,74 +63,194 @@ class Sprite {
   }
 }
 
-/** Three-tone dithered fill: light from the upper left. */
-function shade(x: number, y: number, light: number, tones: readonly [RGB, RGB, RGB]): RGB {
-  const t = light + (bayer(x, y) - 0.5) * 0.45;
-  return t > 0.62 ? tones[2] : t > 0.3 ? tones[1] : tones[0];
+/** Dithered fill across any number of tones, dark to light. Light comes from the upper left. */
+function shade(x: number, y: number, light: number, tones: readonly RGB[]): RGB {
+  const t = Math.min(0.999, Math.max(0, light + (bayer(x, y) - 0.5) * (0.9 / tones.length)));
+  return tones[Math.floor(t * tones.length)] ?? tones[0]!;
 }
 
-const LEAF_TONES: readonly (readonly [RGB, RGB, RGB])[] = [
+const OUTLINE: RGB = [18, 30, 22];
+
+/** Natural foliage ramps, dark to light: deciduous, conifer, olive scrub. */
+const LEAVES: readonly (readonly RGB[])[] = [
   [
-    [14, 74, 38],
-    [30, 122, 48],
-    [86, 184, 64],
+    [22, 48, 28],
+    [34, 72, 36],
+    [52, 98, 44],
+    [80, 128, 56],
+    [118, 158, 76],
   ],
   [
-    [18, 86, 60],
-    [28, 132, 78],
-    [70, 190, 110],
+    [16, 40, 34],
+    [24, 60, 44],
+    [36, 84, 54],
+    [56, 108, 66],
+    [88, 136, 84],
+  ],
+  [
+    [50, 58, 30],
+    [74, 84, 40],
+    [102, 112, 54],
+    [134, 142, 74],
+    [168, 172, 100],
   ],
 ];
-const TRUNK: readonly [RGB, RGB, RGB] = [
-  [70, 40, 22],
-  [112, 68, 34],
-  [150, 98, 52],
+const BARK: readonly RGB[] = [
+  [46, 32, 22],
+  [74, 52, 34],
+  [104, 76, 50],
+  [136, 104, 72],
 ];
 
-/** A round-crowned tree: clustered blobs of foliage on a trunk. */
+/** A broad-crowned tree: an irregular canopy of overlapping clumps on a forked trunk. */
 export function drawOakSprite(seed: number): HTMLCanvasElement {
-  const s = new Sprite(48, 64);
-  const rand = lcg(seed);
-  for (let y = 40; y < 63; y++) for (let x = 21; x < 27; x++) s.set(x, y, shade(x, y, (x - 20) / 7, TRUNK));
-  const blobs: [number, number, number][] = [[24, 22, 15]];
-  for (let i = 0; i < 6; i++) blobs.push([12 + rand() * 24, 12 + rand() * 24, 7 + rand() * 6]);
-  const tones = LEAF_TONES[seed % LEAF_TONES.length]!;
-  for (let y = 1; y < 50; y++) {
-    for (let x = 1; x < 47; x++) {
-      let best = -1;
-      for (const [bx, by, br] of blobs) {
-        const d = Math.hypot(x - bx, y - by) / br;
-        if (d < 1) best = Math.max(best, 1 - d);
+  const s = new Sprite(64, 80);
+  const rand = lcg(seed * 7919 + 13);
+  for (let y = 46; y < 79; y++) {
+    const w = y > 72 ? 5 : 3;
+    for (let x = 32 - w; x < 32 + w; x++) s.set(x, y, shade(x, y, (x - 28) / 9, BARK));
+  }
+  const clumps: [number, number, number][] = [[32, 26, 17]];
+  for (let i = 0; i < 9; i++) clumps.push([14 + rand() * 36, 12 + rand() * 30, 7 + rand() * 7]);
+  const tones = LEAVES[seed % 2 === 0 ? 0 : 1]!;
+  for (let y = 1; y < 58; y++) {
+    for (let x = 1; x < 63; x++) {
+      let depth = -1;
+      let lift = 0;
+      for (const [cx, cy, r] of clumps) {
+        const d = Math.hypot(x - cx, (y - cy) * 1.08) / r;
+        if (d < 1 && 1 - d > depth) {
+          depth = 1 - d;
+          lift = (cy - y) / r; // top of a clump catches the light
+        }
       }
-      if (best < 0) continue;
-      const light = 0.55 - (x - 24) / 60 - (y - 22) / 44 + best * 0.25;
+      if (depth < 0) continue;
+      if (depth < 0.12 && rand() < 0.35) continue; // ragged edge
+      const light = 0.42 + lift * 0.3 - (x - 32) / 90 - (y - 26) / 80 + depth * 0.12;
       s.set(x, y, shade(x, y, light, tones));
     }
   }
-  s.outline();
+  s.outline(OUTLINE);
   return s.toCanvas();
 }
 
-/** A conifer: stacked triangular tiers. */
+/** A conifer: drooping tiers that narrow to a point. */
 export function drawPineSprite(seed: number): HTMLCanvasElement {
-  const s = new Sprite(48, 64);
-  for (let y = 52; y < 63; y++) for (let x = 22; x < 26; x++) s.set(x, y, shade(x, y, (x - 21) / 5, TRUNK));
-  const tones = LEAF_TONES[(seed + 1) % LEAF_TONES.length]!;
-  const tiers: [number, number, number][] = [
-    [2, 22, 9],
-    [14, 36, 14],
-    [28, 54, 19],
-  ];
-  for (const [top, bottom, half] of tiers) {
-    for (let y = top; y < bottom; y++) {
-      const w = Math.round(((y - top) / (bottom - top)) * half) + 1;
-      for (let x = 24 - w; x < 24 + w; x++) {
-        const light = 0.5 - (x - 24) / (half * 1.6) - ((y - top) / (bottom - top)) * 0.35;
+  const s = new Sprite(64, 80);
+  const rand = lcg(seed * 104729 + 7);
+  for (let y = 66; y < 79; y++) for (let x = 30; x < 34; x++) s.set(x, y, shade(x, y, (x - 29) / 5, BARK));
+  const tones = LEAVES[1]!;
+  const tiers = 6;
+  for (let tier = 0; tier < tiers; tier++) {
+    const top = 2 + tier * 10;
+    const bottom = top + 18;
+    const half = 6 + tier * 3.6;
+    for (let y = top; y < bottom && y < 70; y++) {
+      const f = (y - top) / (bottom - top);
+      const w = Math.round(f * half + (rand() - 0.5) * 2) + 1;
+      for (let x = 32 - w; x < 32 + w; x++) {
+        const light = 0.5 - (x - 32) / (half * 2.2) - f * 0.45 + (tier % 2) * 0.05;
         s.set(x, y, shade(x, y, light, tones));
       }
     }
   }
-  s.outline();
+  s.outline(OUTLINE);
+  return s.toCanvas();
+}
+
+/** A saguaro-style cactus with one or two arms. */
+export function drawCactusSprite(seed: number): HTMLCanvasElement {
+  const s = new Sprite(64, 80);
+  const rand = lcg(seed * 31337 + 3);
+  const tones: readonly RGB[] = [
+    [30, 62, 40],
+    [44, 88, 54],
+    [64, 116, 68],
+    [98, 148, 90],
+  ];
+  const column = (cx: number, top: number, bottom: number, w: number): void => {
+    for (let y = top; y < bottom; y++) {
+      const round = y < top + w ? Math.round(w - Math.sqrt(Math.max(0, w * w - (y - top - w) * (y - top - w)))) : 0;
+      for (let x = cx - w + round; x < cx + w - round; x++) {
+        const rib = (x - cx + 20) % 3 === 0 ? -0.18 : 0;
+        s.set(x, y, shade(x, y, 0.55 - (x - cx) / (w * 2.4) + rib, tones));
+      }
+    }
+  };
+  column(32, 10, 79, 6);
+  const arms = 1 + Math.floor(rand() * 2);
+  for (let i = 0; i < arms; i++) {
+    const side = i === 0 ? -1 : 1;
+    const elbow = 38 + Math.floor(rand() * 14);
+    const reach = 13 + Math.floor(rand() * 4);
+    for (let x = 0; x < reach; x++) for (let y = elbow; y < elbow + 7; y++) s.set(32 + side * (6 + x), y, shade(32 + side * x, y, 0.45, tones));
+    column(32 + side * (6 + reach), elbow - 16 - Math.floor(rand() * 8), elbow + 7, 4);
+  }
+  s.outline(OUTLINE);
+  return s.toCanvas();
+}
+
+/** Low desert scrub, or a boulder. */
+export function drawScrubSprite(seed: number, rock: boolean): HTMLCanvasElement {
+  const s = new Sprite(64, 80);
+  const rand = lcg(seed * 2749 + 5);
+  const tones: readonly RGB[] = rock
+    ? [
+        [96, 62, 44],
+        [136, 90, 62],
+        [176, 122, 86],
+        [208, 158, 116],
+      ]
+    : LEAVES[2]!;
+  const clumps: [number, number, number][] = [];
+  for (let i = 0; i < (rock ? 3 : 7); i++) clumps.push([16 + rand() * 32, 56 + rand() * 14, (rock ? 12 : 7) + rand() * 7]);
+  for (let y = 36; y < 79; y++) {
+    for (let x = 1; x < 63; x++) {
+      let depth = -1;
+      let lift = 0;
+      for (const [cx, cy, r] of clumps) {
+        const d = Math.hypot(x - cx, y - cy) / r;
+        if (d < 1 && 1 - d > depth) {
+          depth = 1 - d;
+          lift = (cy - y) / r;
+        }
+      }
+      if (depth < 0) continue;
+      if (!rock && depth < 0.15 && rand() < 0.4) continue;
+      s.set(x, y, shade(x, y, 0.45 + lift * 0.35 - (x - 32) / 100, tones));
+    }
+  }
+  s.outline(rock ? [40, 24, 18] : OUTLINE);
+  return s.toCanvas();
+}
+
+/** A puffy cumulus cloud, flat-bottomed, lit from above. */
+export function drawCloudSprite(seed: number): HTMLCanvasElement {
+  const s = new Sprite(96, 40);
+  const rand = lcg(seed * 977 + 1);
+  const tones: readonly RGB[] = [
+    [176, 190, 214],
+    [206, 216, 232],
+    [232, 238, 246],
+    [255, 255, 255],
+  ];
+  const puffs: [number, number, number][] = [];
+  for (let i = 0; i < 8; i++) puffs.push([14 + rand() * 68, 20 + rand() * 8, 7 + rand() * 9]);
+  for (let y = 1; y < 34; y++) {
+    for (let x = 1; x < 95; x++) {
+      let depth = -1;
+      let lift = 0;
+      for (const [cx, cy, r] of puffs) {
+        const d = Math.hypot(x - cx, (y - cy) * 1.25) / r;
+        if (d < 1 && 1 - d > depth) {
+          depth = 1 - d;
+          lift = (cy - y) / r;
+        }
+      }
+      if (depth < 0 || y > 30) continue;
+      s.set(x, y, shade(x, y, 0.5 + lift * 0.5, tones));
+    }
+  }
   return s.toCanvas();
 }
 
@@ -165,68 +285,92 @@ const HAIR: RGB[] = [
  */
 export function drawCrowdStrip(): HTMLCanvasElement {
   const people = 16;
-  const pw = 8;
-  const fh = 24;
+  const pw = 12;
+  const fh = 36;
   const s = new Sprite(people * pw, fh * 2);
   const rand = lcg(77);
+  const tone = (c: RGB, k: number): RGB => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
   for (let p = 0; p < people; p++) {
     const shirt = SHIRTS[Math.floor(rand() * SHIRTS.length)]!;
     const skin = SKINS[Math.floor(rand() * SKINS.length)]!;
     const hair = HAIR[Math.floor(rand() * HAIR.length)]!;
-    const dark: RGB = [shirt[0] * 0.6, shirt[1] * 0.6, shirt[2] * 0.6];
-    const tall = Math.floor(rand() * 3);
+    const hat = rand() < 0.45 ? SHIRTS[Math.floor(rand() * SHIRTS.length)]! : null;
+    const legs: RGB = rand() < 0.5 ? [52, 58, 92] : [150, 132, 96];
+    const tall = Math.floor(rand() * 4);
     for (let frame = 0; frame < 2; frame++) {
       const x = p * pw;
-      const y = frame * fh + 5 - tall + (frame === 1 ? -1 : 0);
-      // head
-      s.rect(x + 2, y + 1, 4, 4, skin);
-      s.rect(x + 2, y, 4, 2, hair);
+      const y = frame * fh + 7 - tall + (frame === 1 ? -2 : 0);
+      const foot = frame * fh + fh;
+      // head, lit from the left
+      s.rect(x + 4, y, 5, 6, skin);
+      s.rect(x + 7, y + 1, 2, 5, tone(skin, 0.78));
+      s.rect(x + 4, y, 5, 2, hat ?? hair);
+      if (hat) s.rect(x + 3, y + 2, 7, 1, tone(hat, 0.7));
       // torso
-      s.rect(x + 1, y + 5, 6, 8, shirt);
-      s.rect(x + 5, y + 5, 2, 8, dark);
-      // arms: down at the sides, or thrown up
+      s.rect(x + 2, y + 6, 8, 11, shirt);
+      s.rect(x + 7, y + 6, 3, 11, tone(shirt, 0.68));
+      s.rect(x + 2, y + 6, 2, 11, tone(shirt, 1.18));
+      // arms
       if (frame === 0) {
-        s.rect(x, y + 6, 1, 5, shirt);
-        s.rect(x + 7, y + 6, 1, 5, dark);
+        s.rect(x + 1, y + 7, 2, 8, tone(shirt, 0.9));
+        s.rect(x + 9, y + 7, 2, 8, tone(shirt, 0.6));
+        s.rect(x + 1, y + 15, 2, 2, skin);
+        s.rect(x + 9, y + 15, 2, 2, tone(skin, 0.78));
       } else {
-        s.rect(x, y, 1, 6, skin);
-        s.rect(x + 7, y, 1, 6, skin);
+        s.rect(x + 1, y - 3, 2, 10, skin);
+        s.rect(x + 9, y - 3, 2, 10, tone(skin, 0.78));
       }
-      // legs down to the bottom of the frame
-      s.rect(x + 1, y + 13, 6, frame * fh + fh - (y + 13), [36, 40, 70]);
+      // legs
+      s.rect(x + 3, y + 17, 6, foot - (y + 17), legs);
+      s.rect(x + 6, y + 17, 3, foot - (y + 17), tone(legs, 0.7));
     }
   }
-  s.outline();
+  s.outline([14, 14, 22]);
   return s.toCanvas();
 }
 
-/** Distant ridges and treeline, as a tiling silhouette for the horizon. */
-export function drawHorizonStrip(): HTMLCanvasElement {
+export interface HorizonStyle {
+  /** Far range: shadow and lit colours. */
+  far: [RGB, RGB];
+  /** Near band (treeline, dunes or scrub): shadow and lit colours. */
+  near: [RGB, RGB];
+  /** How tall the far range stands, 0–1, and how jagged it is. */
+  farHeight: number;
+  farPeaks: number;
+  nearHeight: number;
+  /** Flat-topped mesas instead of peaks. */
+  mesas: boolean;
+}
+
+/** Distant ridges and a nearer band, as a tiling silhouette for the horizon. */
+export function drawHorizonStrip(style: HorizonStyle): HTMLCanvasElement {
   const w = 256;
   const h = 64;
   const s = new Sprite(w, h);
   const rand = lcg(4242);
-  const ridge = (count: number, base: number, amp: number): number[] => {
+  const ridge = (count: number, base: number, amp: number, flat: boolean): number[] => {
     const pts = Array.from({ length: count + 1 }, () => rand());
     pts[count] = pts[0]!; // tile seamlessly
     return Array.from({ length: w }, (_, x) => {
       const f = (x / w) * count;
       const i = Math.floor(f);
-      const t = f - i;
+      let t = f - i;
+      if (flat) t = t < 0.35 ? 0 : t > 0.65 ? 1 : (t - 0.35) / 0.3; // plateaus with steep sides
       const e = t * t * (3 - 2 * t);
       return base - ((pts[i] ?? 0) + ((pts[i + 1] ?? 0) - (pts[i] ?? 0)) * e) * amp;
     });
   };
-  const far = ridge(5, 40, 34);
-  const near = ridge(11, 54, 16);
+  const far = ridge(style.farPeaks, 44, 40 * style.farHeight, style.mesas);
+  const near = ridge(13, 56, 18 * style.nearHeight, false);
   for (let x = 0; x < w; x++) {
     for (let y = 0; y < h; y++) {
       if (y >= (near[x] ?? 0)) {
         const lit = bayer(x, y) < 0.3 + ((y - (near[x] ?? 0)) / 30) * 0.2;
-        s.set(x, y, lit ? [34, 112, 60] : [20, 82, 50]);
+        s.set(x, y, lit ? style.near[1] : style.near[0]);
       } else if (y >= (far[x] ?? 0)) {
         const depth = (y - (far[x] ?? 0)) / 30;
-        s.set(x, y, bayer(x, y) < 0.25 + depth * 0.5 ? [120, 150, 214] : [86, 112, 190]);
+        const slope = (far[Math.min(w - 1, x + 2)] ?? 0) - (far[x] ?? 0);
+        s.set(x, y, bayer(x, y) < 0.3 + depth * 0.35 - slope * 0.08 ? style.far[1] : style.far[0]);
       }
     }
   }

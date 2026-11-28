@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Attributes } from "../game/career";
 import type { Game, HudState } from "../game/Game";
+import titleArt from "../assets/title.jpg";
 import { drawPortrait } from "../game/pixelArt";
 import { useStore } from "../game/store";
 
@@ -50,34 +51,56 @@ function Portrait() {
   );
 }
 
-function Board({ hud }: { hud: HudState }) {
+/** Where the five menu buttons painted into the title art sit, as a percentage of its height. */
+const TITLE_BUTTON_TOPS = [72.8, 77.6, 82.5, 87.3, 92.1];
+
+/** The studio's title art, with live hotspots over the menu painted into it. */
+function Title({ hud, game }: { hud: HudState; game: Game }) {
   return (
-    <div className="board">
-      <h2 className="board__title">TODAY'S BEST · MANA SPRINGS</h2>
-      {hud.board.slice(0, 5).map((entry, i) => (
-        <div className="board__row" key={i}>
-          <span>{i + 1}</span>
-          <span>{entry.initials}</span>
-          <span>{entry.strokes}</span>
-          <span className={entry.toPar < 0 ? "under" : entry.toPar > 0 ? "over" : ""}>{toPar(entry.toPar)}</span>
-        </div>
-      ))}
+    <div className="title">
+      <div className="title__art" style={{ backgroundImage: `url(${titleArt})` }}>
+        {!hud.titleAwake && <div className="title__press" />}
+        {hud.menu?.items.map((item, i) => (
+          <button
+            key={item.label}
+            type="button"
+            aria-label={item.label}
+            className={`title__hot${hud.titleAwake && hud.menu?.index === i ? " title__hot--on" : ""}`}
+            style={{ top: `${TITLE_BUTTON_TOPS[i]}%` }}
+            onPointerDown={() => game.menuActivate(i)}
+          />
+        ))}
+      </div>
     </div>
   );
 }
 
-function Title({ hud }: { hud: HudState }) {
+function Menu({ hud, game }: { hud: HudState; game: Game }) {
+  const menu = hud.menu;
+  if (!menu) return null;
   return (
-    <div className="screen screen--title">
-      <div className="logo">
-        <span className="logo__studio">TINY MANA STUDIOS PRESENTS</span>
-        <span className="logo__main">ARCADE</span>
-        <span className="logo__main logo__main--b">GOLF</span>
-        <span className="logo__tag">REAL GOLF UNDERNEATH · OUTRAGEOUS ON TOP</span>
+    <div className="screen screen--menu">
+      <h1 className="headline">{menu.title}</h1>
+      <div className="menu__subtitle">{menu.subtitle}</div>
+      <div className={`menu${menu.items.length > 7 ? " menu--long" : ""}`}>
+        {menu.items.map((item, i) => (
+          <button key={`${i}-${item.label}`} type="button" className={`menu__item${menu.index === i ? " menu__item--on" : ""}`} onPointerDown={() => game.menuActivate(i)}>
+            <span className="menu__label">{item.label}</span>
+            {item.detail && <span className="menu__detail">{item.detail}</span>}
+          </button>
+        ))}
       </div>
-      {hud.board.length > 0 && <Board hud={hud} />}
-      <div className="blink start">PRESS START</div>
-      <div className="smallprint">ENTER / CLICK · PHASE 1 DEMO · WORKING TITLE</div>
+      <div className="smallprint">W / S TO MOVE · ENTER TO CHOOSE · ESC TO GO BACK</div>
+    </div>
+  );
+}
+
+function Generating({ hud }: { hud: HudState }) {
+  return (
+    <div className="screen screen--menu">
+      <h1 className="headline">BUILDING YOUR COURSE</h1>
+      <div className="menu__subtitle blink">{hud.generating}</div>
+      <div className="smallprint">EVERY HOLE IS ROUTED, SHAPED AND TEST-PLAYED BEFORE YOU SEE IT</div>
     </div>
   );
 }
@@ -120,7 +143,7 @@ function Card({ hud }: { hud: HudState }) {
         </div>
       </div>
       <div className="versus">
-        {hud.initials} <em>VS</em> {hud.courseName.toUpperCase()} <small>QUICK PLAY · 3 HOLES</small>
+        {hud.initials} <em>VS</em> THE COURSE <small>PRESS START TO PICK YOUR GAME</small>
       </div>
       <div className="blink start">PRESS START</div>
     </div>
@@ -134,7 +157,7 @@ function Summary({ hud }: { hud: HudState }) {
       <h1 className="headline headline--small">FINAL · {hud.courseName.toUpperCase()}</h1>
       <div className="summary">
         <div className="summary__score">
-          <table className="scorecard">
+          <table className={`scorecard${hud.pars.length > 3 ? " scorecard--long" : ""}`}>
             <tbody>
               <tr>
                 <th>HOLE</th>
@@ -173,7 +196,7 @@ function Summary({ hud }: { hud: HudState }) {
           </div>
         </div>
       </div>
-      <div className="blink start">PRESS START TO RUN IT BACK</div>
+      <div className="blink start">PRESS START</div>
     </div>
   );
 }
@@ -243,7 +266,7 @@ function Play({ hud }: { hud: HudState }) {
       </div>
       <div className="plate plate--hole">
         <span>
-          HOLE <b>{hud.holeNumber}</b>
+          HOLE <b>{hud.holeNumber}</b>/{hud.holeCount}
         </span>
         <span>
           PAR <b>{hud.par}</b>
@@ -347,7 +370,9 @@ export function Overlay({ game }: { game: Game }) {
           <div className="smallprint">{hud.error}</div>
         </div>
       )}
-      {hud.phase === "title" && <Title hud={hud} />}
+      {hud.phase === "title" && <Title hud={hud} game={game} />}
+      {hud.phase === "menu" && <Menu hud={hud} game={game} />}
+      {hud.phase === "generating" && <Generating hud={hud} />}
       {hud.phase === "initials" && <Initials hud={hud} />}
       {hud.phase === "card" && <Card hud={hud} />}
       {hud.phase === "summary" && <Summary hud={hud} />}
