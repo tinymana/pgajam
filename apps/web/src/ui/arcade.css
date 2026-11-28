@@ -269,7 +269,7 @@
 .meter__fill { left: 20%; right: 20%; bottom: 3.6%; max-height: 92.8%; background: url("../assets/ui/fill.png") bottom / 100% calc(clamp(110px, 24vh, 220px) * 0.928) no-repeat; }
 .accuracy__sweet { transition: none; }
 .accuracy__sweet--fire { background: linear-gradient(180deg, #ffe000, #ff7a00); box-shadow: 0 0 10px 2px rgba(255, 150, 0, 0.9); }
-.stamp { position: absolute; left: 50%; top: 30%; width: clamp(200px, 30vw, 420px); transform: translateX(-50%); animation: slam 0.2s steps(4) both; pointer-events: none; }
+.stamp { position: absolute; left: 0; right: 0; margin: 0 auto; top: 30%; width: clamp(200px, 30vw, 420px); animation: slam 0.2s ease-out both; pointer-events: none; }
 
 /* --- Studio UI set, second batch (art/source/ui-3d): round power gauge, alignment bar, arrow, fire badge --- */
 .gauge { position: relative; flex: none; width: clamp(96px, 11vw, 168px); aspect-ratio: 1; filter: drop-shadow(4px 5px 0 rgba(0, 0, 0, 0.45)); }

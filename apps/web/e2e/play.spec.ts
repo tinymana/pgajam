@@ -79,7 +79,7 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await page.waitForTimeout(500);
   const released = await state(page);
   expect(released.meterStage).toBe("idle");
-  expect(released.spinX).toBe(0);
+  expect(released.spinX).toBeLessThan(-0.9); // the chosen shape survives a cancelled swing
   expect(released.spinY).toBe(0);
   await page.keyboard.press("c");
   // F flies the camera down the hole; any key brings it back.

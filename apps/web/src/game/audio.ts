@@ -3,7 +3,22 @@
  * The announcer uses the browser's built-in speech as a stand-in until the
  * voice production approach is decided (D-10).
  */
+/** Recorded announcer takes, by file name without extension. Empty until the studio's recordings are added. */
+const VOICE_FILES = import.meta.glob<string>("../assets/vo/*.{mp3,ogg,wav,m4a}", { eager: true, import: "default" });
+const VOICE: Record<string, string> = {};
+for (const path of Object.keys(VOICE_FILES)) VOICE[path.slice(path.lastIndexOf("/") + 1, path.lastIndexOf("."))] = VOICE_FILES[path]!;
+
+/** The file name a line's recording goes by: lower case, words joined by hyphens, no punctuation. */
+export function voiceFile(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/'/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
 export class AudioKit {
+  private voice: HTMLAudioElement | undefined;
   muted = false;
   private ctx: AudioContext | undefined;
   private master: GainNode | undefined;
@@ -171,18 +186,21 @@ export class AudioKit {
     this.heartbeatTimer = window.setInterval(beat, 900);
   }
 
-  /** Announcer line, spoken with the browser's speech synthesis if available. */
+  /**
+   * Announcer line. Plays the recorded take for the line if there is one in
+   * assets/vo (named as in docs/script.md); otherwise the line is shown on
+   * screen only. There is no synthetic voice.
+   */
   say(text: string): void {
-    if (this.muted || !("speechSynthesis" in window)) return;
+    if (this.muted) return;
+    const url = VOICE[voiceFile(text)];
+    if (!url) return;
     try {
-      const utterance = new SpeechSynthesisUtterance(text.replace(/!/g, "! ").toLowerCase());
-      utterance.rate = 1.15;
-      utterance.pitch = 0.65;
-      utterance.volume = 1;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(utterance);
+      this.voice?.pause();
+      this.voice = new Audio(url);
+      void this.voice.play().catch(() => undefined);
     } catch {
-      // Speech is a nice-to-have.
+      // A missing or blocked clip must never stop play.
     }
   }
 
