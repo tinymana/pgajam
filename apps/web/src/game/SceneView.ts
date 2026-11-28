@@ -571,7 +571,7 @@ export class SceneView {
     for (const pose of Object.keys(POSES) as Pose[]) {
       const texture = loader.load(POSES[pose].skin);
       texture.colorSpace = THREE.SRGBColorSpace;
-      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: texture, emissive: 0x3a3a3a }));
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: texture, emissive: 0x161616 }));
       mesh.visible = false;
       mesh.frustumCulled = false;
       this.poses[pose] = mesh;
