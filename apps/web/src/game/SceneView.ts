@@ -1,5 +1,5 @@
 import { SURFACE, type Terrain } from "@pgajam/engine";
-import { color as colorNode, texture as textureNode, uv as uvNode, vec4 } from "three/tsl";
+import { cameraPosition, clamp, color as colorNode, dot, float, length, mix, normalize, positionWorld, pow, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4 } from "three/tsl";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
 import bunkerSandTile from "../assets/ground/bunkerSand.jpg";
@@ -592,16 +592,51 @@ export class SceneView {
     return [texture, cutTexture];
   }
 
+  /**
+   * Ponds. The water is shaded here rather than lit like the ground: two layers of ripples drift
+   * across each other, the surface shows more sky the flatter it is seen (so far water is bright
+   * and near water is deep), the sun glints off the ripples, and the edge lightens into shallows
+   * and a thin line of foam before fading into the bank.
+   */
   private buildWater(look: BiomeLook, group: THREE.Group): void {
-    // Its own copy of the water texture, so it can repeat at its own rate.
+    if (this.terrain.course.ponds.length === 0) return;
     const map = new THREE.TextureLoader().load(GROUND_TILES.water);
     map.colorSpace = THREE.SRGBColorSpace;
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.repeat.set(5, 5);
-    const material = new THREE.MeshPhongMaterial({ map, color: new THREE.Color(look.water).lerp(new THREE.Color(0xffffff), 0.75), specular: 0xffffff, shininess: 120, transparent: true, opacity: 0.94, depthWrite: false });
+
+    const at = positionWorld.xz;
+    const drift1 = vec2(time.mul(0.011), time.mul(0.007));
+    const drift2 = vec2(time.mul(-0.009), time.mul(0.013));
+    const a = textureNode(map, at.mul(0.055).add(drift1)).rgb;
+    const b = textureNode(map, at.mul(0.097).add(drift2)).rgb;
+    const c = textureNode(map, at.mul(0.23).add(drift1.mul(2.3))).rgb;
+    // The ripples' slope, from how the layers differ.
+    const tilt = vec2(a.r.sub(b.g).add(c.b.sub(0.5).mul(0.5)), a.g.sub(b.r).add(c.r.sub(0.5).mul(0.5))).mul(0.55);
+    const normal = normalize(vec3(tilt.x, float(1), tilt.y));
+    const view = normalize(cameraPosition.sub(positionWorld));
+    const facing = clamp(dot(view, normal), 0, 1);
+    const fresnel = pow(float(1).sub(facing), 4).mul(0.9).add(0.06);
+
+    const tint = new THREE.Color(look.water);
+    const deep = colorNode(tint.clone().multiplyScalar(0.42));
+    const shallow = colorNode(tint.clone().lerp(new THREE.Color(0x7fe8e0), 0.5));
+    const sky = colorNode(new THREE.Color(look.skyLight).lerp(new THREE.Color(look.skyTop), 0.35));
+    // How far out from the middle of the pond: 0 at the centre, about 0.9 where the water meets the bank.
+    const out = length(uvNode().sub(0.5)).mul(2);
+    const wobble = a.r.sub(0.5).mul(0.05);
+    const body = mix(deep, shallow, smoothstep(0.45, 0.9, out.add(wobble)));
+    const sun = normalize(vec3(-0.5, 1, 0.35));
+    const glint = pow(clamp(dot(normal, normalize(sun.add(view))), 0, 1), 220).mul(1.6);
+    const sparkle = smoothstep(0.62, 0.78, a.r.mul(b.g).add(c.r.mul(0.25))).mul(0.16);
+    const foam = smoothstep(0.85, 0.905, out.add(wobble.mul(1.4))).mul(0.5);
+    const colour = mix(body, sky, fresnel).add(glint).add(sparkle);
+
+    const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    material.colorNode = vec4(mix(colour, vec3(1, 1, 1), foam), 1);
+    material.opacityNode = float(1).sub(smoothstep(0.975, 1, out)).mul(0.96);
     for (const pond of this.terrain.course.ponds) {
-      const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), material);
-      mesh.scale.set(pond.rx * 1.08, 1, pond.rz * 1.08);
+      const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), material);
+      mesh.scale.set(pond.rx * 1.1, 1, pond.rz * 1.1);
       mesh.position.set(pond.x, pond.level, pond.z);
       group.add(mesh);
     }
