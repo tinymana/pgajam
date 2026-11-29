@@ -739,7 +739,7 @@ export class Game {
         swatch: entry.swatch,
         tile: entry.tile ?? null,
         rarity: entry.rarity ?? null,
-        kind: SLOTS.find((slot) => slot.id === entry.slot)?.label ?? "",
+        kind: shop ? "" : (SLOTS.find((slot) => slot.id === entry.slot)?.label ?? ""),
       })),
       index: this.lockerIndex,
       rep: this.rep,

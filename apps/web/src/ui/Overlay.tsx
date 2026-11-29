@@ -170,7 +170,7 @@ function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
   if (!locker) return null;
   const item = locker.items[locker.index];
   return (
-    <div className="locker">
+    <div className="locker" ref={(node) => node?.querySelector(".tile--on")?.scrollIntoView({ block: "nearest" })}>
       <div className="locker__head">
         <h1 className="locker__title">LOCKER ROOM</h1>
         <div className="locker__rep">
@@ -211,7 +211,8 @@ function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
             />
             {entry.rarity && (
               <span className="tile__rarity">
-                {entry.rarity.toUpperCase()} · {entry.kind}
+                {entry.rarity.toUpperCase()}
+                {entry.kind ? ` · ${entry.kind}` : ""}
               </span>
             )}
             <span className="tile__name">{entry.name}</span>
