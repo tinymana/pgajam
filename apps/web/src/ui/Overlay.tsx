@@ -231,7 +231,7 @@ function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
   return (
     <div className="locker" ref={(node) => node?.querySelector(".tile--on")?.scrollIntoView({ block: "nearest" })}>
       <div className="locker__head">
-        <h1 className="locker__title">LOCKER ROOM</h1>
+        <h1 className="locker__title">PRO SHOP</h1>
         <div className="locker__rep">
           <b>{locker.rep.toLocaleString()}</b> REP
         </div>

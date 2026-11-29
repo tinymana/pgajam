@@ -506,9 +506,9 @@ export class Game {
         index: 0,
         items: [
           { label: "QUICK PLAY", detail: "MANA SPRINGS · 3 HOLES", about: "Straight to the first tee. Three holes, a few minutes, bragging rights." },
-          { label: "MYSTERY COURSE", detail: "GENERATE A BRAND NEW NINE", about: "A nine nobody has played before, built while you watch. Pick the country or let fate decide." },
+          { label: "COURSE PORTAL", detail: "GENERATE A BRAND NEW NINE", about: "A nine nobody has played before, built while you watch. Pick the country or let fate decide." },
           { label: "COURSE VAULT", detail: `${this.vault.length} SAVED`, about: "The courses you kept. Go back and settle the score." },
-          { label: "LOCKER ROOM", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP`, about: "Spend your rep. Clothes, hats, chains, patterns, and this week's drop." },
+          { label: "PRO SHOP", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP`, about: "Spend your rep. Clothes, hats, chains, patterns, and this week's drop." },
           { label: "LEADERBOARD", detail: this.server ? "QUICK PLAY · THIS WEEK AND ALL TIME" : "NOT AVAILABLE HERE", about: "Who is top on Mana Springs. Sign in with your initials and PIN and every round you finish counts." },
           { label: "BACK" },
         ],
@@ -531,7 +531,7 @@ export class Game {
     } else if (id === "biome") {
       menu = {
         id,
-        title: "MYSTERY COURSE",
+        title: "COURSE PORTAL",
         subtitle: "WHERE ARE WE PLAYING?",
         index: 0,
         items: [
@@ -546,7 +546,7 @@ export class Game {
       menu = {
         id,
         title: "COURSE VAULT",
-        subtitle: this.vault.length ? "PICK A COURSE TO REPLAY" : "EMPTY · PLAY A MYSTERY COURSE FIRST",
+        subtitle: this.vault.length ? "PICK A COURSE TO REPLAY" : "EMPTY · STEP THROUGH THE COURSE PORTAL FIRST",
         index: 0,
         items: [
           ...this.vault.map((entry) => {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Lobby panels stand upright** (no lean) and the row is narrower, with room either side. **Renamed:** Locker Room is now **Pro Shop**, Mystery Course is now **Course Portal** (creative director).
+
 - **Online leaderboards (D-36):** every round finished while signed in goes on that course's board. The final screen shows the course's all-time top eight with your row lit; a new LEADERBOARD panel in the lobby shows Quick Play's board, this week or all time. Needs `supabase/migrations/0002_leaderboards.sql` run on the server.
 
 - **Lobby redesigned as side-by-side panels** (creative director's reference: a launch-monitor menu with tall leaning panels). Quick Play, Mystery Course, Course Vault and Locker Room are tall picture panels; the one in focus opens wide in colour with its name, details and a line about it, the others stand narrow and grey with their names running up them. A/D or the arrows move along, the mouse highlights, Back is a button underneath. On upright phones the panels stack.
