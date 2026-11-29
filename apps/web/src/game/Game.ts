@@ -61,6 +61,8 @@ export type Phase = "loading" | "title" | "initials" | "pin" | "card" | "menu" |
 export type MenuId = "title" | "lobby" | "biome" | "course" | "vault";
 export interface MenuItem {
   label: string;
+  /** A line about the item, shown on the lobby's panels. */
+  about?: string;
   detail?: string;
 }
 /** The locker's sections: this week's drop, then one per slot. */
@@ -491,10 +493,10 @@ export class Game {
         subtitle: `${this.initials} · ${this.who.nickname}`,
         index: 0,
         items: [
-          { label: "QUICK PLAY", detail: "MANA SPRINGS · 3 HOLES" },
-          { label: "MYSTERY COURSE", detail: "GENERATE A BRAND NEW NINE" },
-          { label: "COURSE VAULT", detail: `${this.vault.length} SAVED` },
-          { label: "LOCKER ROOM", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP` },
+          { label: "QUICK PLAY", detail: "MANA SPRINGS · 3 HOLES", about: "Straight to the first tee. Three holes, a few minutes, bragging rights." },
+          { label: "MYSTERY COURSE", detail: "GENERATE A BRAND NEW NINE", about: "A nine nobody has played before, built while you watch. Pick the country or let fate decide." },
+          { label: "COURSE VAULT", detail: `${this.vault.length} SAVED`, about: "The courses you kept. Go back and settle the score." },
+          { label: "LOCKER ROOM", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP`, about: "Spend your rep. Clothes, hats, chains, patterns, and this week's drop." },
           { label: "BACK" },
         ],
       };
@@ -557,6 +559,15 @@ export class Game {
     const menu = this.menu;
     if (!menu) return;
     menu.index = (menu.index + delta + menu.items.length) % menu.items.length;
+    this.audio.blip();
+    this.publish();
+  }
+
+  /** Highlight a menu item without choosing it (the pointer moving over it). */
+  menuPoint(index: number): void {
+    const menu = this.menu;
+    if (!menu || this.phase !== "menu" || menu.index === index || index < 0 || index >= menu.items.length) return;
+    menu.index = index;
     this.audio.blip();
     this.publish();
   }
@@ -1697,6 +1708,9 @@ export class Game {
         if (this.phase === "title" && !this.titleAwake) this.wakeTitle();
         else if (key === "ArrowUp" || key === "w") this.menuMove(-1);
         else if (key === "ArrowDown" || key === "s") this.menuMove(1);
+        // The lobby's panels stand side by side, so left and right move along them too.
+        else if (this.menu?.id === "lobby" && (key === "ArrowLeft" || key === "a")) this.menuMove(-1);
+        else if (this.menu?.id === "lobby" && (key === "ArrowRight" || key === "d")) this.menuMove(1);
         else if (confirm) this.menuActivate();
         else if (key === "Escape" || key === "Backspace") this.menuBack();
         break;
