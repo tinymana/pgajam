@@ -13,6 +13,6 @@ Supplied by the creative director on 28 Nov 2026. Clips were trimmed and levelle
 | hit-soft-2.mp3 | freesound_community-golf-4-94169.mp3 | 0.07–0.60 s |
 | hit-soft-3.mp3 | freesound_community-golf-9-94171.mp3 | 0.04–0.39 s |
 | putt.mp3 | freesound_community-putt-70054.mp3 | 1.20–1.80 s (the first strike) |
-| cup.mp3 | freesound_community-minigolf-putt-right-into-the-hole-96699.mp3 | 0.94–2.10 s (the drop and rattle) |
+| cup.mp3 | Golf_Ball_Falling_into_Hole_HQ_Sound_Effects.mp3 | 7.29–8.34 s (the first drop of several in the recording) |
 
-Not used: freesound_community-golf-6-94170.mp3 (two sounds in one clip).
+Not used: freesound_community-golf-6-94170.mp3 (two sounds in one clip); freesound_community-minigolf-putt-right-into-the-hole-96699.mp3 (replaced by the cup recording above).
