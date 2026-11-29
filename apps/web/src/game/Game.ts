@@ -223,7 +223,15 @@ interface ActiveShot {
   airSpin: number;
   /** When the ball first lands; in-air taps count until then. */
   landTime: number;
+  /**
+   * How this shot is filmed. Most are chased from behind. Now and then a longer shot cuts to a
+   * camera waiting down the hole ("landing"), beside the pin ("green"), or off to one side ("side").
+   */
+  cam: FlightCam;
+  /** Where that fixed camera stands, once the cut has happened. */
+  camAt: [number, number, number] | null;
 }
+export type FlightCam = "chase" | "landing" | "green" | "side";
 
 export class Game {
   readonly store: Store<HudState>;
@@ -301,6 +309,8 @@ export class Game {
   private lockerIndex = 0;
   /** A camera placed by a test, held until released. */
   private heldCamera: number[] | null = null;
+  /** A flight camera chosen by a test, used for every shot until cleared. */
+  private forcedCam: FlightCam | null = null;
   private popups: { id: number; text: string; why: string; until: number }[] = [];
   private popupId = 0;
   /** A big drive's distance, shown large for a moment. */
@@ -1126,6 +1136,8 @@ export class Game {
       ctx,
       airSpin: 0,
       landTime: result.events.find((e) => e.type === "land")?.t ?? 0,
+      cam: this.forcedCam ?? pickFlightCam(result, club.putter, seed),
+      camAt: null,
     };
     this.phase = "flight";
     this.help = false;
@@ -1928,6 +1940,39 @@ export class Game {
       const pin = this.hole.pin;
       this.view.setCamera(x - fx * 4.6 + fz * -0.5, y + 2.3, z - fz * 4.6 + fx * 0.5, (x + pin.x) / 2, y + 0.1, (z + pin.z) / 2);
       glide = 3;
+    } else if (shot.cam !== "chase" && shot.time > (shot.cam === "side" ? 0.45 : Math.max(0.9, shot.landTime * 0.42))) {
+      // A fixed camera that turns to follow the ball. It is placed once, at the moment of the cut.
+      const cut = shot.camAt === null;
+      if (shot.camAt === null) {
+        const last = r.samples.length ? this.sampleAt(r, r.stats.duration) : [x, y, z];
+        const side = hashString(`cam-side:${shot.input.aimCdeg}:${Math.round(r.stats.carry)}`) % 2 === 0 ? 1 : -1;
+        let cx: number;
+        let cz: number;
+        let lift: number;
+        if (shot.cam === "green") {
+          // Behind the pin, a little to one side, so the flag is in the picture as the ball comes in.
+          const pin = this.hole.pin;
+          cx = pin.x + fx * 10 + fz * -4 * side;
+          cz = pin.z + fz * 10 + fx * 4 * side;
+          lift = 2.4;
+        } else if (shot.cam === "landing") {
+          // Past where the ball will finish, low, looking back up the hole.
+          cx = last[0]! + fx * 16 + fz * -7 * side;
+          cz = last[2]! + fz * 16 + fx * 7 * side;
+          lift = 2.2;
+        } else {
+          // Level with the middle of the flight, well off to one side: the broadcast pan.
+          const mid = this.sampleAt(r, shot.landTime * 0.55);
+          const off = Math.min(48, Math.max(20, r.stats.carry * 0.42));
+          cx = mid[0]! + fz * -off * side;
+          cz = mid[2]! + fx * off * side;
+          lift = 7;
+        }
+        shot.camAt = [cx, this.terrain.height(cx, cz) + lift, cz];
+      }
+      const c = shot.camAt;
+      this.view.setCamera(c[0], c[1], c[2], x, y + 0.4, z, cut);
+      glide = 7;
     } else if (shot.time > 0.45) {
       const ground = this.terrain.height(x, z);
       const height = Math.max(0, y - ground);
@@ -2101,6 +2146,10 @@ export class Game {
     releaseCamera: (): void => {
       this.heldCamera = null;
     },
+    /** Film every shot with this camera (null goes back to the usual mix). */
+    flightCam: (cam: FlightCam | null): void => {
+      this.forcedCam = cam;
+    },
     /** Generate a course in one go and open its menu. */
     generate: (seed: string, biome?: BiomeId): void => {
       if (this.initials.length < 3) this.initials = "TMS";
@@ -2176,6 +2225,19 @@ function writeHanded(left: boolean): void {
   } catch {
     // Storage can be unavailable (private windows); the choice then lasts for this visit only.
   }
+}
+
+/**
+ * Which camera films a shot. Putts and short shots are always chased. Of the rest, a little under
+ * half get a fixed camera, chosen from the shot itself so the same shot is always filmed the same way.
+ */
+export function pickFlightCam(result: ShotResult, putter: boolean, seed: number): FlightCam {
+  if (putter || result.stats.carry < 55) return "chase";
+  const roll = hashString(`flight-cam:${seed}`) % 100;
+  if (roll >= 45) return "chase";
+  const onGreen = result.outcome === "holed" || result.final.surface === SURFACE.GREEN;
+  if (onGreen && result.stats.toPin < 18) return "green";
+  return roll % 2 === 0 ? "landing" : "side";
 }
 
 const LOCKER_KEY = "teejam:locker";

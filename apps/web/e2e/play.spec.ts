@@ -236,11 +236,17 @@ test("mystery courses generate and play in every biome", async ({ page, browserN
       await shot(page, `24-${biome}-pond`, 1500);
       await page.evaluate(() => window.__arcadeGolf!.releaseCamera());
     }
+    // The tee shot is filmed by one of the fixed cameras, to see what it sees.
+    await page.evaluate((cam) => window.__arcadeGolf!.flightCam(cam), biome === "links" ? ("landing" as const) : ("side" as const));
     for (let guard = 0; guard < 14; guard++) {
       const s = await state(page);
       if (s.phase === "holeOut") break;
       await page.evaluate(() => window.__arcadeGolf!.autoShot());
       await waitPhase(page, ["flight"]);
+      if (guard === 0) {
+        await shot(page, `25-${biome}-flight-camera`, 2600);
+        await page.evaluate(() => window.__arcadeGolf!.flightCam(null));
+      }
       await page.evaluate(() => window.__arcadeGolf!.settle());
       await waitPhase(page, ["aim", "holeOut"]);
     }

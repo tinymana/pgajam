@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Flight cameras:** a little under half of full shots now cut to a fixed camera instead of the chase view: one waiting down the hole looking back, one beside the pin on approaches that find the green, or a side-on pan. Putts and short shots are always chased. Presentation only.
+
 - **Ponds have natural shapes.** Every pond's bank now wanders in and out instead of tracing an ellipse. The shape is part of the engine, so the hazard, the ground and the drawn water all share one bank; the ground meets the water's surface exactly there, and a low bank holds the water in on the downhill side. Generator version is now 3 and golden hashes were regenerated: courses made from an old seed keep their routing but their ponds change shape.
 - **Water look:** the surface is the studio's water texture in two drifting layers, deeper in the middle and paler in the shallows, with a modest sky reflection and sun glints. The wide white foam ring is gone.
 
