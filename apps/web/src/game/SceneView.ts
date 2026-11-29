@@ -592,7 +592,7 @@ export class SceneView {
         const texture = new THREE.TextureLoader().load(model.skin);
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.flipY = false;
-        const made = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide }), mine.length);
+        const made = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide }), mine.length * (kind.flat ? 2 : 1));
         made.visible = false;
         void loadPoseGeometry(model.mesh, 10000).then((geometry) => {
           made.geometry = geometry;
@@ -611,6 +611,13 @@ export class SceneView {
         mesh.setMatrixAt(i, this.tmpMatrix);
         const tone = 0.82 + ((i * 53) % 36) / 100;
         mesh.setColorAt(i, this.tmpColor.setRGB(tone, tone, tone * 0.96));
+        if (model && kind.flat) {
+          // A second copy at right angles, so a thin model has body from every side.
+          q.setFromAxisAngle(up, ((i * 2.399) % (Math.PI * 2)) + Math.PI / 2);
+          this.tmpMatrix.compose(new THREE.Vector3(tree.x, ground - 0.15, tree.z), q, new THREE.Vector3(wide, height, wide));
+          mesh.setMatrixAt(mine.length + i, this.tmpMatrix);
+          mesh.setColorAt(mine.length + i, this.tmpColor);
+        }
         // The sun is to the west and a little south, so shadows fall east and north.
         const reach = wide * kind.shade;
         this.tmpMatrix.compose(new THREE.Vector3(tree.x + reach * 0.35, ground + 0.07, tree.z - reach * 0.2), q.identity(), new THREE.Vector3(reach, 1, reach * 0.8));
@@ -1398,7 +1405,8 @@ interface BiomeLook {
   /** Ground textures for rough, fairway (also tees and fringes), greens and sand. */
   ground: { rough: GroundLayer; fairway: GroundLayer; green: GroundLayer; sand: GroundLayer };
   /** Scenery models: how tall each stands relative to the course's tree heights, and how wide a shadow it throws. */
-  scenery: { shape: SceneryShape | "palm" | "sequoia"; height: number; shade: number }[];
+  /** shape: a studio model's name (a file in assets/scenery) or a stand-in built in code. flat: the model is thin from the side, so it is planted twice, crossed. */
+  scenery: { shape: string; height: number; shade: number; flat?: boolean }[];
 }
 
 const LOOKS: Record<string, BiomeLook> = {
@@ -1436,10 +1444,18 @@ const LOOKS: Record<string, BiomeLook> = {
       sand: { tile: "bunkerSand", tint: 0xffffff, metres: 4 },
     },
     scenery: [
-      { shape: "oak", height: 1.15, shade: 0.5 },
+      { shape: "oak", height: 1.15, shade: 0.55 },
       { shape: "sequoia", height: 1.9, shade: 0.3 },
-      { shape: "oak", height: 1.0, shade: 0.5 },
+      { shape: "pine", height: 1.35, shade: 0.3 },
+      { shape: "azalea", height: 0.16, shade: 0.7 },
+      { shape: "oak", height: 1.0, shade: 0.55 },
+      { shape: "willow", height: 1.05, shade: 0.5, flat: true },
+      { shape: "cypress", height: 1.25, shade: 0.12 },
+      { shape: "boxwood", height: 0.13, shade: 0.6 },
+      { shape: "pine", height: 1.15, shade: 0.3 },
       { shape: "sequoia", height: 1.5, shade: 0.3 },
+      { shape: "euonymus", height: 0.14, shade: 0.6 },
+      { shape: "hedge", height: 0.12, shade: 0.9, flat: true },
     ],
   },
   // Seaside: pale firm turf, tawny fescue, grey-blue light, the sea all around.
@@ -1470,7 +1486,7 @@ const LOOKS: Record<string, BiomeLook> = {
       green: { tile: "puttingGreen", tint: 0xffffff, metres: 3 },
       sand: { tile: "bunkerSand", tint: 0xffffff, metres: 4 },
     },
-    scenery: [{ shape: "bush", height: 0.3, shade: 0.6 }],
+    scenery: [{ shape: "linksbush", height: 0.28, shade: 0.7, flat: true }],
   },
   // Ribbons of green through red-orange sand, mesas on the horizon, hard bright light.
   desert: {
@@ -1508,10 +1524,10 @@ const LOOKS: Record<string, BiomeLook> = {
     },
     scenery: [
       { shape: "palm", height: 0.95, shade: 0.3 },
-      { shape: "cactus", height: 0.6, shade: 0.14 },
-      { shape: "bush", height: 0.22, shade: 0.6 },
+      { shape: "saguaro", height: 0.6, shade: 0.14, flat: true },
+      { shape: "linksbush", height: 0.16, shade: 0.7, flat: true },
       { shape: "rock", height: 0.2, shade: 0.7 },
-      { shape: "cactus", height: 0.45, shade: 0.14 },
+      { shape: "saguaro", height: 0.45, shade: 0.14, flat: true },
     ],
   },
 };
