@@ -51,6 +51,8 @@
 /* --- Screens -------------------------------------------------------------------------- */
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3vh, 34px); padding: 4vh 4vw; text-align: center; }
 .screen--title { background: rgba(6, 8, 40, 0.4); }
+/* Solid, so the course being set up behind it is not seen before the title screen. */
+.screen--loading { background: #05030f; }
 .screen--panel { background: linear-gradient(180deg, #060830 0 25%, #0a0c44 25% 50%, #120a50 50% 75%, #1c0848 75%); }
 
 .logo { display: flex; flex-direction: column; align-items: center; line-height: 1.05; }

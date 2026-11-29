@@ -84,6 +84,9 @@ function Portrait({ face, small = false }: { face: Face; small?: boolean }) {
 const TITLE_BUTTON_TOPS = [72.8, 77.6, 82.5, 87.3, 92.1];
 
 /** The studio's title art, with live hotspots over the menu painted into it. */
+// Fetched as soon as the page opens, so the title screen is drawn whole the moment loading ends.
+if (typeof Image !== "undefined") new Image().src = titleArt;
+
 function Title({ hud, game }: { hud: HudState; game: Game }) {
   return (
     <div className="title">
@@ -674,7 +677,7 @@ export function Overlay({ game }: { game: Game }) {
   const inPlay = hud.phase === "intro" || hud.phase === "aim" || hud.phase === "flight" || hud.phase === "holeOut";
   return (
     <div className={`overlay${hud.clutch ? " overlay--clutch" : ""}`} data-phase={hud.phase} style={{ "--title-art": `url(${titleArt})` } as React.CSSProperties}>
-      {hud.phase === "loading" && <div className="screen screen--title"><div className="blink start">LOADING</div></div>}
+      {hud.phase === "loading" && <div className="screen screen--loading"><div className="blink start">LOADING</div></div>}
       {hud.phase === "error" && (
         <div className="screen screen--panel">
           <h1 className="headline">GRAPHICS UNAVAILABLE</h1>

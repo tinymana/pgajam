@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Loading screen is solid.** The course being set up no longer shows for a moment before the title screen.
+- **Website on GitHub Pages:** the site is the front page and the game is at `/play/`.
+
 - **Accounts (D-34):** after the initials the game asks for a four-digit PIN. New initials take that PIN as theirs; known initials need the right one (five wrong tries lock them for five minutes). Rep and wardrobe are then kept on the server and follow the golfer between devices. If the server cannot be reached, Enter plays on the device only.
 
 - **Patterns on hats and shoes:** a bought pattern can now also be printed on the golf cap, bucket hat, visor, beret and tour golf shoes (they appear in HATS and SHOES once the pattern is owned). The pattern is laid over the model from three sides so it runs evenly; the model's own texture is kept only as light and dark, so panels and soles still show. Bags are left out for now because the bag models include their clubs.
