@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Sharper 3D models.** Trees, bushes and the gallery are no longer the blocky stand-ins of the studio's models.
-  - New tool `tools/simplify_model.py` reduces the studio's multi-million-triangle models by collapsing edges (meshoptimizer) and keeps their shape and texture; the old tool merged points by grid cell, which is what made foliage blocky and textures noisy. Textures are now 1024 px.
+  - New tool `tools/simplify_model.py` reduces the studio's multi-million-triangle models by collapsing edges (meshoptimizer) and keeps their shape and texture; the old tool merged points by grid cell, which is what made foliage blocky and textures noisy. Textures are now 1024 px, saved at a moderate quality so the single-page demo stays under the 20 MB it can be published at.
   - Each tree and bush has three levels of detail (about 14,000 to 28,000 triangles for trees up close, 3,500 to 6,000 in the middle distance, the old light models far away). Each spectator has two: the studio's model as supplied (about 4,000 triangles) and the old 500-triangle copy.
   - Which level is drawn depends on distance from the hole being played: scenery within 75 m of the hole's line is full detail, within 230 m middle detail; spectators within 120 m are full detail.
   - `?detail=low` on the address draws the lightest models everywhere. The automated tests use it, with one test at full detail.
