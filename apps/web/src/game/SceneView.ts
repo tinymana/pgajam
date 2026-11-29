@@ -227,6 +227,7 @@ export class SceneView {
     g.add(beyond);
     g.add(this.buildTerrain(look));
     this.buildWater(look, g);
+    this.buildPondPlants(g);
     this.buildScenery(look, g);
     this.buildClouds(look, g);
     this.buildCrowd(g);
@@ -653,6 +654,70 @@ export class SceneView {
       mesh.position.set(pond.x, pond.level, pond.z);
       group.add(mesh);
     }
+  }
+
+  /**
+   * Life at the water's edge, from the studio's models: cattails and reeds stand in clumps along
+   * each bank, and lily pads float a little way out. Where they go comes from the pond itself, so
+   * a course always looks the same.
+   */
+  private buildPondPlants(group: THREE.Group): void {
+    const ponds = this.terrain.course.ponds;
+    if (ponds.length === 0) return;
+    const up = new THREE.Vector3(0, 1, 0);
+    const q = new THREE.Quaternion();
+    const frac = (v: number): number => v - Math.floor(v);
+    const kinds: { shape: string; each: number; place: (pond: (typeof ponds)[number], p: number, k: number) => THREE.Matrix4 }[] = [
+      {
+        shape: "cattails",
+        each: 6,
+        place: (pond, p, k) => this.bankPlant(pond, (frac(p * 0.37 + Math.floor(k / 3) * 0.41) + (k % 3) * 0.012) * Math.PI * 2, 1.0 + (k % 3) * 0.02, 1.5 + frac(k * 0.61 + p * 0.2) * 0.6, k * 1.7, up, q),
+      },
+      {
+        shape: "reeds",
+        each: 6,
+        place: (pond, p, k) => this.bankPlant(pond, (frac(p * 0.37 + 0.2 + Math.floor(k / 3) * 0.47) + (k % 3) * 0.014) * Math.PI * 2, 1.01 + (k % 3) * 0.02, 1.1 + frac(k * 0.37 + p * 0.5) * 0.5, k * 2.3, up, q),
+      },
+      {
+        shape: "lily",
+        each: 4,
+        place: (pond, p, k) => {
+          const angle = frac(p * 0.53 + k * 0.29 + 0.1) * Math.PI * 2;
+          const reach = pondReach(pond, Math.cos(angle), Math.sin(angle)) * (0.55 + frac(k * 0.71) * 0.3);
+          const wide = 1.7 + frac(k * 0.43 + p * 0.3) * 0.9;
+          q.setFromAxisAngle(up, k * 1.9);
+          return this.tmpMatrix.compose(new THREE.Vector3(pond.x + Math.cos(angle) * pond.rx * reach, pond.level - 0.02, pond.z + Math.sin(angle) * pond.rz * reach), q, new THREE.Vector3(wide, wide * 0.6, wide));
+        },
+      },
+    ];
+    for (const kind of kinds) {
+      const model = SCENERY_MODELS[kind.shape];
+      if (!model) continue;
+      const texture = new THREE.TextureLoader().load(model.skin);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.flipY = false;
+      const mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide }), ponds.length * kind.each);
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      ponds.forEach((pond, p) => {
+        for (let k = 0; k < kind.each; k++) mesh.setMatrixAt(p * kind.each + k, kind.place(pond, p, k));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      void loadPoseGeometry(model.mesh, 10000).then((geometry) => {
+        mesh.geometry = geometry;
+        mesh.visible = true;
+      });
+      group.add(mesh);
+    }
+  }
+
+  /** Where a plant stands on a pond's bank: at `share` of the way out to the bank in the direction `angle`, `tall` metres high. */
+  private bankPlant(pond: { x: number; z: number; rx: number; rz: number; level: number; shape: readonly [number, number, number, number] }, angle: number, share: number, tall: number, turn: number, up: THREE.Vector3, q: THREE.Quaternion): THREE.Matrix4 {
+    const reach = pondReach(pond, Math.cos(angle), Math.sin(angle)) * share;
+    const x = pond.x + Math.cos(angle) * pond.rx * reach;
+    const z = pond.z + Math.sin(angle) * pond.rz * reach;
+    q.setFromAxisAngle(up, turn);
+    return this.tmpMatrix.compose(new THREE.Vector3(x, Math.min(this.terrain.height(x, z), pond.level + 0.1) - 0.12, z), q, new THREE.Vector3(tall, tall, tall));
   }
 
   /**

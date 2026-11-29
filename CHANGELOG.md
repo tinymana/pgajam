@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Pond plants:** the studio's cattails, reeds and water lilies. Cattails and reeds stand in clumps on each bank; lily pads float a little way out.
+
 - **Flight cameras:** a little under half of full shots now cut to a fixed camera instead of the chase view: one waiting down the hole looking back, one beside the pin on approaches that find the green, or a side-on pan. Putts and short shots are always chased. Presentation only.
 
 - **Ponds have natural shapes.** Every pond's bank now wanders in and out instead of tracing an ellipse. The shape is part of the engine, so the hazard, the ground and the drawn water all share one bank; the ground meets the water's surface exactly there, and a low bank holds the water in on the downhill side. Generator version is now 3 and golden hashes were regenerated: courses made from an old seed keep their routing but their ponds change shape.
