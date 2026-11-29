@@ -645,9 +645,9 @@ export class SceneView {
     const sun = normalize(vec3(-0.5, 1, 0.35));
     const glint = pow(clamp(dot(normal, normalize(sun.add(view))), 0, 1), 160).mul(0.9);
 
-    const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    // Solid, not see-through: a see-through surface is painted after everything else and went over the ball and its tracer.
+    const material = new THREE.MeshBasicNodeMaterial();
     material.colorNode = vec4(mix(body, sky, fresnel).add(glint), 1);
-    material.opacityNode = float(0.97);
     const SPOKES = 96;
     const OVER = 1.06;
     for (const pond of this.terrain.course.ponds) {

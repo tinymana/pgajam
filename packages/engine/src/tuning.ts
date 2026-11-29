@@ -71,6 +71,15 @@ export interface GroundTuning {
   /** Cup radius and the fastest dead-centre speed that still drops, m/s. */
   readonly cupRadius: number;
   readonly cupMaxSpeed: number;
+  /**
+   * The flagstick, which is in the hole for every shot except a putt. A ball passing within
+   * pinRadius of it (stick plus ball), below pinHeight, strikes it: it keeps pinRestitution of its
+   * speed straight back off the stick and pinKeep of its speed along and past it.
+   */
+  readonly pinRadius: number;
+  readonly pinHeight: number;
+  readonly pinRestitution: number;
+  readonly pinKeep: number;
   /** Putter: ball speed at full power, m/s. */
   readonly putterMaxSpeed: number;
   /** In-air spin: full "roll" multiplies forward speed after the first landing by 1 + landingRoll. */
@@ -129,6 +138,10 @@ export const TUNING: Tuning = {
     stopSpeed: 0.04,
     maxRollTime: 45,
     cupRadius: 0.085,
+    pinRadius: 0.05,
+    pinHeight: 2.1,
+    pinRestitution: 0.3,
+    pinKeep: 0.55,
     cupMaxSpeed: 2.2,
     putterMaxSpeed: 7,
     landingRoll: 0.9,

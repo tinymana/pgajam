@@ -259,6 +259,14 @@ export class AudioKit {
     this.noise(0.7, 1800, 0.6, 0.45, 300);
     this.tone(240, 0.3, "sine", 0.2, 60);
   }
+  /** The ball rattling the flagstick: a bright metallic ring over a dull knock. */
+  clank(): void {
+    this.tone(2350, 0.22, "triangle", 0.22, 2250);
+    this.tone(3620, 0.14, "sine", 0.12, 3500);
+    this.noise(0.03, 3000, 2, 0.3, 1800, 0, 0.002);
+    this.tone(240, 0.08, "sine", 0.25, 160);
+  }
+
   /** The ball dropping into the cup: a hollow knock on the liner, then a short rattle as it settles at the bottom. */
   cup(): void {
     if (this.sample("cup", 0.9)) return;

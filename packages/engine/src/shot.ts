@@ -29,7 +29,8 @@ export interface ShotContext {
   readonly seed: number;
 }
 
-export type ShotEventType = "launch" | "land" | "bounce" | "roll" | "water" | "ob" | "holed" | "rest";
+/** "pin": the ball struck the flagstick. */
+export type ShotEventType = "launch" | "land" | "bounce" | "roll" | "water" | "ob" | "holed" | "rest" | "pin";
 
 export interface ShotEvent {
   readonly type: ShotEventType;
@@ -131,6 +132,12 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
   let carry = 0;
   let apex = 0;
 
+  // The flagstick is in for everything but a putt, and a ball can strike it once.
+  let pinStruck = club.putter;
+  /** Set once the first flight's carry and apex are recorded. */
+  let firstFlightDone = false;
+  const pinBase = terrain.height(ctx.pin.x, ctx.pin.z);
+
   // Rolling state (horizontal velocity).
   let rvx = 0;
   let rvz = 0;
@@ -175,15 +182,77 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
     for (let bounces = 0; ; bounces++) {
       const flight = simulateFlight(launch, ctx.env, terrain.height, tuning, aim);
       const s = flight.samples;
+
+      // Flagstick: does this stretch of flight pass through it? Each pair of samples is a short
+      // straight step; the first one that enters the stick's circle, below its top, is a strike.
+      if (!pinStruck) {
+        let struck = -1;
+        let along = 0;
+        for (let i = 0; i + 7 < s.length; i += 4) {
+          const dx = s[i + 5]! - s[i + 1]!;
+          const dz = s[i + 7]! - s[i + 3]!;
+          const len2 = dx * dx + dz * dz;
+          if (len2 <= 0) continue;
+          const fx = s[i + 1]! - ctx.pin.x;
+          const fz = s[i + 3]! - ctx.pin.z;
+          const c = fx * fx + fz * fz - g.pinRadius * g.pinRadius;
+          if (c <= 0) continue; // already beside the stick: a shot played from its foot
+          const b = fx * dx + fz * dz;
+          const disc = b * b - len2 * c;
+          if (disc < 0) continue;
+          const u = (-b - Math.sqrt(disc)) / len2;
+          if (u < 0 || u > 1) continue;
+          const above = s[i + 2]! + (s[i + 6]! - s[i + 2]!) * u - pinBase;
+          if (above < 0 || above > g.pinHeight) continue;
+          struck = i;
+          along = u;
+          break;
+        }
+        if (struck >= 0) {
+          pinStruck = true;
+          for (let i = out.length === 0 ? 0 : 4; i <= struck; i += 4) out.push(t + s[i]!, s[i + 1]!, s[i + 2]!, s[i + 3]!);
+          const step = s[struck + 4]! - s[struck]!;
+          const vx = (s[struck + 5]! - s[struck + 1]!) / step;
+          const vy = (s[struck + 6]! - s[struck + 2]!) / step;
+          const vz = (s[struck + 7]! - s[struck + 3]!) / step;
+          px = s[struck + 1]! + (s[struck + 5]! - s[struck + 1]!) * along;
+          py = s[struck + 2]! + (s[struck + 6]! - s[struck + 2]!) * along;
+          pz = s[struck + 3]! + (s[struck + 7]! - s[struck + 3]!) * along;
+          t += s[struck]! + step * along;
+          out.push(t, px, py, pz);
+          event("pin");
+          if (!firstFlightDone) {
+            // The carry is as far as the ball had flown when it met the stick.
+            const cx = px - ctx.ball.x;
+            const cz = pz - ctx.ball.z;
+            carry = Math.sqrt(cx * cx + cz * cz);
+            apex = flight.stats.apex;
+            firstFlightDone = true;
+          }
+          // Off the stick: straight back at a fraction of the speed it came in with, and on past at a fraction.
+          const nx = (px - ctx.pin.x) / g.pinRadius;
+          const nz = (pz - ctx.pin.z) / g.pinRadius;
+          const into = vx * nx + vz * nz; // negative: toward the stick
+          launch = {
+            position: { x: px, y: py, z: pz },
+            velocity: { x: (vx - into * nx) * g.pinKeep - into * g.pinRestitution * nx, y: vy * g.pinKeep, z: (vz - into * nz) * g.pinKeep - into * g.pinRestitution * nz },
+            spinAxis: launch.spinAxis,
+            spinRate: launch.spinRate * 0.3,
+          };
+          bounces -= 1; // the strike is not a bounce: the next landing is still counted as it would have been
+          continue;
+        }
+      }
       // The first sample of a sub-flight repeats the previous landing point; skip it after the first flight.
-      for (let i = bounces === 0 ? 0 : 4; i < s.length; i += 4) out.push(t + s[i]!, s[i + 1]!, s[i + 2]!, s[i + 3]!);
+      for (let i = out.length === 0 ? 0 : 4; i < s.length; i += 4) out.push(t + s[i]!, s[i + 1]!, s[i + 2]!, s[i + 3]!);
       t += flight.landing.time;
       px = flight.landing.position.x;
       py = flight.landing.position.y;
       pz = flight.landing.position.z;
-      if (bounces === 0) {
+      if (bounces === 0 && !firstFlightDone) {
         carry = flight.stats.carry;
         apex = flight.stats.apex;
+        firstFlightDone = true;
       }
 
       if (!flight.landed || !terrain.inBounds(px, pz)) {
@@ -360,6 +429,38 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
           outcome = "holed";
           event("holed");
           break;
+        }
+      }
+
+      // Flagstick: a ball rolling into it is knocked back off it, and usually drops on the next step.
+      if (!pinStruck) {
+        const sx = qx - px;
+        const sz = qz - pz;
+        const len2 = sx * sx + sz * sz;
+        let f = len2 > 0 ? ((ctx.pin.x - px) * sx + (ctx.pin.z - pz) * sz) / len2 : 0;
+        if (f < 0) f = 0;
+        else if (f > 1) f = 1;
+        const cx = px + sx * f;
+        const cz = pz + sz * f;
+        const miss = holeDistance(cx, cz);
+        if (miss < g.pinRadius && nSpeed > 0) {
+          pinStruck = true;
+          // Out from the stick toward where the ball is; dead centre, straight back the way it came.
+          const nx = miss > 1e-6 ? (cx - ctx.pin.x) / miss : -nvx / nSpeed;
+          const nz = miss > 1e-6 ? (cz - ctx.pin.z) / miss : -nvz / nSpeed;
+          const into = nvx * nx + nvz * nz;
+          const back = into < 0 ? -into * g.pinRestitution : into;
+          nvx = (nvx - into * nx) * g.pinKeep + back * nx;
+          nvz = (nvz - into * nz) * g.pinKeep + back * nz;
+          px = ctx.pin.x + nx * g.pinRadius;
+          pz = ctx.pin.z + nz * g.pinRadius;
+          py = terrain.height(px, pz);
+          rvx = nvx;
+          rvz = nvz;
+          t += dt;
+          out.push(t, px, py, pz);
+          event("pin");
+          continue;
         }
       }
 

@@ -1987,7 +1987,11 @@ export class Game {
     // Events the playback has reached.
     while (shot.nextEvent < r.events.length && (r.events[shot.nextEvent]?.t ?? Infinity) <= shot.time) {
       const event = r.events[shot.nextEvent++]!;
-      if (event.type === "land") this.audio.bounce(0.9);
+      if (event.type === "pin") {
+        this.audio.clank();
+        this.say("OFF THE FLAGSTICK!", "good", false);
+        this.view.cheer(0.5);
+      } else if (event.type === "land") this.audio.bounce(0.9);
       else if (event.type === "bounce") this.audio.bounce(0.4);
       else if (event.type === "water") {
         this.audio.splash();

@@ -109,3 +109,9 @@ Follows D-21 (handicap index is the overall ranking; golf stats sit beside it; p
 The brief says attribute dots describe play and never change the physics. That still holds: the same swing input always produces the same shot. What traits change is the input side (how wide the sweet spot is, how fast the click meter sweeps) and what the game shows (putting line length), the same kind of lever On Fire already pulls. Values are in `apps/web/src/game/traits.ts` and unit-tested.
 
 **For multiplayer:** two players with different Touch are not on equal terms at the controls. Decide before ranked play whether traits apply there, or whether ranked uses the standard (level 6) feel for everyone.
+
+## D-29 — A solid flagstick (29 Nov 2026)
+
+**Asked for by:** creative director, twice ("sometimes the ball can clank off the pin"; "need the ball hitting flagstick not it just goes through it").
+
+An engine change to ball behaviour, so recorded here: the stick is a cylinder 5 cm in radius (stick plus ball) and 2.1 m tall, in the hole for every shot but a putt. A strike happens at most once a shot, is deterministic, and is reported as a `pin` event. It can turn a shot that would have run through the green into one that stops by the hole, and occasionally the reverse. Golden hashes regenerated.

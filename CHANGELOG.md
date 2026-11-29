@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Flagstick (engine).** The stick is now solid for every shot except a putt (when it is out). A ball that meets it, on the fly below its 2.1 m top or on the roll, comes off it with 30% of its speed straight back and 55% along, and is announced with a clank. A ball rolling into it usually drops. Values are in `tuning.ts` (`pinRadius`, `pinHeight`, `pinRestitution`, `pinKeep`). Golden hashes regenerated.
+- **Ball and tracer over water:** the water was drawn as a see-through surface, which is painted last and went over the ball and its tracer. It is now solid.
+
 - **Rep in sight:** a rep badge sits top right on the menus, the career card and the final scorecard, showing rep to spend and all rep ever earned. Lifetime rep is now counted separately, so buying in the locker does not reduce it; the career card shows both.
 
 - **Career card:** Touch and Vision are now rows of dots with the other ratings (Power, Accuracy and the rest), with what the next level needs beside them, instead of separate panels.
