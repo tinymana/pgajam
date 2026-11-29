@@ -96,6 +96,24 @@ export interface BoardRow {
   tag: string;
   toPar: number;
   strokes: number;
+  /** The golfer's profile picture (a small JPEG data URL), if they have set one. */
+  photo: string | null;
+}
+
+/** Only a small JPEG data URL is accepted as a picture, whoever sent it. */
+const pictureOf = (value: unknown): string | null => (typeof value === "string" && value.length <= 60000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value) ? value : null);
+
+/** Sets (or with null clears) the signed-in golfer's profile picture on the server. */
+export async function setPhoto(server: Server, token: string, photo: string | null, fetcher: Fetch = defaultFetch): Promise<boolean> {
+  if (photo !== null && pictureOf(photo) === null) return false;
+  const body = await call(server, "teejam_set_photo", { p_token: token, p_photo: photo }, fetcher);
+  return body !== null && body["ok"] === true;
+}
+
+/** The signed-in golfer's own picture as the server has it, or null. */
+export async function myPhoto(server: Server, token: string, fetcher: Fetch = defaultFetch): Promise<string | null> {
+  const body = await call(server, "teejam_my_photo", { p_token: token }, fetcher);
+  return body && body["ok"] === true ? pictureOf(body["photo"]) : null;
 }
 
 /** Records a finished round on the course's board. False when it did not take (not signed in, no server, refused). */
@@ -111,7 +129,7 @@ export async function board(server: Server, course: string, week: boolean, fetch
   if (!body || body["ok"] !== true || !Array.isArray(rows)) return null;
   return rows
     .filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null)
-    .map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), toPar: Math.round(Number(row["to_par"])) || 0, strokes: count(row["strokes"]) }));
+    .map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), toPar: Math.round(Number(row["to_par"])) || 0, strokes: count(row["strokes"]), photo: pictureOf(row["photo"]) }));
 }
 
 /**

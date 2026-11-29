@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Leaderboard dressed up, with profile pictures.** The board is its own screen now: this week / all time tabs, gold, silver and bronze ranks, each golfer's picture (or their initials on a colour of their own), big scores in green or red, and your row ringed in gold. The picture is the one from the career card; it is sent to the server (shrunk to 128 px) when you are signed in, and comes down to a new device. Needs the updated `0002_leaderboards.sql`.
+
 - **Lobby panels stand upright** (no lean) and the row is narrower, with room either side. **Renamed:** Locker Room is now **Pro Shop**, Mystery Course is now **Course Portal** (creative director).
 
 - **Online leaderboards (D-36):** every round finished while signed in goes on that course's board. The final screen shows the course's all-time top eight with your row lit; a new LEADERBOARD panel in the lobby shows Quick Play's board, this week or all time. Needs `supabase/migrations/0002_leaderboards.sql` run on the server.

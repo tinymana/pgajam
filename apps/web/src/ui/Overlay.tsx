@@ -199,6 +199,7 @@ function Menu({ hud, game }: { hud: HudState; game: Game }) {
   if (!menu) return null;
   if (menu.id === "course") return <CourseScreen hud={hud} game={game} />;
   if (menu.id === "lobby") return <Lobby hud={hud} game={game} />;
+  if (menu.id === "board") return <BoardScreen hud={hud} game={game} />;
   return (
     <div className="screen screen--menu">
       <h1 className="headline">{menu.title}</h1>
@@ -444,6 +445,59 @@ function Card({ hud, game }: { hud: HudState; game: Game }) {
   );
 }
 
+/** A golfer's picture in a circle, or their initials on a colour of their own when they have none. */
+function Avatar({ tag, photo }: { tag: string; photo: string | null }) {
+  if (photo) return <img className="avatar" src={photo} alt="" />;
+  let hash = 0;
+  for (const letter of tag) hash = (hash * 31 + letter.charCodeAt(0)) % 360;
+  return (
+    <span className="avatar avatar--plain" style={{ background: `linear-gradient(135deg, hsl(${hash} 70% 52%), hsl(${(hash + 40) % 360} 75% 34%))` }}>
+      {tag.slice(0, 2)}
+    </span>
+  );
+}
+
+/**
+ * The leaderboard screen. It is driven as a menu (the first item switches between this week and
+ * all time, the last goes back, the rows between are the golfers), but drawn as a board.
+ */
+function BoardScreen({ hud, game }: { hud: HudState; game: Game }) {
+  const menu = hud.menu;
+  if (!menu) return null;
+  const leaders = hud.leaders;
+  const rows = leaders?.rows ?? [];
+  const back = menu.items.length - 1;
+  return (
+    <div className="screen screen--menu board">
+      <h1 className="headline">LEADERBOARD</h1>
+      <div className="menu__subtitle">{(leaders?.name ?? "").toUpperCase()} · {menu.subtitle}</div>
+      <div className="board__panel">
+        <button type="button" className={`board__tabs${menu.index === 0 ? " board__tabs--on" : ""}`} onPointerDown={() => game.menuActivate(0)}>
+          <span className={leaders?.week ? "board__tab board__tab--on" : "board__tab"}>THIS WEEK</span>
+          <span className={leaders && !leaders.week ? "board__tab board__tab--on" : "board__tab"}>ALL TIME</span>
+        </button>
+        {rows.length === 0 && <div className="board__empty">{!leaders ? "NO SERVER HERE" : leaders.offline ? "CAN'T REACH THE SERVER" : leaders.rows === null ? "LOADING" : "NOBODY YET · BE THE FIRST"}</div>}
+        {rows.map((row, n) => (
+          <div key={row.tag} className={`board__row${n < 3 ? ` board__row--${n + 1}` : ""}${row.tag === hud.account ? " board__row--you" : ""}${menu.index === n + 1 ? " board__row--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(n + 1)}>
+            <span className="board__rank">{n + 1}</span>
+            <Avatar tag={row.tag} photo={row.photo} />
+            <span className="board__tag">
+              {row.tag}
+              {row.tag === hud.account && <em>YOU</em>}
+            </span>
+            <span className="board__strokes">{row.strokes} STROKES</span>
+            <span className={`board__score${row.toPar < 0 ? " board__score--under" : row.toPar > 0 ? " board__score--over" : ""}`}>{toPar(row.toPar)}</span>
+          </div>
+        ))}
+      </div>
+      <button type="button" className={`lobby__back board__back${menu.index === back ? " lobby__back--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(back)} onPointerDown={() => game.menuActivate(back)}>
+        ◀ BACK
+      </button>
+      <div className="smallprint">W / S TO MOVE · ENTER ON THE TOP ROW SWITCHES WEEK AND ALL TIME · ESC TO GO BACK</div>
+    </div>
+  );
+}
+
 /** The online board for the course just played, on the final screen. Nothing when there is no server. */
 function Leaderboard({ hud }: { hud: HudState }) {
   const leaders = hud.leaders;
@@ -459,7 +513,10 @@ function Leaderboard({ hud }: { hud: HudState }) {
         leaders.rows.slice(0, 8).map((row, n) => (
           <div key={row.tag} className={`leaders__row${row.tag === hud.account ? " leaders__row--you" : ""}`}>
             <span>{n + 1}</span>
-            <span>{row.tag}</span>
+            <span className="leaders__who">
+              <Avatar tag={row.tag} photo={row.photo} />
+              {row.tag}
+            </span>
             <span>{toPar(row.toPar)}</span>
             <span>{row.strokes}</span>
           </div>

@@ -1,4 +1,4 @@
-import { SERVER, board, postScore, reconcile, save, signIn, type BoardRow, type Save, type Server } from "./account";
+import { SERVER, board, myPhoto, postScore, reconcile, save, setPhoto as sendPhoto, signIn, type BoardRow, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -671,7 +671,39 @@ export class Game {
     if (photo !== null && !/^data:image\/(jpeg|png|webp);base64,/.test(photo)) return;
     this.photo = photo;
     savePhoto(this.initials, photo);
+    this.pushPhoto();
     this.publish();
+  }
+
+  /** Sends the golfer's picture to the server (shrunk; it is shown small on the boards), or clears it there. */
+  private pushPhoto(): void {
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session) return;
+    const photo = this.photo;
+    if (photo === null) return void sendPhoto(server, session.token, null);
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 128;
+      canvas.getContext("2d")?.drawImage(image, 0, 0, 128, 128);
+      void sendPhoto(server, session.token, canvas.toDataURL("image/jpeg", 0.8));
+    };
+    image.src = photo;
+  }
+
+  /** After signing in: a picture on this device goes up; with none here, the server's comes down. */
+  private syncPhoto(): void {
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session) return;
+    if (this.photo !== null) return this.pushPhoto();
+    void myPhoto(server, session.token).then((photo) => {
+      if (photo === null || this.session !== session || this.photo !== null) return;
+      this.photo = photo;
+      savePhoto(this.initials, photo);
+      this.publish();
+    });
   }
 
   // --- Locker room ------------------------------------------------------------------
@@ -920,6 +952,8 @@ export class Game {
       this.sync();
       if (result.created) this.say(`WELCOME, ${result.tag} · THAT PIN IS YOURS NOW`, "good", false);
       this.toCard();
+      // toCard has just read this device's picture for these initials.
+      this.syncPhoto();
     });
   }
 

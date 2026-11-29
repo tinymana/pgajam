@@ -1,5 +1,9 @@
--- Tee Jam leaderboards: every finished round by a signed-in golfer, and the best per golfer on a course.
--- Run after 0001_accounts.sql. Safe to run more than once.
+-- Tee Jam leaderboards: every finished round by a signed-in golfer, and the best per golfer on a course,
+-- with each golfer's profile picture.
+-- Run after 0001_accounts.sql. Safe to run more than once (also over an earlier version of this file).
+
+-- A golfer's profile picture: a small JPEG as a data URL, shown beside their name on the boards.
+alter table public.teejam_players add column if not exists photo text;
 
 create table if not exists public.teejam_scores (
   id bigint generated always as identity primary key,
@@ -44,7 +48,7 @@ end;
 $$;
 
 -- A course's board: each golfer's best round (lowest to par, then fewest strokes, then earliest),
--- best first. p_week: only rounds since Monday. Returns { ok, rows: [{ tag, to_par, strokes, at }] }.
+-- best first. p_week: only rounds since Monday. Returns { ok, rows: [{ tag, to_par, strokes, at, photo }] }.
 create or replace function public.teejam_board(p_course text, p_week boolean default false, p_limit integer default 10)
 returns jsonb
 language sql
@@ -52,10 +56,10 @@ stable
 security definer
 set search_path = public, extensions
 as $$
-  select jsonb_build_object('ok', true, 'rows', coalesce(jsonb_agg(jsonb_build_object('tag', tag, 'to_par', to_par, 'strokes', strokes, 'at', created_at) order by to_par, strokes, created_at), '[]'::jsonb))
+  select jsonb_build_object('ok', true, 'rows', coalesce(jsonb_agg(jsonb_build_object('tag', tag, 'to_par', to_par, 'strokes', strokes, 'at', created_at, 'photo', photo) order by to_par, strokes, created_at), '[]'::jsonb))
   from (
     select * from (
-      select distinct on (s.player) p.tag, s.to_par, s.strokes, s.created_at
+      select distinct on (s.player) p.tag, p.photo, s.to_par, s.strokes, s.created_at
       from public.teejam_scores s join public.teejam_players p on p.id = s.player
       where s.course = p_course and (not coalesce(p_week, false) or s.created_at >= date_trunc('week', now()))
       order by s.player, s.to_par, s.strokes, s.created_at
@@ -65,5 +69,36 @@ as $$
   ) top;
 $$;
 
-revoke all on function public.teejam_post_score(uuid, text, integer, integer, integer), public.teejam_board(text, boolean, integer) from public;
-grant execute on function public.teejam_post_score(uuid, text, integer, integer, integer), public.teejam_board(text, boolean, integer) to anon, authenticated;
+-- Sets (or, with null, clears) the signed-in golfer's profile picture. Only a small JPEG data URL is taken.
+create or replace function public.teejam_set_photo(p_token uuid, p_photo text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_player uuid;
+begin
+  select player into v_player from public.teejam_sessions where token = p_token;
+  if not found then return jsonb_build_object('ok', false, 'reason', 'session'); end if;
+  if p_photo is not null and (p_photo !~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$' or char_length(p_photo) > 60000) then
+    return jsonb_build_object('ok', false, 'reason', 'bad-photo');
+  end if;
+  update public.teejam_players set photo = p_photo, updated_at = now() where id = v_player;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- The signed-in golfer's own profile picture, for a device that does not have it yet.
+create or replace function public.teejam_my_photo(p_token uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, extensions
+as $$
+  select coalesce((select jsonb_build_object('ok', true, 'photo', p.photo) from public.teejam_players p join public.teejam_sessions s on s.player = p.id where s.token = p_token), jsonb_build_object('ok', false, 'reason', 'session'));
+$$;
+
+revoke all on function public.teejam_post_score(uuid, text, integer, integer, integer), public.teejam_board(text, boolean, integer), public.teejam_set_photo(uuid, text), public.teejam_my_photo(uuid) from public;
+grant execute on function public.teejam_post_score(uuid, text, integer, integer, integer), public.teejam_board(text, boolean, integer), public.teejam_set_photo(uuid, text), public.teejam_my_photo(uuid) to anon, authenticated;

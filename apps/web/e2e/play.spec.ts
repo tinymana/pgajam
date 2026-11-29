@@ -340,6 +340,9 @@ test("patterns printed on a cap and shoes", async ({ page, browserName }) => {
   await shot(page, "03k-locker-printed-shoes", 3000);
 });
 
+/** A tiny JPEG, standing in for a golfer's profile picture. */
+const PICTURE = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAwADADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDGooqzYWb312kEZxnlmxkKPWvopSUU5PZHmxTk7IrUV3llp9rYri3iAbGC55Y/j+HTpT7q0t7tNlzEsgHTPUfQ9R0rynm8Oa3Lp/XT/gnd9QlbfU4Cir2rae2nXWwEtG4yjEdvQ+4/wqjXqQnGpFSjszhlFxfKwrovCSqWumKjcAoBxyBz/gK52rmlXpsL1ZiCUI2uB1IP+QfwrHF05VaMoR3NMPNQqKTO5oqOCeG5iEkEiyIe6np9fQ06SRIkLyuqIOrMcAV8q4tO1tT3bq1zG8VKp0+Jio3CUAHHIGD/AICuVrT1zUVv7pfKz5MQIXI6nuf5flWZX1GBpSpUVGW54mKmp1G4hVvyY/7v61Uq/XHmtWcOTkbW+3yPWySjTqc/PFPbdX7iRZgYtC7xsRjKMQcUszPPjz5JJNvTe5OPzoorx/b1b35nf1Pf+q0LW5F9yI/Jj/u/rVZxh2A6A1dqlJ/rG+pr1crq1JzlzSb06s8TOqFKnTi4RS16Kx//2Q==";
+
 test("signing in with initials and a PIN brings the golfer's rep from the server", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Runs once, in Chromium");
   test.setTimeout(420_000);
@@ -354,7 +357,7 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
       const right = body["p_tag"] === "TMS" && body["p_pin"] === "1234";
       await route.fulfill({ json: right ? { ok: true, token: "t-1", tag: "TMS", created: false, rep: 777, rep_earned: 900, locker: {} } : { ok: false, reason: "wrong-pin" } });
     } else if (name === "teejam_board") {
-      const rows = [{ tag: "ABC", to_par: -3, strokes: 9 }, { tag: "TMS", to_par: -2, strokes: 10 }, { tag: "ZED", to_par: 1, strokes: 13 }];
+      const rows = [{ tag: "ABC", to_par: -3, strokes: 9, photo: PICTURE }, { tag: "TMS", to_par: -2, strokes: 10 }, { tag: "ZED", to_par: 1, strokes: 13 }, { tag: "MOE", to_par: 4, strokes: 16 }];
       await route.fulfill({ json: { ok: true, rows: body["p_week"] ? rows.slice(0, 2) : rows } });
     } else {
       if (name === "teejam_save") saves.push(body);
@@ -398,7 +401,7 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "board" && window.__arcadeGolf!.state().menu?.items.length === 4);
   expect((await state(page)).menu?.items[2]?.label).toContain("TMS");
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.items.length === 5);
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.items.length === 6);
   expect((await state(page)).menu?.items[0]?.label).toBe("ALL TIME");
   await shot(page, "03m-leaderboard", 500);
 });

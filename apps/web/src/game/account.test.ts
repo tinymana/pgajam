@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { board, cleanTag, load, postScore, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+import { board, cleanTag, load, myPhoto, postScore, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
 
 const SERVER = { url: "https://example.test", key: "public-key" };
 const answer = (body: unknown, ok = true) => {
@@ -61,12 +61,23 @@ describe("accounts", () => {
     expect(await postScore(SERVER, "t-1", "mana-springs", 3, 10, -2, posted.fetcher)).toBe(true);
     expect(posted.calls[0]!.body).toEqual({ p_token: "t-1", p_course: "mana-springs", p_holes: 3, p_strokes: 10, p_to_par: -2 });
     expect(await postScore(SERVER, "t-1", "mana-springs", 3, 10, -2, answer({ ok: false, reason: "too-soon" }).fetcher)).toBe(false);
-    const rows = [{ tag: "ABC", to_par: -2, strokes: 10, at: "x" }, { tag: "TMS", to_par: -1, strokes: 11, at: "y" }];
+    const rows = [{ tag: "ABC", to_par: -2, strokes: 10, at: "x", photo: "data:image/jpeg;base64,AAAA" }, { tag: "TMS", to_par: -1, strokes: 11, at: "y", photo: "javascript:alert(1)" }];
     const asked = answer({ ok: true, rows });
-    expect(await board(SERVER, "mana-springs", true, asked.fetcher)).toEqual([{ tag: "ABC", toPar: -2, strokes: 10 }, { tag: "TMS", toPar: -1, strokes: 11 }]);
+    expect(await board(SERVER, "mana-springs", true, asked.fetcher)).toEqual([{ tag: "ABC", toPar: -2, strokes: 10, photo: "data:image/jpeg;base64,AAAA" }, { tag: "TMS", toPar: -1, strokes: 11, photo: null }]);
     expect(asked.calls[0]!.body).toEqual({ p_course: "mana-springs", p_week: true, p_limit: 10 });
     expect(await board(SERVER, "mana-springs", false, answer({}, false).fetcher)).toBeNull();
     expect(await board(SERVER, "mana-springs", false, answer({ ok: true, rows: [] }).fetcher)).toEqual([]);
+  });
+
+  it("a profile picture is only ever a small JPEG, going up or coming down", async () => {
+    const sent = answer({ ok: true });
+    expect(await setPhoto(SERVER, "t-1", "data:image/jpeg;base64,AAAA", sent.fetcher)).toBe(true);
+    expect(await setPhoto(SERVER, "t-1", "data:image/png;base64,AAAA", sent.fetcher)).toBe(false);
+    expect(await setPhoto(SERVER, "t-1", null, sent.fetcher)).toBe(true);
+    expect(sent.calls).toHaveLength(2);
+    expect(await myPhoto(SERVER, "t-1", answer({ ok: true, photo: "data:image/jpeg;base64,AAAA" }).fetcher)).toBe("data:image/jpeg;base64,AAAA");
+    expect(await myPhoto(SERVER, "t-1", answer({ ok: true, photo: "https://example.test/x.jpg" }).fetcher)).toBeNull();
+    expect(await myPhoto(SERVER, "t-1", answer({ ok: true, photo: null }).fetcher)).toBeNull();
   });
 
   it("on sign-in a copy is kept whole, and nobody is handed someone else's progress", () => {
