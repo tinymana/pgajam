@@ -9,6 +9,8 @@
  * the texels a garment covers and leaves the rest of the studio's texture alone.
  */
 
+import patternList from "../assets/patterns/patterns.json";
+
 export type Slot = "skin" | "hair" | "top" | "bottom" | "shoes" | "glove" | "ball" | "line";
 export const SLOTS: { id: Slot; label: string }[] = [
   { id: "top", label: "TOPS" },
@@ -44,10 +46,12 @@ export interface Item {
   sock?: string;
   /** The aim line's "any colour you like" item. */
   custom?: boolean;
-  /** Items from a weekly drop carry how rare they are. */
+  /** Items from a weekly drop, and patterns, carry how rare they are. */
   rarity?: Rarity;
+  /** A studio pattern printed on the item: its place in the pattern atlas. */
+  tile?: number;
 }
-export type Rarity = "common" | "rare" | "epic" | "legendary";
+export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
 
 const top = (id: string, name: string, price: number, color: string, extra: Partial<Item> = {}): Item => ({
   id: `top-${id}`,
@@ -205,10 +209,11 @@ function seeded(seed: number): () => number {
   };
 }
 
-const RARITY_PRICE: Record<Rarity, [number, number]> = { common: [150, 300], rare: [400, 700], epic: [900, 1500], legendary: [2200, 3200] };
+const RARITY_PRICE: Record<Rarity, [number, number]> = { common: [150, 300], uncommon: [300, 450], rare: [400, 700], epic: [900, 1500], legendary: [2200, 3200] };
 /** Which top patterns each rarity may use, so rare things look rare. */
 const RARITY_PATTERNS: Record<Rarity, TopPattern[]> = {
   common: ["solid", "block"],
+  uncommon: ["block", "hoops"],
   rare: ["hoops", "pin", "split"],
   epic: ["argyle", "split", "hoops"],
   legendary: ["flame", "argyle"],
@@ -272,10 +277,62 @@ export function dropFor(week: number): { name: string; items: Item[] } {
   return { name: drop.theme.name, items: drop.items };
 }
 
-/** Any item, from the standing catalogue or from a weekly drop, by its id. */
+// --- Patterns ------------------------------------------------------------------------
+//
+// The studio's pattern packs. A pattern is bought once and can then be worn as a top, as shorts
+// or trousers, on the glove, and on the ball. A pattern's id is its place in the atlas
+// (tools/build_patterns.py), which is why patterns are only ever added at the end.
+
+export const PATTERNS: { name: string; rarity: Rarity; color: string }[] = patternList as { name: string; rarity: Rarity; color: string }[];
+/** The atlas is a grid of square tiles, this many across. */
+export const PATTERN_COLUMNS = 12;
+export const PATTERN_PRICE: Record<Rarity, number> = { common: 250, uncommon: 500, rare: 900, epic: 1600, legendary: 3000 };
+const RARITY_ORDER: Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
+
+/** What is on sale in the pattern shop: one entry per pattern, cheapest rarity first. Its id is `pat-<place>`. */
+export function patternShop(): Item[] {
+  return PATTERNS.map((pattern, n) => patternEntry(n)!).sort((a, b) => RARITY_ORDER.indexOf(a.rarity!) - RARITY_ORDER.indexOf(b.rarity!));
+}
+
+function patternEntry(n: number): Item | undefined {
+  const pattern = PATTERNS[n];
+  if (!pattern) return undefined;
+  // It is listed under "top" so that highlighting it has somewhere to be tried on; it is worn through the items below.
+  return { id: `pat-${n}`, slot: "top", name: pattern.name, price: PATTERN_PRICE[pattern.rarity], rarity: pattern.rarity, swatch: [pattern.color], tile: n, color: pattern.color, trim: pattern.color, reach: 0.36, collar: false };
+}
+
+/** The things a pattern can be worn as. Each is owned when its pattern is. */
+const PATTERN_WEAR: { key: string; slot: Slot; label: string; reach?: number }[] = [
+  { key: "top", slot: "top", label: "Shirt", reach: 0.36 },
+  { key: "long", slot: "top", label: "Long Sleeve", reach: 0.97 },
+  { key: "shorts", slot: "bottom", label: "Shorts", reach: SHORTS },
+  { key: "trousers", slot: "bottom", label: "Trousers", reach: TROUSERS },
+  { key: "glove", slot: "glove", label: "Glove" },
+  { key: "ball", slot: "ball", label: "Ball" },
+];
+
+function patternItem(n: number, key: string): Item | undefined {
+  const pattern = PATTERNS[n];
+  const wear = PATTERN_WEAR.find((entry) => entry.key === key);
+  if (!pattern || !wear) return undefined;
+  const item: Item = { id: `pat-${n}-${key}`, slot: wear.slot, name: `${pattern.name} ${wear.label}`, price: 0, rarity: pattern.rarity, swatch: [pattern.color], tile: n, color: pattern.color, trim: pattern.color, collar: false };
+  if (wear.reach !== undefined) item.reach = wear.reach;
+  return item;
+}
+
+/** Whether the player has an item: bought outright, or worn from a pattern they have bought. */
+export function owns(owned: readonly string[], id: string): boolean {
+  if (owned.includes(id)) return true;
+  const match = /^pat-(\d+)-[a-z]+$/.exec(id);
+  return match !== null && owned.includes(`pat-${match[1]}`);
+}
+
+/** Any item, from the standing catalogue, a weekly drop or a pattern, by its id. */
 export function itemById(id: string): Item | undefined {
   const fixed = CATALOGUE.get(id);
   if (fixed) return fixed;
+  const pattern = /^pat-(\d+)(?:-([a-z]+))?$/.exec(id);
+  if (pattern) return pattern[2] ? patternItem(Number(pattern[1]), pattern[2]) : patternEntry(Number(pattern[1]));
   const match = /^drop-(-?\d+)-(\d+)$/.exec(id);
   if (!match) return undefined;
   return dropFor(Number(match[1])).items[Number(match[2])];
@@ -287,7 +344,13 @@ export const itemsIn = (slot: Slot): Item[] => ITEMS.filter((item) => item.slot 
 /** Everything a player can pick from in a slot: the standing catalogue, then the drop items they own. */
 export function wardrobe(slot: Slot, owned: readonly string[]): Item[] {
   const extra = owned.filter((id) => id.startsWith("drop-")).map(itemById).filter((item): item is Item => item?.slot === slot);
-  return [...itemsIn(slot), ...extra];
+  const printed: Item[] = [];
+  for (const id of owned) {
+    const match = /^pat-(\d+)$/.exec(id);
+    if (!match) continue;
+    for (const wear of PATTERN_WEAR) if (wear.slot === slot) printed.push(patternItem(Number(match[1]), wear.key)!);
+  }
+  return [...itemsIn(slot), ...extra, ...printed];
 }
 
 export type Loadout = Record<Slot, string>;
@@ -326,7 +389,7 @@ export function repairLocker(raw: unknown): Locker {
   if (data.equipped && typeof data.equipped === "object") {
     for (const { id: slot } of SLOTS) {
       const id = (data.equipped as Record<string, unknown>)[slot];
-      if (typeof id === "string" && BY_ID.get(id)?.slot === slot && locker.owned.includes(id)) locker.equipped[slot] = id;
+      if (typeof id === "string" && !/^pat-\d+$/.test(id) && BY_ID.get(id)?.slot === slot && owns(locker.owned, id)) locker.equipped[slot] = id;
     }
   }
   if (typeof data.lineColor === "string" && /^#[0-9a-f]{6}$/i.test(data.lineColor)) locker.lineColor = data.lineColor;
@@ -340,6 +403,8 @@ export function buy(locker: Locker, rep: number, id: string, week: number): BuyR
   const item = BY_ID.get(id);
   // A drop's items can only be bought during their own week.
   if (!item || (id.startsWith("drop-") && !id.startsWith(`drop-${week}-`))) return { ok: false, reason: "unknown" };
+  // What a pattern is worn as cannot be bought; the pattern itself is.
+  if (/^pat-\d+-/.test(id)) return { ok: false, reason: "unknown" };
   if (locker.owned.includes(id)) return { ok: false, reason: "owned" };
   if (rep < item.price) return { ok: false, reason: "short", short: item.price - rep };
   return { ok: true, locker: { ...locker, owned: [...locker.owned, id] }, rep: rep - item.price };
@@ -348,11 +413,14 @@ export function buy(locker: Locker, rep: number, id: string, week: number): BuyR
 /** Puts on an owned item. Anything not owned is ignored. */
 export function equip(locker: Locker, id: string): Locker {
   const item = BY_ID.get(id);
-  if (!item || !locker.owned.includes(id)) return locker;
+  // A pattern's shop entry is not something to wear; its polo, shorts, glove and ball are.
+  if (!item || /^pat-\d+$/.test(id) || !owns(locker.owned, id)) return locker;
   return { ...locker, equipped: { ...locker.equipped, [item.slot]: id } };
 }
 
-export const ballColor = (loadout: Loadout): string => BY_ID.get(loadout.ball)?.color ?? "#ffffff";
+export const ballColor = (loadout: Loadout): string => (BY_ID.get(loadout.ball)?.tile === undefined ? (BY_ID.get(loadout.ball)?.color ?? "#ffffff") : "#ffffff");
+/** The pattern printed on the ball, as its place in the atlas, or null for a plain ball. */
+export const ballTile = (loadout: Loadout): number | null => BY_ID.get(loadout.ball)?.tile ?? null;
 export function lineColor(loadout: Loadout, wheel: string): string {
   const item = BY_ID.get(loadout.line);
   return item?.custom ? wheel : (item?.color ?? "#ffe14d");
@@ -386,7 +454,17 @@ const enum Part {
  * 2·half × half, with half = size / 2): its left square is the rest position, its right square
  * the body part, the distance along the limb, and the baked shading. Returns a new RGBA image.
  */
-export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8ClampedArray, half: number, loadout: Loadout): Uint8ClampedArray {
+/** The pattern atlas's pixels (RGBA), its width in pixels, and the side of one tile. */
+export interface PatternPixels {
+  data: Uint8ClampedArray;
+  width: number;
+  tile: number;
+}
+
+/** How big one repeat of a printed pattern is on the body, in metres. */
+const PRINT_SIZE = 0.26;
+
+export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8ClampedArray, half: number, loadout: Loadout, patterns?: PatternPixels): Uint8ClampedArray {
   const out = new Uint8ClampedArray(base);
   const skin = BY_ID.get(loadout.skin);
   const hair = BY_ID.get(loadout.hair);
@@ -410,6 +488,28 @@ export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8C
   const sleeve = topItem?.reach ?? 0;
   const legReach = bottomItem?.reach ?? 0;
   const BELT: Rgb = [24, 22, 26];
+  const print: Rgb = [0, 0, 0];
+  /**
+   * The colour of a printed pattern at a point on the body. The pattern is wrapped around the
+   * body's upright axis like a label round a tin, so it runs unbroken from chest to sleeve. Each
+   * repeat is mirrored against its neighbours, which hides the edges of tiles that do not repeat cleanly.
+   */
+  const printed = (tile: number, around: number, y: number): Rgb | null => {
+    if (!patterns) return null;
+    const mirror = (v: number): number => {
+      const t = ((v % 2) + 2) % 2;
+      return t > 1 ? 2 - t : t;
+    };
+    const u = mirror(((around + Math.PI) * 0.16) / PRINT_SIZE);
+    const v = mirror(y / PRINT_SIZE);
+    const px = (tile % PATTERN_COLUMNS) * patterns.tile + Math.min(patterns.tile - 1, Math.floor(u * patterns.tile));
+    const py = Math.floor(tile / PATTERN_COLUMNS) * patterns.tile + Math.min(patterns.tile - 1, Math.floor((1 - v) * patterns.tile));
+    const at = (py * patterns.width + px) * 4;
+    print[0] = patterns.data[at]!;
+    print[1] = patterns.data[at + 1]!;
+    print[2] = patterns.data[at + 2]!;
+    return print;
+  };
   const step = size / half;
   const stride = half * 2 * 4;
 
@@ -469,6 +569,7 @@ export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8C
             if (onTorso && y < lick) paint = y < lick - 0.07 ? [255, 207, 31] : topSecond;
             if (onSleeve && along > sleeve - 0.12 - 0.04 * Math.sin(around * 11)) paint = topSecond;
           }
+          if (topItem.tile !== undefined) paint = printed(topItem.tile, around, y) ?? topColor;
           if (topItem.collar && onTorso && y > NECKLINE - 0.008 && Math.abs(x) < 0.1) paint = topTrim;
           if (onSleeve && sleeve > 0 && along > sleeve - 0.035) paint = topTrim;
         }
@@ -487,6 +588,7 @@ export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8C
             // A stripe down the outside of each leg.
             if (Math.abs(x) > 0.1 && Math.abs(z + 0.02) < 0.035 && (leg ? Math.abs(x) > 0.16 : Math.abs(x) > 0.15)) paint = bottomSecond;
           }
+          if (bottomItem.tile !== undefined) paint = printed(bottomItem.tile, around, y) ?? bottomColor;
           if (onHips && y > WAIST - 0.035) paint = BELT;
         }
       }
@@ -495,7 +597,7 @@ export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8C
         else if (leg && along > 0.94) paint = shoeColor;
         else if (leg && sock && along > 0.88 && along >= legReach) paint = sock;
       }
-      if (gloveColor && part === Part.HandL) paint = gloveColor;
+      if (gloveColor && part === Part.HandL) paint = glove?.tile !== undefined ? (printed(glove.tile, around * 4, y * 3) ?? gloveColor) : gloveColor;
       if (hairColor && part === Part.Head && isSkin) {
         const line = 1.705 + Math.max(0, z) * 0.75 - Math.max(0, -z - 0.02) * 1.5;
         if (y > line) paint = hairColor;
@@ -504,7 +606,7 @@ export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8C
       // The base model's own grey layer reaches a little past where these garments end. Where a
       // top is worn, what is left of it becomes collar at the neck and bare skin on the arms.
       if (!paint && topColor && topTrim && !isSkin && r + g + b > 200) {
-        if (part === Part.Head && y < 1.56) paint = topItem?.collar ? topTrim : topColor;
+        if (part === Part.Head && y < 1.56) paint = topItem?.tile !== undefined ? (printed(topItem.tile, Math.atan2(z + 0.028, x), y) ?? topColor) : topItem?.collar ? topTrim : topColor;
         else if (arm || part === Part.HandL || part === Part.HandR) {
           const bare = tone ?? BASE_SKIN;
           paint = [bare[0] * 1.02, bare[1] * 1.02, bare[2] * 1.02];

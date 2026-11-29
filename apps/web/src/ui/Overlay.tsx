@@ -1,5 +1,7 @@
 import type { Attributes } from "../game/career";
 import { FACES, type Face, type Game, type HudState } from "../game/Game";
+import { PATTERNS, PATTERN_COLUMNS } from "../game/locker";
+import patternAtlasUrl from "../assets/patterns/atlas.jpg";
 import titleArt from "../assets/title.jpg";
 import portraitsUrl from "../assets/portraits.png";
 import windArrow from "../assets/ui2/arrow.webp";
@@ -161,6 +163,8 @@ function Menu({ hud, game }: { hud: HudState; game: Game }) {
   );
 }
 
+const PATTERN_ROWS = Math.ceil(PATTERNS.length / PATTERN_COLUMNS);
+
 function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
   const locker = hud.locker;
   if (!locker) return null;
@@ -180,6 +184,13 @@ function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
           </button>
         ))}
       </div>
+      {locker.slot === "patterns" && (
+        <div className="locker__drop">
+          <span>PATTERN SHOP</span>
+          <b>BUY ONCE, WEAR IT SIX WAYS</b>
+          <i>SHIRT · LONG SLEEVE · SHORTS · TROUSERS · GLOVE · BALL</i>
+        </div>
+      )}
       {locker.drop && (
         <div className="locker__drop">
           <span>DROP SUNDAY</span>
@@ -190,7 +201,14 @@ function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
       <div className="locker__grid">
         {locker.items.map((entry, i) => (
           <button key={entry.id} type="button" className={`tile${i === locker.index ? " tile--on" : ""}${entry.owned ? "" : " tile--locked"}${entry.rarity ? ` tile--${entry.rarity}` : ""}`} onPointerDown={() => game.lockerSelect(i)}>
-            <span className="tile__swatch" style={{ background: entry.swatch.length > 1 ? `linear-gradient(135deg, ${entry.swatch.map((c, n) => `${c} ${(n * 100) / entry.swatch.length}% ${((n + 1) * 100) / entry.swatch.length}%`).join(", ")})` : entry.swatch[0] }} />
+<span
+              className="tile__swatch"
+              style={
+                entry.tile !== null
+                  ? { backgroundImage: `url(${patternAtlasUrl})`, backgroundSize: `${PATTERN_COLUMNS * 100}% ${PATTERN_ROWS * 100}%`, backgroundPosition: `${((entry.tile % PATTERN_COLUMNS) / (PATTERN_COLUMNS - 1)) * 100}% ${(Math.floor(entry.tile / PATTERN_COLUMNS) / (PATTERN_ROWS - 1)) * 100}%` }
+                  : { background: entry.swatch.length > 1 ? `linear-gradient(135deg, ${entry.swatch.map((c, n) => `${c} ${(n * 100) / entry.swatch.length}% ${((n + 1) * 100) / entry.swatch.length}%`).join(", ")})` : entry.swatch[0] }
+              }
+            />
             {entry.rarity && (
               <span className="tile__rarity">
                 {entry.rarity.toUpperCase()} · {entry.kind}

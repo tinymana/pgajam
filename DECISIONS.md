@@ -115,3 +115,7 @@ The brief says attribute dots describe play and never change the physics. That s
 **Asked for by:** creative director, twice ("sometimes the ball can clank off the pin"; "need the ball hitting flagstick not it just goes through it").
 
 An engine change to ball behaviour, so recorded here: the stick is a cylinder 5 cm in radius (stick plus ball) and 2.1 m tall, in the hole for every shot but a putt. A strike happens at most once a shot, is deterministic, and is reported as a `pin` event. It can turn a shot that would have run through the green into one that stops by the hole, and occasionally the reverse. Golden hashes regenerated.
+
+## D-30 — Patterns are bought once and worn anywhere (29 Nov 2026)
+
+The creative director supplied pattern packs "for the store for balls, camos, etc". Rather than list every pattern as a separate shirt, pair of shorts and ball (336 items), a pattern is one purchase that unlocks six ways to wear it. Prices by rarity: 250 / 500 / 900 / 1,600 / 3,000 rep. **Open:** whether the weekly drop should feature patterns (its generator is frozen for past weeks, see D-26, so that would start from a future week); pattern prices have not been play-tested against earn rates; "Graffiti" and "Toxic Waste" contain lettering and a hazard symbol, which is worth a second look before release.

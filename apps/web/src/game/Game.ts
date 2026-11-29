@@ -52,7 +52,7 @@ import { Store } from "./store";
 import { ClickMeter, SwingTracker, type SwingOutcome, isPerfect } from "./swing";
 import { loadVault, saveVault, type VaultEntry } from "./vault";
 
-import { SLOTS, ballColor, buy, dropFor, equip, lineColor, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
+import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
 
 import { touchLevel, touchMeterSpeed, touchSweet, visionLevel, visionShare, type TraitLevel } from "./traits";
 export type Phase = "loading" | "title" | "initials" | "card" | "menu" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
@@ -63,11 +63,11 @@ export interface MenuItem {
   detail?: string;
 }
 /** The locker's sections: this week's drop, then one per slot. */
-export type LockerTab = Slot | "drop";
+export type LockerTab = Slot | "drop" | "patterns";
 export interface LockerHud {
   slot: LockerTab;
   slots: { id: LockerTab; label: string }[];
-  items: { id: string; name: string; price: number; owned: boolean; equipped: boolean; swatch: string[]; rarity: Rarity | null; kind: string }[];
+  items: { id: string; name: string; price: number; owned: boolean; equipped: boolean; swatch: string[]; rarity: Rarity | null; kind: string; tile: number | null }[];
   /** This week's drop: its name and how long it has left. Shown on the drop's tab. */
   drop: { name: string; left: string } | null;
   index: number;
@@ -613,11 +613,15 @@ export class Game {
   private get look(): Loadout {
     if (this.phase !== "locker") return this.locker.equipped;
     const item = this.lockerItems()[this.lockerIndex];
-    return item ? { ...this.locker.equipped, [item.slot]: item.id } : this.locker.equipped;
+    if (!item) return this.locker.equipped;
+    // A pattern in the shop is shown every way it can be worn at once: polo, shorts and ball.
+    if (this.lockerSlot === "patterns") return { ...this.locker.equipped, top: `${item.id}-top`, bottom: `${item.id}-shorts`, ball: `${item.id}-ball` };
+    return { ...this.locker.equipped, [item.slot]: item.id };
   }
 
   /** The items on the locker's open tab. */
   private lockerItems(): Item[] {
+    if (this.lockerSlot === "patterns") return patternShop();
     return this.lockerSlot === "drop" ? dropFor(weekOf(Date.now())).items : wardrobe(this.lockerSlot, this.locker.owned);
   }
 
@@ -626,6 +630,7 @@ export class Game {
     const look = this.look;
     this.view.setOutfit(look);
     this.view.setBallColor(ballColor(look));
+    this.view.setBallSkin(ballTile(look));
     this.view.setAimColor(lineColor(look, this.locker.lineColor));
   }
 
@@ -654,7 +659,7 @@ export class Game {
   lockerPick(slot: LockerTab): void {
     if (this.phase !== "locker") return;
     this.lockerSlot = slot;
-    this.lockerIndex = slot === "drop" ? 0 : Math.max(0, this.lockerItems().findIndex((item) => item.id === this.locker.equipped[slot]));
+    this.lockerIndex = slot === "drop" || slot === "patterns" ? 0 : Math.max(0, this.lockerItems().findIndex((item) => item.id === this.locker.equipped[slot]));
     this.applyLook();
     this.publish();
   }
@@ -674,7 +679,7 @@ export class Game {
     if (this.phase !== "locker") return;
     const item = this.lockerItems()[this.lockerIndex];
     if (!item) return;
-    if (!this.locker.owned.includes(item.id)) {
+    if (!owns(this.locker.owned, item.id)) {
       const result = buy(this.locker, this.rep, item.id, weekOf(Date.now()));
       if (!result.ok) {
         this.say(`NEED ${(result.short ?? 0).toLocaleString()} MORE REP`, "bad", false);
@@ -684,7 +689,7 @@ export class Game {
       this.rep = result.rep;
       writeRep(this.rep);
       this.audio.fanfare(1);
-      this.say(`${item.name.toUpperCase()} UNLOCKED`, "good", false);
+      this.say(this.lockerSlot === "patterns" ? `${item.name.toUpperCase()} UNLOCKED: WEAR IT FROM TOPS, BOTTOMS, GLOVE OR BALL` : `${item.name.toUpperCase()} UNLOCKED`, "good", false);
     } else {
       this.audio.select();
     }
@@ -717,27 +722,29 @@ export class Game {
     const left = Math.max(0, weekEnds(week) - Date.now());
     const days = Math.floor(left / 86_400_000);
     const hours = Math.floor((left % 86_400_000) / 3_600_000);
-    const owned = item ? this.locker.owned.includes(item.id) : false;
-    const worn = item ? this.locker.equipped[item.slot] === item.id : false;
+    const owned = item ? owns(this.locker.owned, item.id) : false;
+    const shop = this.lockerSlot === "patterns";
+    const worn = item && !shop ? this.locker.equipped[item.slot] === item.id : false;
     const short = item ? item.price - this.rep : 0;
     return {
       slot: this.lockerSlot,
-      slots: [{ id: "drop", label: "THIS WEEK" }, ...SLOTS],
+      slots: [{ id: "drop", label: "THIS WEEK" }, { id: "patterns", label: "PATTERNS" }, ...SLOTS],
       drop: this.lockerSlot === "drop" ? { name: dropFor(week).name, left: days > 0 ? `${days}D ${hours}H` : `${hours}H ${Math.floor((left % 3_600_000) / 60_000)}M` } : null,
       items: items.map((entry) => ({
         id: entry.id,
         name: entry.name,
         price: entry.price,
-        owned: this.locker.owned.includes(entry.id),
-        equipped: this.locker.equipped[entry.slot] === entry.id,
+        owned: owns(this.locker.owned, entry.id),
+        equipped: !shop && this.locker.equipped[entry.slot] === entry.id,
         swatch: entry.swatch,
+        tile: entry.tile ?? null,
         rarity: entry.rarity ?? null,
         kind: SLOTS.find((slot) => slot.id === entry.slot)?.label ?? "",
       })),
       index: this.lockerIndex,
       rep: this.rep,
-      action: worn ? "WEARING" : owned ? "WEAR IT" : short > 0 ? `NEED ${short.toLocaleString()} MORE REP` : `BUY · ${item?.price.toLocaleString()} REP`,
-      canAct: !worn && (owned || short <= 0),
+      action: shop && owned ? "OWNED · WEAR IT FROM TOPS, BOTTOMS, GLOVE OR BALL" : worn ? "WEARING" : owned ? "WEAR IT" : short > 0 ? `NEED ${short.toLocaleString()} MORE REP` : `BUY · ${item?.price.toLocaleString()} REP`,
+      canAct: !worn && !(shop && owned) && (owned || short <= 0),
       wheel: item?.custom && owned ? this.locker.lineColor : null,
     };
   }
@@ -1548,7 +1555,7 @@ export class Game {
         else if (key === "Escape" || key === "Backspace") this.menuBack();
         break;
       case "locker": {
-        const tabs: LockerTab[] = ["drop", ...SLOTS.map((entry) => entry.id)];
+        const tabs: LockerTab[] = ["drop", "patterns", ...SLOTS.map((entry) => entry.id)];
         const at = tabs.indexOf(this.lockerSlot);
         if (key === "Escape" || key === "Backspace") this.lockerClose();
         else if (key === "ArrowLeft" || key === "a") this.lockerPick(tabs[(at + tabs.length - 1) % tabs.length]!);
@@ -1777,7 +1784,14 @@ export class Game {
           // "Right" as the camera sees it, looking back at him.
           const rx = dz;
           const rz = -dx;
-          this.view.setCamera(cx + rx * 1.05, focus.y + 1.35, cz + rz * 1.05, focus.x + rx * 1.05, focus.y + 0.9, focus.z + rz * 1.05, true);
+          const tee = this.terrain.course.holes[0]?.tee;
+          if (this.lockerSlot === "ball" && tee) {
+            // Choosing a ball: come right down to it on the tee.
+            const ground = this.terrain.height(tee.x, tee.z);
+            this.view.setCamera(tee.x + dx * 0.55 + rx * 0.16, ground + 0.2, tee.z + dz * 0.55 + rz * 0.16, tee.x + rx * 0.16, ground + 0.03, tee.z + rz * 0.16, true);
+          } else {
+            this.view.setCamera(cx + rx * 1.05, focus.y + 1.35, cz + rz * 1.05, focus.x + rx * 1.05, focus.y + 0.9, focus.z + rz * 1.05, true);
+          }
           // The ball is sized by how far the camera is, so it is placed again now the camera is close.
           const hole = this.terrain.course.holes[0];
           if (hole) this.view.setBall(hole.tee.x, this.terrain.height(hole.tee.x, hole.tee.z), hole.tee.z);

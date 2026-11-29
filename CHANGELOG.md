@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Pattern shop.** The studio's two pattern packs are in the locker room under PATTERNS: 112 patterns (the packs hold 152 textures; same-named ones are taken once) in five rarities, from 250 rep (common) to 3,000 (legendary). A pattern is bought once and can then be worn six ways: shirt, long sleeve, shorts, trousers, glove and ball. Highlighting a pattern shows it on the golfer as shirt, shorts and ball together. Choosing a ball brings the camera down to the tee.
+  - Prints wrap round the body like a label round a tin, so they run unbroken from chest to sleeve; each repeat is mirrored against its neighbours because the tiles are not seamless.
+  - `tools/build_patterns.py` builds the atlas. A pattern is saved by its place in the atlas, so new patterns go on the end.
+
 - **Faster loading.** The build no longer packs every model and picture into the code as text. They are separate files that the browser fetches alongside and caches, so the code to download before the title screen drops from about 22 MB to 2.5 MB, and the whole game from about 19 MB to about 13 MB. Fonts and sound stay in the code. The hosted demo is now published as a set of files, which also lifts the size limit that had forced the tree textures down in quality; they are back up.
 
 - **Flagstick (engine).** The stick is now solid for every shot except a putt (when it is out). A ball that meets it, on the fly below its 2.1 m top or on the roll, comes off it with 30% of its speed straight back and 55% along, and is announced with a clank. A ball rolling into it usually drops. Values are in `tuning.ts` (`pinRadius`, `pinHeight`, `pinRestitution`, `pinKeep`). Golden hashes regenerated.

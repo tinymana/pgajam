@@ -21,7 +21,8 @@ import semiRoughTile from "../assets/ground/semiRough.jpg";
 import waterTile from "../assets/ground/water.jpg";
 import golferAtlas from "../assets/golfer.json";
 import { GolferRig, type ClubKind } from "./golferRig";
-import type { Loadout } from "./locker";
+import { PATTERN_COLUMNS, type Loadout } from "./locker";
+import patternAtlasUrl from "../assets/patterns/atlas.jpg";
 import { drawCloudSprite, drawHorizonStrip, type HorizonStyle } from "./pixelArt";
 
 /**
@@ -1087,6 +1088,41 @@ export class SceneView {
   setBallColor(color: string): void {
     this.ballTint = new THREE.Color(color).getHex();
     this.setFire(this.fire);
+  }
+
+  private ballSkin: number | null = null;
+
+  /** Prints one of the studio's patterns on the ball (its place in the pattern atlas), or null for a plain ball. */
+  setBallSkin(tile: number | null): void {
+    if (tile === this.ballSkin) return;
+    this.ballSkin = tile;
+    const material = this.ball.material as THREE.MeshLambertMaterial;
+    material.map?.dispose();
+    material.map = null;
+    material.needsUpdate = true;
+    if (tile === null) return;
+    const image = new Image();
+    image.onload = () => {
+      if (this.ballSkin !== tile) return;
+      const side = image.naturalWidth / PATTERN_COLUMNS;
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 128;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      // The tile is laid twice round the ball, the second mirrored, so it meets itself without a seam.
+      const sx = (tile % PATTERN_COLUMNS) * side;
+      const sy = Math.floor(tile / PATTERN_COLUMNS) * side;
+      context.drawImage(image, sx, sy, side, side, 0, 0, 128, 128);
+      context.translate(256, 0);
+      context.scale(-1, 1);
+      context.drawImage(image, sx, sy, side, side, 0, 0, 128, 128);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      material.map = texture;
+      material.needsUpdate = true;
+    };
+    image.src = patternAtlasUrl;
   }
 
   /** The colour of the aim line. */

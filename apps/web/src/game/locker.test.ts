@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DROP_SIZE, ITEMS, SLOTS, STARTER, buy, dropFor, equip, itemById, itemsIn, newLocker, paintBody, repairLocker, wardrobe, weekEnds, weekOf } from "./locker";
+import { DROP_SIZE, ITEMS, PATTERNS, PATTERN_COLUMNS, PATTERN_PRICE, SLOTS, STARTER, ballColor, ballTile, buy, dropFor, equip, itemById, itemsIn, newLocker, owns, paintBody, patternShop, repairLocker, wardrobe, weekEnds, weekOf } from "./locker";
 
 describe("locker", () => {
   it("has a free item in every slot, and unique ids", () => {
@@ -96,5 +96,62 @@ describe("drop sundays", () => {
     expect(equip(bought.locker, item.id).equipped[item.slot]).toBe(item.id);
     // A save that owns it keeps it after the week has passed.
     expect(repairLocker(JSON.parse(JSON.stringify(equip(bought.locker, item.id)))).equipped[item.slot]).toBe(item.id);
+  });
+});
+
+describe("patterns", () => {
+  it("every pattern is in the shop once, priced by its rarity, cheapest first", () => {
+    const shop = patternShop();
+    expect(shop).toHaveLength(PATTERNS.length);
+    expect(new Set(shop.map((item) => item.id)).size).toBe(PATTERNS.length);
+    for (const item of shop) expect(item.price).toBe(PATTERN_PRICE[item.rarity!]);
+    for (let i = 1; i < shop.length; i++) expect(shop[i]!.price).toBeGreaterThanOrEqual(shop[i - 1]!.price);
+  });
+
+  it("the first patterns keep their places, because saved lockers store a pattern by its place", () => {
+    expect(PATTERNS.slice(0, 3).map((pattern) => pattern.name)).toEqual(["Digital Woodland", "Classic Woodland", "Desert Camo"]);
+  });
+
+  it("buying a pattern once lets it be worn as a top, bottoms, a glove and a ball", () => {
+    const bought = buy(newLocker(), 5000, "pat-7", 0);
+    expect(bought.ok).toBe(true);
+    if (!bought.ok) return;
+    expect(bought.rep).toBe(5000 - PATTERN_PRICE[PATTERNS[7]!.rarity]);
+    const locker = bought.locker;
+    expect(wardrobe("top", locker.owned).map((item) => item.id)).toEqual(expect.arrayContaining(["pat-7-top", "pat-7-long"]));
+    expect(wardrobe("bottom", locker.owned).map((item) => item.id)).toEqual(expect.arrayContaining(["pat-7-shorts", "pat-7-trousers"]));
+    expect(wardrobe("ball", locker.owned).map((item) => item.id)).toContain("pat-7-ball");
+    expect(wardrobe("shoes", locker.owned).some((item) => item.id.startsWith("pat-"))).toBe(false);
+    const worn = equip(equip(locker, "pat-7-ball"), "pat-7-shorts");
+    expect(worn.equipped.ball).toBe("pat-7-ball");
+    expect(ballTile(worn.equipped)).toBe(7);
+    expect(ballColor(worn.equipped)).toBe("#ffffff");
+    // The save survives being read back.
+    expect(repairLocker(JSON.parse(JSON.stringify(worn))).equipped.bottom).toBe("pat-7-shorts");
+  });
+
+  it("nothing from a pattern can be worn, or bought piecemeal, without the pattern", () => {
+    const locker = newLocker();
+    expect(owns(locker.owned, "pat-7-top")).toBe(false);
+    expect(equip(locker, "pat-7-top").equipped.top).toBe(STARTER.top);
+    expect(buy(locker, 99_999, "pat-7-top", 0)).toEqual({ ok: false, reason: "unknown" });
+    expect(equip({ ...locker, owned: [...locker.owned, "pat-7"] }, "pat-7").equipped.top).toBe(STARTER.top);
+    expect(itemById("pat-99999")).toBeUndefined();
+    expect(itemById("pat-7-hat")).toBeUndefined();
+  });
+
+  it("prints the pattern's own pixels where the garment covers", () => {
+    // A two-tile-wide atlas would do, but the real layout is used: one row, the tile for pattern 1 painted solid green.
+    const tile = 2;
+    const width = PATTERN_COLUMNS * tile;
+    const data = new Uint8ClampedArray(width * tile * 4);
+    for (let y = 0; y < tile; y++) for (let x = tile; x < tile * 2; x++) data.set([0, 200, 0, 255], (y * width + x) * 4);
+    const base = new Uint8ClampedArray([180, 185, 195, 255, 10, 10, 10, 255, 0, 0, 0, 255, 0, 0, 0, 255]);
+    const regions = new Uint8ClampedArray(2 * 1 * 4);
+    regions.set([128, Math.round((1.2 / 1.85) * 255), 128, 255], 0);
+    regions.set([40, 128, 128, 255], 4);
+    const painted = paintBody(base, 2, regions, 1, { ...STARTER, top: "pat-1-top" }, { data, width, tile });
+    expect(painted[1]).toBeGreaterThan(painted[0]! + 100);
+    expect(painted[1]).toBeGreaterThan(painted[2]! + 100);
   });
 });

@@ -1,0 +1,1 @@
+36 patterns extracted from supplied JPEG (despite title saying 30). Cards have transparent rounded corners; textures are opaque rectangular RGBA crops, without labels. Original resolution retained; textures are not verified seamless. Names assigned descriptively.

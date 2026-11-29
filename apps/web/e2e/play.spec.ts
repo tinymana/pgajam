@@ -66,6 +66,12 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   expect((await state(page)).locker?.slot).toBe("drop");
   expect((await state(page)).locker?.items).toHaveLength(12);
   await shot(page, "03c-locker-drop", 2500);
+  // The pattern shop: every pattern, and one of the loud ones tried on.
+  await page.keyboard.press("d");
+  expect((await state(page)).locker?.slot).toBe("patterns");
+  expect((await state(page)).locker?.items.length).toBeGreaterThan(100);
+  for (let i = 0; i < 60; i++) await page.keyboard.press("s");
+  await shot(page, "03e-locker-patterns", 2500);
   await page.keyboard.press("d");
   for (let slot = 0; slot < 5; slot++) {
     await page.keyboard.press("s");

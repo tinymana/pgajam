@@ -2,6 +2,7 @@ import * as THREE from "three/webgpu";
 import bodyMeshUrl from "../assets/golfer/body.bin?url";
 import bodySkin from "../assets/golfer/body.jpg";
 import bodyRegions from "../assets/golfer/body_regions.png";
+import patternAtlas from "../assets/patterns/atlas.jpg";
 import driverMesh from "../assets/golfer/club_driver.bin?url";
 import driverSkin from "../assets/golfer/club_driver.jpg";
 import ironMesh from "../assets/golfer/club_iron.bin?url";
@@ -12,7 +13,7 @@ import wedgeMesh from "../assets/golfer/club_wedge.bin?url";
 import wedgeSkin from "../assets/golfer/club_wedge.jpg";
 import poseData from "../assets/golfer/poses.json";
 import skeletonData from "../assets/golfer/skeleton.json";
-import { paintBody, type Loadout } from "./locker";
+import { PATTERN_COLUMNS, paintBody, type Loadout, type PatternPixels } from "./locker";
 
 /**
  * The studio's rigged golfer and clubs.
@@ -186,7 +187,7 @@ export class GolferRig {
 
   private outfit: Loadout | null = null;
   private outfitKey = "";
-  private paintSource: Promise<{ base: Uint8ClampedArray; regions: Uint8ClampedArray; size: number; half: number }> | null = null;
+  private paintSource: Promise<{ base: Uint8ClampedArray; regions: Uint8ClampedArray; size: number; half: number; patterns: PatternPixels }> | null = null;
 
   /** Dresses the golfer: paints the loadout's clothes, hair and skin tone onto the body texture. */
   setOutfit(loadout: Loadout): void {
@@ -194,10 +195,16 @@ export class GolferRig {
     if (key === this.outfitKey) return;
     this.outfitKey = key;
     this.outfit = loadout;
-    this.paintSource ??= Promise.all([pixelsOf(bodySkin), pixelsOf(bodyRegions)]).then(([base, regions]) => ({ base: base.data, regions: regions.data, size: base.width, half: regions.height }));
+    this.paintSource ??= Promise.all([pixelsOf(bodySkin), pixelsOf(bodyRegions), pixelsOf(patternAtlas)]).then(([base, regions, atlas]) => ({
+      base: base.data,
+      regions: regions.data,
+      size: base.width,
+      half: regions.height,
+      patterns: { data: atlas.data, width: atlas.width, tile: atlas.width / PATTERN_COLUMNS },
+    }));
     void this.paintSource.then((source) => {
       if (this.outfitKey !== key || !this.outfit) return;
-      const pixels = paintBody(source.base, source.size, source.regions, source.half, this.outfit);
+      const pixels = paintBody(source.base, source.size, source.regions, source.half, this.outfit, source.patterns);
       const texture = new THREE.DataTexture(new Uint8Array(pixels.buffer), source.size, source.size, THREE.RGBAFormat);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.flipY = false;
