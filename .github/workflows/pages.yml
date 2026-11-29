@@ -1,4 +1,4 @@
-# Publishes the playable game to GitHub Pages.
+# Publishes the website and the playable game to GitHub Pages.
 #
 # The game is built from the development branch named below (or any branch you type in).
 # Run by hand: Actions tab, "Deploy to GitHub Pages", Run workflow.
@@ -39,9 +39,21 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # The website (site/index.html) is the front page, with the game beneath it at /play/.
+      # A branch from before the website existed publishes the game alone, at the root.
+      - name: Lay out the pages
+        run: |
+          mkdir _pages
+          if [ -f site/index.html ]; then
+            cp site/index.html _pages/index.html
+            mkdir _pages/play
+            cp -r apps/web/dist/. _pages/play/
+          else
+            cp -r apps/web/dist/. _pages/
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/web/dist
+          path: _pages
       - id: deployment
         uses: actions/deploy-pages@v4
