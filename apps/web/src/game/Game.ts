@@ -58,7 +58,7 @@ import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patte
 import { touchLevel, touchMeterSpeed, touchSweet, visionLevel, visionShare, type TraitLevel } from "./traits";
 export type Phase = "loading" | "title" | "initials" | "pin" | "card" | "menu" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
 
-export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board";
+export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options";
 export interface MenuItem {
   label: string;
   /** A line about the item, shown on the lobby's panels. */
@@ -513,6 +513,20 @@ export class Game {
           { label: "BACK" },
         ],
       };
+    } else if (id === "options") {
+      const onOff = (on: boolean): string => (on ? "ON" : "OFF");
+      menu = {
+        id,
+        title: "OPTIONS",
+        subtitle: "ENTER SWITCHES ON AND OFF · M MUTES EVERYTHING",
+        index: at,
+        items: [
+          { label: "MUSIC", detail: onOff(this.audio.musicOn) },
+          { label: "SOUND EFFECTS", detail: onOff(this.audio.effectsOn) },
+          { label: "ANNOUNCER", detail: onOff(this.audio.announcerOn) },
+          { label: "BACK" },
+        ],
+      };
     } else if (id === "board") {
       const leaders = this.leaders;
       const rows = leaders?.rows ?? [];
@@ -616,9 +630,17 @@ export class Game {
         else if (i === 1) this.say("MULTIPLAYER ARRIVES WITH DYNASTY MODE", "neutral", false);
         else if (i === 2) this.needInitials("card");
         else if (i === 3) this.needInitials("vault");
+        else this.openMenu("options");
+        break;
+      case "options":
+        if (last) this.openMenu("title");
         else {
-          this.audio.setMuted(!this.audio.muted);
-          this.say(this.audio.muted ? "SOUND OFF" : "SOUND ON", "neutral", false);
+          const channel = (["music", "effects", "announcer"] as const)[i];
+          if (channel) {
+            const on = channel === "music" ? this.audio.musicOn : channel === "effects" ? this.audio.effectsOn : this.audio.announcerOn;
+            this.audio.setChannel(channel, !on);
+            this.openMenu("options", i);
+          }
         }
         break;
       case "lobby":
@@ -855,7 +877,7 @@ export class Game {
 
   private menuBack(): void {
     const id = this.menu?.id;
-    if (id === "lobby") this.openMenu("title");
+    if (id === "lobby" || id === "options") this.openMenu("title");
     else if (id === "biome" || id === "vault" || id === "course" || id === "board") this.openMenu("lobby");
   }
 
@@ -925,11 +947,12 @@ export class Game {
       this.pinBusy = false;
       if (!result.ok) {
         this.pin = "";
-        this.pinOffline = result.reason === "offline";
+        this.pinOffline = result.reason === "offline" || result.reason === "setup";
         this.pinMessage =
           result.reason === "wrong-pin" ? "WRONG PIN FOR THESE INITIALS"
           : result.reason === "locked" ? `TOO MANY TRIES · WAIT ${Math.max(1, Math.ceil((result.seconds ?? 300) / 60))} MIN`
           : result.reason === "offline" ? "CAN'T REACH THE SERVER · ENTER TO PLAY ON THIS DEVICE"
+          : result.reason === "setup" ? "THE SERVER ISN'T SET UP YET · ENTER TO PLAY ON THIS DEVICE"
           : "THAT DID NOT WORK · TRY AGAIN";
         this.audio.blip();
         this.publish();

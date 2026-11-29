@@ -15,7 +15,8 @@ export interface Save {
   locker: Locker | Record<string, never>;
 }
 
-export type SignInFailure = "tag" | "pin" | "wrong-pin" | "locked" | "offline";
+/** "setup": the server answered but has no accounts on it (its database setup has not been run). */
+export type SignInFailure = "tag" | "pin" | "wrong-pin" | "locked" | "offline" | "setup";
 export type SignIn = ({ ok: true; token: string; tag: string; created: boolean } & Save) | { ok: false; reason: SignInFailure; seconds?: number };
 
 export interface Server {
@@ -39,7 +40,8 @@ export const cleanTag = (tag: string): string => tag.toUpperCase().replace(/[^A-
 export const validTag = (tag: string): boolean => /^[A-Z0-9]{3,12}$/.test(tag);
 export const validPin = (pin: string): boolean => /^[0-9]{4}$/.test(pin);
 
-type Fetch = (input: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
+type Fetch = (input: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status?: number; json(): Promise<unknown> }>;
+const NOT_SET_UP = "__not_set_up";
 
 async function call(server: Server, name: string, args: Record<string, unknown>, fetcher: Fetch): Promise<Record<string, unknown> | null> {
   try {
@@ -48,7 +50,8 @@ async function call(server: Server, name: string, args: Record<string, unknown>,
       headers: { "Content-Type": "application/json", apikey: server.key, Authorization: `Bearer ${server.key}` },
       body: JSON.stringify(args),
     });
-    if (!response.ok) return null;
+    // 404 from the functions' address means the server is there but the functions are not.
+    if (!response.ok) return response.status === 404 ? { [NOT_SET_UP]: true } : null;
     const body = await response.json();
     return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : null;
   } catch {
@@ -72,6 +75,7 @@ export async function signIn(server: Server, tag: string, pin: string, email?: s
   if (!validPin(pin)) return { ok: false, reason: "pin" };
   const body = await call(server, "teejam_sign_in", { p_tag: name, p_pin: pin, p_email: email ?? null }, fetcher);
   if (!body) return { ok: false, reason: "offline" };
+  if (body[NOT_SET_UP] === true) return { ok: false, reason: "setup" };
   if (body["ok"] !== true || typeof body["token"] !== "string") {
     const reason = body["reason"];
     const failure: SignInFailure = reason === "tag" || reason === "pin" || reason === "wrong-pin" || reason === "locked" ? reason : "offline";

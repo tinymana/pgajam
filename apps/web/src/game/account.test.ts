@@ -40,6 +40,8 @@ describe("accounts", () => {
     expect(await signIn(SERVER, "TMS", "1234", undefined, answer({ ok: false, reason: "wrong-pin" }).fetcher)).toEqual({ ok: false, reason: "wrong-pin" });
     expect(await signIn(SERVER, "TMS", "1234", undefined, answer({ ok: false, reason: "locked", seconds: 280 }).fetcher)).toEqual({ ok: false, reason: "locked", seconds: 280 });
     expect(await signIn(SERVER, "TMS", "1234", undefined, answer({}, false).fetcher)).toEqual({ ok: false, reason: "offline" });
+    const missing = async () => ({ ok: false, status: 404, json: async () => ({ code: "PGRST202" }) });
+    expect(await signIn(SERVER, "TMS", "1234", undefined, missing)).toEqual({ ok: false, reason: "setup" });
     const broken = async (): Promise<never> => {
       throw new Error("no network");
     };

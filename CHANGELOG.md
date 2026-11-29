@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Sound options:** OPTIONS on the title menu now opens a menu with separate switches for music, sound effects and the announcer, remembered between visits. M still mutes everything.
+- **Sign-in says when the server has not been set up** (its database setup not run), instead of "can't reach the server".
+
 - **Leaderboard dressed up, with profile pictures.** The board is its own screen now: this week / all time tabs, gold, silver and bronze ranks, each golfer's picture (or their initials on a colour of their own), big scores in green or red, and your row ringed in gold. The picture is the one from the career card; it is sent to the server (shrunk to 128 px) when you are signed in, and comes down to a new device. Needs the updated `0002_leaderboards.sql`.
 
 - **Lobby panels stand upright** (no lean) and the row is narrower, with room either side. **Renamed:** Locker Room is now **Pro Shop**, Mystery Course is now **Course Portal** (creative director).

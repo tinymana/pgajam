@@ -35,6 +35,8 @@ export function voiceFile(text: string): string {
 const MUSIC_VOLUME = 0.3;
 const MUSIC_HUSHED = 0.03;
 
+const SOUND_KEY = "teejam:sound";
+
 export class AudioKit {
   private voice: HTMLAudioElement | undefined;
   private music: HTMLAudioElement | undefined;
@@ -73,7 +75,7 @@ export class AudioKit {
     const music = this.music;
     if (!music) return;
     music.src = `${import.meta.env.BASE_URL}music/${MUSIC[this.track]!.file}.mp3`;
-    if (!this.muted) void music.play().catch(() => undefined);
+    if (!this.muted && this.musicOn) void music.play().catch(() => undefined);
   }
 
   /** Skips to the next track and returns its title. */
@@ -84,6 +86,41 @@ export class AudioKit {
   }
 
   muted = false;
+  // The player's sound settings (options menu), kept between visits. `muted` is the quick everything-off key.
+  musicOn = true;
+  effectsOn = true;
+  announcerOn = true;
+
+  constructor() {
+    this.loadSettings();
+  }
+
+  /** Reads the saved sound settings. */
+  loadSettings(): void {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(SOUND_KEY) ?? "null") as { music?: unknown; effects?: unknown; announcer?: unknown } | null;
+      if (!saved) return;
+      this.musicOn = saved.music !== false;
+      this.effectsOn = saved.effects !== false;
+      this.announcerOn = saved.announcer !== false;
+    } catch {
+      // Unreadable settings: everything stays on.
+    }
+  }
+
+  /** Turns the music, the sound effects or the announcer on or off, and remembers it. */
+  setChannel(channel: "music" | "effects" | "announcer", on: boolean): void {
+    if (channel === "music") this.musicOn = on;
+    else if (channel === "effects") this.effectsOn = on;
+    else this.announcerOn = on;
+    try {
+      window.localStorage.setItem(SOUND_KEY, JSON.stringify({ music: this.musicOn, effects: this.effectsOn, announcer: this.announcerOn }));
+    } catch {
+      // Without storage the choice lasts for this visit.
+    }
+    if (!on && channel === "announcer") this.voice?.pause();
+    this.setMuted(this.muted);
+  }
   private ctx: AudioContext | undefined;
   private master: GainNode | undefined;
   private noiseBuffer: AudioBuffer | undefined;
@@ -104,7 +141,7 @@ export class AudioKit {
       return;
     }
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.6;
+    this.master.gain.value = this.muted || !this.effectsOn ? 0 : 0.6;
     this.master.connect(this.ctx.destination);
     const length = this.ctx.sampleRate * 2;
     this.noiseBuffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
@@ -153,9 +190,9 @@ export class AudioKit {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : 0.6, this.ctx.currentTime, 0.02);
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(muted || !this.effectsOn ? 0 : 0.6, this.ctx.currentTime, 0.02);
     if (this.music) {
-      if (muted) this.music.pause();
+      if (muted || !this.musicOn) this.music.pause();
       else void this.music.play().catch(() => undefined);
     }
   }
@@ -334,7 +371,7 @@ export class AudioKit {
    * screen only. There is no synthetic voice.
    */
   say(text: string): void {
-    if (this.muted) return;
+    if (this.muted || !this.announcerOn) return;
     const url = VOICE[voiceFile(text)];
     if (!url) return;
     try {
