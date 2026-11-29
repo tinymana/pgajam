@@ -307,7 +307,11 @@ test("the first tee at full detail", async ({ page, browserName }) => {
   await shot(page, "31-full-detail-flyover", 5000);
 });
 
-test("patterns printed on a cap and shoes", async ({ page }) => {
+test("patterns printed on a cap and shoes", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Runs once, in Chromium");
+  test.setTimeout(420_000);
+  mkdirSync(SHOTS, { recursive: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
   // A locker that already owns two patterns and wears them on a cap and on golf shoes.
   await page.addInitScript(() => {
     const equipped = { hat: "pat-5-cap", shoes: "pat-40-kicks", top: "pat-5-top" };
