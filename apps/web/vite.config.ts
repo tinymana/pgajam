@@ -11,6 +11,7 @@ export default defineConfig({
     // Models, textures and pictures are separate files, so the page starts as soon as the code has
     // arrived and the browser fetches (and caches) the rest alongside. Fonts and sound stay in the
     // code: fonts so text never flashes, sound so a clip is ready the instant it is called for.
-    assetsInlineLimit: (file: string, content: Buffer) => /\.(mp3|woff2?|ttf)$/.test(file) || content.length < 4096,
+    // INLINE_MODELS=1 also keeps the model files in the code, for hosts that will not serve a .bin file.
+    assetsInlineLimit: (file: string, content: Buffer) => /\.(mp3|woff2?|ttf)$/.test(file) || content.length < 4096 || (process.env["INLINE_MODELS"] === "1" && file.endsWith(".bin")),
   },
 });
