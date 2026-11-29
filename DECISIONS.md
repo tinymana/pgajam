@@ -94,3 +94,10 @@ The swing, strike, putt and cup recordings supplied by the creative director are
 - Twelve items per drop with a fixed make-up of slots and rarities; rarity decides price and which patterns an item may use. Themes rotate through a list of twelve.
 - A drop item's id (`drop-<week>-<place>`) is all that is saved; the item is regenerated from it. **Consequence:** the drop generator and theme list must not change in a way that alters past weeks, or items players own will change. Add new themes and patterns behind a version before changing either.
 - Open: prices against earn rates have not been play-tested; old drops do not yet rotate back.
+
+## D-27 — Handicap index and profile photo, first version (28 Nov 2026)
+
+Follows D-21 (handicap index is the overall ranking; golf stats sit beside it; players may use their own picture).
+
+- **Index formula** (in `career.ts`, unit-tested): differential = strokes over par × 18 ÷ holes played − 1.5 × (course difficulty − 3); index = mean of the best 40% of the last 20 differentials × 0.96; three rounds needed. This borrows the shape of the World Handicap System but is not it: there are no course or slope ratings, and three-hole rounds are scaled up, which makes short rounds swingy. **Open:** whether short rounds should count less, and a proper course rating from the generator's test golfers.
+- **Photo:** stored as a 256 px JPEG in the browser's storage, per set of initials. It never leaves the device in this version. When accounts arrive, uploaded pictures of people will need moderation and a way to report and remove them before they are shown to other players.

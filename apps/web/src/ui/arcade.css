@@ -562,3 +562,25 @@
 .tile--rare .tile__swatch { box-shadow: inset 0 0 0 2px #5fb8ff, inset 0 -14px 20px rgba(0, 0, 0, 0.18); }
 .tile--epic .tile__swatch { box-shadow: inset 0 0 0 2px #c98bff, inset 0 -14px 20px rgba(0, 0, 0, 0.18); }
 .tile--legendary .tile__swatch { box-shadow: inset 0 0 0 2px #ffcf1f, 0 0 16px rgba(255, 190, 0, 0.45), inset 0 -14px 20px rgba(0, 0, 0, 0.18); }
+
+/* Career card: who you are on the left, your handicap index and record on the right. */
+.career { display: flex; gap: clamp(16px, 2.6vw, 38px); align-items: stretch; text-align: left; width: min(94vw, 980px); padding: clamp(16px, 2vw, 28px); border-radius: 22px; background: linear-gradient(180deg, rgba(20, 12, 52, 0.9), rgba(9, 5, 26, 0.93)); border: 1px solid rgba(255, 207, 31, 0.45); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12); backdrop-filter: blur(14px); font-family: "Montserrat", system-ui, sans-serif; color: #fff; pointer-events: auto; }
+.career__who { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: clamp(120px, 15vw, 190px); }
+.career__photo { width: clamp(110px, 14vw, 180px); aspect-ratio: 1; object-fit: cover; border-radius: 18px; border: 3px solid #ffcf1f; box-shadow: 0 0 26px rgba(255, 190, 0, 0.4); }
+.career__name { font: 900 italic clamp(24px, 3.4vw, 46px)/1 "Montserrat", system-ui, sans-serif; color: #ffd84a; letter-spacing: 0.04em; }
+.career__nick { font: 800 italic clamp(10px, 1.1vw, 15px)/1.2 "Montserrat", system-ui, sans-serif; color: #ff8ab8; text-align: center; }
+.career__upload, .career__remove { all: unset; cursor: pointer; margin-top: 4px; padding: 7px 14px; border-radius: 999px; font: 800 clamp(9px, 0.85vw, 11px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.1em; color: #fff; border: 1px solid rgba(255, 255, 255, 0.3); }
+.career__upload:hover, .career__remove:hover { border-color: #ffcf1f; color: #ffcf1f; }
+.career__upload:focus-within { outline: 2px solid #ffcf1f; outline-offset: 2px; }
+.career__upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.career__remove { color: #b3a9d6; border-color: transparent; padding: 4px 10px; }
+.career__body { flex: 1; display: flex; flex-direction: column; gap: clamp(10px, 1.6vh, 18px); min-width: 0; }
+.career__index { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.career__index small { font: 800 clamp(10px, 0.95vw, 13px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.16em; color: #b3a9d6; }
+.career__index b { font: 900 italic clamp(34px, 5vw, 68px)/0.9 "Montserrat", system-ui, sans-serif; color: #ffd84a; text-shadow: 0 0 26px rgba(255, 190, 0, 0.5); font-variant-numeric: tabular-nums; }
+.career__index i { font: 700 clamp(9px, 0.85vw, 11px)/1 "Montserrat", system-ui, sans-serif; font-style: normal; letter-spacing: 0.1em; color: #8f86b8; }
+.career__stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(84px, 9vw, 120px), 1fr)); gap: 8px; }
+.career__stat { display: flex; flex-direction: column; gap: 4px; padding: 9px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
+.career__stat b { font: 900 italic clamp(14px, 1.6vw, 22px)/1 "Montserrat", system-ui, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+.career__stat small { font: 800 clamp(7px, 0.7vw, 9.5px)/1.1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.1em; color: #b3a9d6; }
+@media (max-width: 640px) { .career { flex-direction: column; } .career__who { flex-direction: row; flex-wrap: wrap; justify-content: center; } }

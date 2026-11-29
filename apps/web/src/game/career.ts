@@ -20,8 +20,19 @@ export interface CareerStats {
   recoveryChances: number;
   recoveries: number;
   birdies: number;
+  /** Two under par. (Saves from before albatrosses were counted separately may include them here.) */
   eagles: number;
+  albatrosses: number;
+  holesInOne: number;
+  pars: number;
+  bogeys: number;
+  /** Double bogey or worse. */
+  doubles: number;
+  /** Longest putt holed, in feet. */
+  longestPutt: number;
   holeScores: number[]; // score to par per hole, most recent last
+  /** One number per finished round, most recent last, at most twenty: see roundDifferential. */
+  differentials: number[];
 }
 
 export const EMPTY_CAREER: CareerStats = {
@@ -40,8 +51,70 @@ export const EMPTY_CAREER: CareerStats = {
   recoveries: 0,
   birdies: 0,
   eagles: 0,
+  albatrosses: 0,
+  holesInOne: 0,
+  pars: 0,
+  bogeys: 0,
+  doubles: 0,
+  longestPutt: 0,
   holeScores: [],
+  differentials: [],
 };
+
+// --- Handicap index ----------------------------------------------------------------
+//
+// A golfer's overall ranking number, in the spirit of the World Handicap System but sized for
+// arcade rounds of three, six or nine holes. Lower is better; better than scratch shows as "+".
+
+/**
+ * What one round says about a golfer: strokes over par, scaled up to eighteen holes, and eased
+ * by a stroke and a half for each step the course is harder than average (difficulty 3 of 5).
+ */
+export function roundDifferential(toPar: number, holes: number, difficulty: number): number {
+  return (toPar * 18) / Math.max(1, holes) - (difficulty - 3) * 1.5;
+}
+
+/** Rounds needed before an index is given. */
+export const INDEX_ROUNDS = 3;
+
+/**
+ * The handicap index: of the last twenty rounds, the best two in every five are averaged and
+ * taken at 96%. Null until INDEX_ROUNDS rounds have been played.
+ */
+export function handicapIndex(c: CareerStats): number | null {
+  const recent = c.differentials.slice(-20);
+  if (recent.length < INDEX_ROUNDS) return null;
+  const best = [...recent].sort((a, b) => a - b).slice(0, Math.max(1, Math.ceil(recent.length * 0.4)));
+  const index = (best.reduce((a, b) => a + b, 0) / best.length) * 0.96;
+  return Math.max(-9.9, Math.min(54, Math.round(index * 10) / 10));
+}
+
+/** How an index is written: "12.4", or "+2.4" for a golfer better than scratch. */
+export function formatIndex(index: number | null): string {
+  if (index === null) return "—";
+  return index < 0 ? `+${(-index).toFixed(1)}` : index.toFixed(1);
+}
+
+const PHOTO_KEY = "teejam:photo";
+
+/** The golfer's own profile picture, as a small JPEG data address, or null. Kept on this device only. */
+export function loadPhoto(initials: string): string | null {
+  try {
+    const value = window.localStorage.getItem(`${PHOTO_KEY}:${initials}`);
+    return value && value.startsWith("data:image/") ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePhoto(initials: string, photo: string | null): void {
+  try {
+    if (photo) window.localStorage.setItem(`${PHOTO_KEY}:${initials}`, photo);
+    else window.localStorage.removeItem(`${PHOTO_KEY}:${initials}`);
+  } catch {
+    // Storage full or unavailable: the picture then lasts for this visit only.
+  }
+}
 
 export interface Attributes {
   power: number;
@@ -96,11 +169,11 @@ const KEY = "arcade-golf-career-v1";
 export function loadCareer(initials: string): CareerStats {
   try {
     const raw = window.localStorage.getItem(`${KEY}:${initials}`);
-    if (raw) return { ...EMPTY_CAREER, ...(JSON.parse(raw) as Partial<CareerStats>) };
+    if (raw) return { ...EMPTY_CAREER, holeScores: [], differentials: [], ...(JSON.parse(raw) as Partial<CareerStats>) };
   } catch {
     // Storage can be unavailable; the career is then per-session.
   }
-  return { ...EMPTY_CAREER, holeScores: [] };
+  return { ...EMPTY_CAREER, holeScores: [], differentials: [] };
 }
 
 export function saveCareer(initials: string, career: CareerStats): void {

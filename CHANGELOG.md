@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Career card and profile.** The player card is now a career card: handicap index, attribute dots and fifteen stats (rounds, best round, holes in one, albatrosses, eagles, birdies, pars, bogeys, doubles or worse, greens in regulation, fairways, putts per hole, long drive, long putt, rep).
+  - **Handicap index:** each finished round gives a differential (strokes over par scaled to eighteen holes, eased by 1.5 strokes per step of course difficulty above 3). The index is the average of the best two in every five of the last twenty rounds, at 96%. It needs three rounds. Better than scratch shows as "+".
+  - **Profile photo:** a player can add their own picture. It is cropped square, shrunk to 256 px and kept on the device only; nothing is uploaded anywhere.
+  - Albatrosses and holes in one are now counted separately from eagles; pars, bogeys, doubles and the longest holed putt are new.
+
 - **Sharper 3D models.** Trees, bushes and the gallery are no longer the blocky stand-ins of the studio's models.
   - New tool `tools/simplify_model.py` reduces the studio's multi-million-triangle models by collapsing edges (meshoptimizer) and keeps their shape and texture; the old tool merged points by grid cell, which is what made foliage blocky and textures noisy. Textures are now 1024 px, saved at a moderate quality so the single-page demo stays under the 20 MB it can be published at.
   - Each tree and bush has three levels of detail (about 14,000 to 28,000 triangles for trees up close, 3,500 to 6,000 in the middle distance, the old light models far away). Each spectator has two: the studio's model as supplied (about 4,000 triangles) and the old 500-triangle copy.

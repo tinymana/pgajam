@@ -227,29 +227,86 @@ function Initials({ hud }: { hud: HudState }) {
   );
 }
 
-function Card({ hud }: { hud: HudState }) {
+/** Reads a picture the player chose, crops it square from the middle and shrinks it to a small JPEG. */
+function squarePhoto(file: File, done: (photo: string) => void): void {
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  image.onload = () => {
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const context = canvas.getContext("2d");
+    if (context && side > 0) {
+      context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+      done(canvas.toDataURL("image/jpeg", 0.85));
+    }
+    URL.revokeObjectURL(url);
+  };
+  image.onerror = () => URL.revokeObjectURL(url);
+  image.src = url;
+}
+
+function Card({ hud, game }: { hud: HudState; game: Game }) {
   const c = hud.career;
+  const share = (part: number, whole: number): string => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—");
+  const stats: [string, string][] = [
+    ["ROUNDS", String(c.rounds)],
+    ["BEST ROUND", c.bestRoundToPar === null ? "—" : toPar(c.bestRoundToPar)],
+    ["HOLES IN ONE", String(c.holesInOne)],
+    ["ALBATROSSES", String(c.albatrosses)],
+    ["EAGLES", String(c.eagles)],
+    ["BIRDIES", String(c.birdies)],
+    ["PARS", String(c.pars)],
+    ["BOGEYS", String(c.bogeys)],
+    ["DOUBLES +", String(c.doubles)],
+    ["GREENS IN REG", share(c.greensInRegulation, c.holes)],
+    ["FAIRWAYS", share(c.fairwaysHit, c.fairwayChances)],
+    ["PUTTS / HOLE", c.holes > 0 ? (c.putts / c.holes).toFixed(1) : "—"],
+    ["LONG DRIVE", c.longestDrive ? `${c.longestDrive} YDS` : "—"],
+    ["LONG PUTT", c.longestPutt ? `${c.longestPutt} FT` : "—"],
+    ["REP", hud.rep.toLocaleString()],
+  ];
   return (
     <div className="screen screen--panel">
-      <div className="card">
-        <div className="card__left">
-          <Portrait face={c.rounds === 0 ? "wink" : "smug"} />
-          <div className="card__name">{hud.initials}</div>
+      <div className="career">
+        <div className="career__who">
+          {hud.photo ? <img className="career__photo" src={hud.photo} alt="" /> : <Portrait face={c.rounds === 0 ? "wink" : "smug"} />}
+          <div className="career__name">{hud.initials}</div>
+          <div className="career__nick">{hud.nickname}</div>
+          <label className="career__upload">
+            {hud.photo ? "CHANGE PHOTO" : "ADD YOUR PHOTO"}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) squarePhoto(file, (photo) => game.setPhoto(photo));
+                event.target.value = "";
+              }}
+            />
+          </label>
+          {hud.photo && (
+            <button type="button" className="career__remove" onPointerDown={() => game.setPhoto(null)}>
+              REMOVE
+            </button>
+          )}
         </div>
-        <div className="card__right">
-          <div className="card__nick">{hud.nickname}</div>
+        <div className="career__body">
+          <div className="career__index">
+            <small>HANDICAP INDEX</small>
+            <b>{hud.handicap}</b>
+            {hud.handicap === "—" && <i>PLAY {Math.max(1, 3 - c.rounds)} MORE ROUND{3 - c.rounds === 1 ? "" : "S"} TO GET ONE</i>}
+          </div>
           <Dots attributes={hud.attributes} />
-          <div className="card__record">
-            <span>REP {hud.rep.toLocaleString()}</span>
-            <span>ROUNDS {c.rounds}</span>
-            <span>BEST {c.bestRoundToPar === null ? "—" : toPar(c.bestRoundToPar)}</span>
-            <span>BIRDIES {c.birdies}</span>
-            <span>LONG DRIVE {c.longestDrive ? `${c.longestDrive} YDS` : "—"}</span>
+          <div className="career__stats">
+            {stats.map(([label, value]) => (
+              <div key={label} className="career__stat">
+                <b>{value}</b>
+                <small>{label}</small>
+              </div>
+            ))}
           </div>
         </div>
-      </div>
-      <div className="versus">
-        {hud.initials} <em>VS</em> THE COURSE <small>PRESS START TO PICK YOUR GAME</small>
       </div>
       <div className="blink start">PRESS START</div>
     </div>
@@ -543,7 +600,7 @@ export function Overlay({ game }: { game: Game }) {
       {hud.phase === "locker" && <LockerRoom hud={hud} game={game} />}
       {hud.phase === "generating" && <Generating hud={hud} />}
       {hud.phase === "initials" && <Initials hud={hud} />}
-      {hud.phase === "card" && <Card hud={hud} />}
+      {hud.phase === "card" && <Card hud={hud} game={game} />}
       {hud.phase === "summary" && <Summary hud={hud} />}
       {inPlay && <Play hud={hud} />}
       {hud.phase === "intro" && (

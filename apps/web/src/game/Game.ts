@@ -45,7 +45,7 @@ import {
   type Terrain,
 } from "@pgajam/engine";
 import { AudioKit } from "./audio";
-import { EMPTY_CAREER, attributes, loadBoard, loadCareer, nickname, saveBoard, saveCareer, type Attributes, type BoardEntry, type CareerStats } from "./career";
+import { EMPTY_CAREER, attributes, formatIndex, handicapIndex, loadBoard, loadCareer, loadPhoto, nickname, roundDifferential, saveBoard, saveCareer, savePhoto, type Attributes, type BoardEntry, type CareerStats } from "./career";
 import { pickLine, type LineKind } from "./lines";
 import { SceneView } from "./SceneView";
 import { Store } from "./store";
@@ -108,6 +108,10 @@ export interface HudState {
   nickname: string;
   attributes: Attributes;
   career: CareerStats;
+  /** The golfer's handicap index as written on the card, or a dash before it is established. */
+  handicap: string;
+  /** The golfer's own profile picture (a data address), if they have added one. */
+  photo: string | null;
   courseName: string;
   roundNumber: number;
   holeNumber: number;
@@ -313,6 +317,7 @@ export class Game {
   private lockerIndex = 0;
   /** A camera placed by a test, held until released. */
   private heldCamera: number[] | null = null;
+  private photo: string | null = null;
   /** A flight camera chosen by a test, used for every shot until cleared. */
   private forcedCam: FlightCam | null = null;
   private popups: { id: number; text: string; why: string; until: number }[] = [];
@@ -581,6 +586,14 @@ export class Game {
     this.publish();
   }
 
+  /** Sets (or, with null, removes) the golfer's own profile picture. Kept on this device only. */
+  setPhoto(photo: string | null): void {
+    if (photo !== null && !/^data:image\/(jpeg|png|webp);base64,/.test(photo)) return;
+    this.photo = photo;
+    savePhoto(this.initials, photo);
+    this.publish();
+  }
+
   // --- Locker room ------------------------------------------------------------------
 
   /** What the golfer is wearing right now: his loadout, with the highlighted locker item tried on. */
@@ -742,6 +755,7 @@ export class Game {
   private toCard(): void {
     while (this.initials.length < 3) this.initials += "A";
     this.career = loadCareer(this.initials);
+    this.photo = loadPhoto(this.initials);
     this.audio.select();
     this.menu = null;
     this.phase = "card";
@@ -1192,6 +1206,7 @@ export class Game {
     if (shot.club.putter && shot.fromSurface === SURFACE.GREEN) {
       c.putts += 1;
       this.roundPutts += 1;
+      if (r.outcome === "holed") c.longestPutt = Math.max(c.longestPutt, Math.round(feet(r.stats.total)));
     }
     if (before.strokes === 0 && hole.par >= 4) {
       c.fairwayChances += 1;
@@ -1265,8 +1280,13 @@ export class Game {
     this.scores[this.holeIndex] = strokes;
     c.holes += 1;
     c.totalToPar += toPar;
-    if (toPar === -1) c.birdies += 1;
-    if (toPar <= -2) c.eagles += 1;
+    if (strokes === 1) c.holesInOne += 1;
+    if (toPar <= -3) c.albatrosses += 1;
+    else if (toPar === -2) c.eagles += 1;
+    else if (toPar === -1) c.birdies += 1;
+    else if (toPar === 0) c.pars += 1;
+    else if (toPar === 1) c.bogeys += 1;
+    else c.doubles += 1;
     c.holeScores = [...c.holeScores, toPar].slice(-30);
 
     const picked = this.holeState.pickedUp;
@@ -1334,6 +1354,8 @@ export class Game {
     const c = this.career;
     c.rounds += 1;
     if (c.bestRoundToPar === null || total < c.bestRoundToPar) c.bestRoundToPar = total;
+    // The demo course counts as a touch easier than average.
+    c.differentials = [...c.differentials, roundDifferential(total, this.roundHoles.length, this.course?.difficulty ?? 2)].slice(-20);
     saveCareer(this.initials, c);
     this.phase = "summary";
     this.calloutQueue.length = 0;
@@ -2078,6 +2100,8 @@ export class Game {
       nickname: nickname(this.career),
       attributes: attributes(this.career),
       career: { ...this.career },
+      handicap: formatIndex(handicapIndex(this.career)),
+      photo: this.photo,
       courseName: this.course?.name ?? this.terrain?.course.name ?? "",
       roundNumber: this.roundNumber,
       holeNumber: this.holeIndex + 1,
@@ -2180,6 +2204,7 @@ export class Game {
     generate: (seed: string, biome?: BiomeId): void => {
       if (this.initials.length < 3) this.initials = "TMS";
       this.career = loadCareer(this.initials);
+    this.photo = loadPhoto(this.initials);
       const steps = generateCourseSteps(seed, biome);
       for (;;) {
         const next = steps.next();
