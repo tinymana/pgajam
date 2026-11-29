@@ -21,6 +21,7 @@ import semiRoughTile from "../assets/ground/semiRough.jpg";
 import waterTile from "../assets/ground/water.jpg";
 import golferAtlas from "../assets/golfer.json";
 import { GolferRig, type ClubKind } from "./golferRig";
+import type { Loadout } from "./locker";
 import { drawCloudSprite, drawHorizonStrip, type HorizonStyle } from "./pixelArt";
 
 /**
@@ -832,6 +833,7 @@ export class SceneView {
     const golfer = new GolferRig();
     golfer.group.rotation.y = Math.PI / 2;
     this.golferModel = golfer;
+    if (this.outfit) golfer.setOutfit(this.outfit);
     const shadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }),
@@ -877,6 +879,35 @@ export class SceneView {
     } catch {
       return "";
     }
+  }
+
+  private outfit: Loadout | null = null;
+  private ballTint = 0xffffff;
+
+  /** Dresses the 3D golfer. Remembered, so it also applies to a golfer built later. */
+  setOutfit(loadout: Loadout): void {
+    this.outfit = loadout;
+    this.golferModel?.setOutfit(loadout);
+  }
+
+  /** The colour of the ball when it is not on fire. */
+  setBallColor(color: string): void {
+    this.ballTint = new THREE.Color(color).getHex();
+    this.setFire(this.fire);
+  }
+
+  /** The colour of the aim line. */
+  setAimColor(color: string): void {
+    (this.aimLine.material as THREE.MeshBasicMaterial).color.set(color);
+  }
+
+  /** Where the 3D golfer stands and which way he faces, in the world. */
+  golferFocus(): { x: number; y: number; z: number; fx: number; fz: number } | null {
+    if (!this.golferModel || !this.modelRig) return null;
+    this.modelRig.updateMatrixWorld(true);
+    const at = this.golferModel.group.getWorldPosition(new THREE.Vector3());
+    const facing = this.golferModel.group.getWorldDirection(new THREE.Vector3());
+    return { x: at.x, y: at.y, z: at.z, fx: facing.x, fz: facing.z };
   }
 
   /** Right- or left-handed golfer. */
@@ -929,7 +960,7 @@ export class SceneView {
     this.fire = on;
     this.golferModel?.setFire(on);
     (this.ball.material as THREE.MeshLambertMaterial).emissive.setHex(on ? 0xff5a00 : 0x555555);
-    (this.ball.material as THREE.MeshLambertMaterial).color.setHex(on ? 0xffc84a : 0xffffff);
+    (this.ball.material as THREE.MeshLambertMaterial).color.setHex(on ? 0xffc84a : this.ballTint);
   }
 
   clearTrail(): void {

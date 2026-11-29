@@ -58,3 +58,14 @@ These were needed to build the Phase 1 demo. Each is easy to change and none is 
 | D-11 | Renderer: Three.js `WebGPURenderer` with WebGL 2 fallback, confirmed by a spike; classic `WebGLRenderer` if the spike fails. | 2026-11-27 | Spike code is in `apps/web/src/spike`. Automated start-up checks run in CI; **visual sign-off on real hardware in Chrome, Firefox and Safari is still outstanding** before this is final. |
 | D-12 | Monorepo layout and tooling: pnpm workspaces, Vite, Vitest, Playwright. | 2026-11-27 | TypeScript is pinned to 6.x because the linter does not yet support 7. |
 | — | Technical assessment and Phase 1 architecture (scope per `docs/TECHNICAL_ASSESSMENT.md` §8). | 2026-11-27 | |
+
+## D-22 — Create-a-golfer, first version (28 Nov 2026)
+
+**Decided by:** creative director ("gameplay is pretty locked… start working on features"; "yes create a golfer").
+
+- Swing, physics and momentum are treated as approved. They are not to change without sign-off.
+- Clothes are painted onto the one base body as recipes (colour, pattern, sleeve or leg length), not modelled. This gives a large catalogue from no new art. Hats, glasses and other shaped accessories need models from the studio and are not in this version.
+- Locker items are cosmetic only. Nothing bought with rep changes a shot.
+- Rep is spent from the same balance it is earned into. Locker and rep are stored on the device; they can be edited there, so they move to the server with accounts before they matter between players.
+- A golfer who has never opened the locker looks exactly like the studio's model.
+- Open: ball "camos" are plain colours for now (patterns need a ball texture pass); the shoe is painted on a bare foot, so toes still show in close-up until a shoe model exists.

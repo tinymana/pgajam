@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Locker room (create-a-golfer, first version):** reached from Arcade Play. Tops, bottoms, shoes, glove, hair, skin tone, ball colour and aim-line colour, 66 items in all. Free starter items in every section; the rest are bought with rep. The highlighted item is tried on the golfer live. The aim line's Colour Wheel item unlocks any colour. Saved on the device. Cosmetic only.
+- **How clothes work:** garments are recipes painted onto the studio's base body at run time, using a baked map of which part of the body each texel of its texture is on (`tools/bake_body_regions.py`, `apps/web/src/game/locker.ts`). A new golfer still looks exactly like the studio model until something is put on.
+- **Tests:** the web app now has unit tests (`pnpm test` runs engine and web).
+
 - **Hole-out card:** shows the rep earned on the hole and the running total.
 
 ### Phase 2 — Procedural courses, title screen, scenery pass

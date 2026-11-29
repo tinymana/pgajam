@@ -1,6 +1,7 @@
 import * as THREE from "three/webgpu";
 import bodyMeshUrl from "../assets/golfer/body.bin?url";
 import bodySkin from "../assets/golfer/body.jpg";
+import bodyRegions from "../assets/golfer/body_regions.png";
 import driverMesh from "../assets/golfer/club_driver.bin?url";
 import driverSkin from "../assets/golfer/club_driver.jpg";
 import ironMesh from "../assets/golfer/club_iron.bin?url";
@@ -11,6 +12,7 @@ import wedgeMesh from "../assets/golfer/club_wedge.bin?url";
 import wedgeSkin from "../assets/golfer/club_wedge.jpg";
 import poseData from "../assets/golfer/poses.json";
 import skeletonData from "../assets/golfer/skeleton.json";
+import { paintBody, type Loadout } from "./locker";
 
 /**
  * The studio's rigged golfer and clubs.
@@ -180,6 +182,34 @@ export class GolferRig {
   private lieAngle(kind: ClubKind): number {
     const drop = this.dropOf(kind);
     return Math.atan2(Math.sqrt(1 - drop * drop), drop);
+  }
+
+  private outfit: Loadout | null = null;
+  private outfitKey = "";
+  private paintSource: Promise<{ base: Uint8ClampedArray; regions: Uint8ClampedArray; size: number; half: number }> | null = null;
+
+  /** Dresses the golfer: paints the loadout's clothes, hair and skin tone onto the body texture. */
+  setOutfit(loadout: Loadout): void {
+    const key = [loadout.skin, loadout.hair, loadout.top, loadout.bottom, loadout.shoes, loadout.glove].join("|");
+    if (key === this.outfitKey) return;
+    this.outfitKey = key;
+    this.outfit = loadout;
+    this.paintSource ??= Promise.all([pixelsOf(bodySkin), pixelsOf(bodyRegions)]).then(([base, regions]) => ({ base: base.data, regions: regions.data, size: base.width, half: regions.height }));
+    void this.paintSource.then((source) => {
+      if (this.outfitKey !== key || !this.outfit) return;
+      const pixels = paintBody(source.base, source.size, source.regions, source.half, this.outfit);
+      const texture = new THREE.DataTexture(new Uint8Array(pixels.buffer), source.size, source.size, THREE.RGBAFormat);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.flipY = false;
+      texture.magFilter = THREE.LinearFilter;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.generateMipmaps = true;
+      texture.needsUpdate = true;
+      const old = this.material.map;
+      this.material.map = texture;
+      this.material.needsUpdate = true;
+      old?.dispose();
+    });
   }
 
   /** Right- or left-handed. A left-hander is the mirror image, standing on the other side of the ball. */
@@ -452,4 +482,18 @@ function setLie(geometry: THREE.BufferGeometry, headAtTop: boolean, angle: numbe
   position.needsUpdate = true;
   geometry.computeVertexNormals();
   return toe;
+}
+
+/** The pixels of an image, as RGBA bytes. */
+async function pixelsOf(url: string): Promise<ImageData> {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("no 2D canvas");
+  context.drawImage(image, 0, 0);
+  return context.getImageData(0, 0, canvas.width, canvas.height);
 }

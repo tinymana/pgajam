@@ -141,6 +141,53 @@ function Menu({ hud, game }: { hud: HudState; game: Game }) {
   );
 }
 
+function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
+  const locker = hud.locker;
+  if (!locker) return null;
+  const item = locker.items[locker.index];
+  return (
+    <div className="locker">
+      <div className="locker__head">
+        <h1 className="locker__title">LOCKER ROOM</h1>
+        <div className="locker__rep">
+          <b>{locker.rep.toLocaleString()}</b> REP
+        </div>
+      </div>
+      <div className="locker__tabs" role="tablist">
+        {locker.slots.map((slot) => (
+          <button key={slot.id} type="button" role="tab" aria-selected={slot.id === locker.slot} className={`locker__tab${slot.id === locker.slot ? " locker__tab--on" : ""}`} onPointerDown={() => game.lockerPick(slot.id)}>
+            {slot.label}
+          </button>
+        ))}
+      </div>
+      <div className="locker__grid">
+        {locker.items.map((entry, i) => (
+          <button key={entry.id} type="button" className={`tile${i === locker.index ? " tile--on" : ""}${entry.owned ? "" : " tile--locked"}`} onPointerDown={() => game.lockerSelect(i)}>
+            <span className="tile__swatch" style={{ background: entry.swatch.length > 1 ? `linear-gradient(135deg, ${entry.swatch.map((c, n) => `${c} ${(n * 100) / entry.swatch.length}% ${((n + 1) * 100) / entry.swatch.length}%`).join(", ")})` : entry.swatch[0] }} />
+            <span className="tile__name">{entry.name}</span>
+            <span className="tile__tag">{entry.equipped ? "WEARING" : entry.owned ? "OWNED" : `${entry.price.toLocaleString()} REP`}</span>
+          </button>
+        ))}
+      </div>
+      {locker.wheel && (
+        <label className="locker__wheel">
+          PICK YOUR COLOUR
+          <input type="color" value={locker.wheel} onChange={(event) => game.lockerWheel(event.target.value)} />
+        </label>
+      )}
+      <div className="locker__foot">
+        <button type="button" className="locker__back" onPointerDown={() => game.lockerClose()}>
+          BACK
+        </button>
+        <button type="button" className={`locker__act${locker.canAct ? "" : " locker__act--off"}`} onPointerDown={() => game.lockerAct()}>
+          {item ? locker.action : ""}
+        </button>
+      </div>
+      <div className="locker__keys">A / D SECTION · W / S ITEM · ENTER TO BUY OR WEAR · ESC BACK</div>
+    </div>
+  );
+}
+
 function Generating({ hud }: { hud: HudState }) {
   return (
     <div className="screen screen--menu">
@@ -481,6 +528,7 @@ export function Overlay({ game }: { game: Game }) {
       )}
       {hud.phase === "title" && <Title hud={hud} game={game} />}
       {hud.phase === "menu" && <Menu hud={hud} game={game} />}
+      {hud.phase === "locker" && <LockerRoom hud={hud} game={game} />}
       {hud.phase === "generating" && <Generating hud={hud} />}
       {hud.phase === "initials" && <Initials hud={hud} />}
       {hud.phase === "card" && <Card hud={hud} />}

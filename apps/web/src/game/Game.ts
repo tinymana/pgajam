@@ -52,12 +52,26 @@ import { Store } from "./store";
 import { ClickMeter, SwingTracker, type SwingOutcome, isPerfect } from "./swing";
 import { loadVault, saveVault, type VaultEntry } from "./vault";
 
-export type Phase = "loading" | "title" | "initials" | "card" | "menu" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
+import { SLOTS, ballColor, buy, equip, itemsIn, lineColor, newLocker, repairLocker, type Loadout, type Locker, type Slot } from "./locker";
+
+export type Phase = "loading" | "title" | "initials" | "card" | "menu" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
 
 export type MenuId = "title" | "lobby" | "biome" | "course" | "vault";
 export interface MenuItem {
   label: string;
   detail?: string;
+}
+export interface LockerHud {
+  slot: Slot;
+  slots: { id: Slot; label: string }[];
+  items: { id: string; name: string; price: number; owned: boolean; equipped: boolean; swatch: string[] }[];
+  index: number;
+  rep: number;
+  /** What pressing the button does to the highlighted item. */
+  action: string;
+  canAct: boolean;
+  /** The wheel's colour, while the colour-wheel aim line is highlighted and owned. */
+  wheel: string | null;
 }
 export interface MenuState {
   id: MenuId;
@@ -138,6 +152,8 @@ export interface HudState {
   rep: number;
   /** Rep earned on the hole being played, shown on the hole-out card. */
   holeRep: number;
+  /** The locker room screen, when it is open. */
+  locker: LockerHud | null;
   popups: { id: number; text: string; why: string }[];
   /** Yards of a big drive being celebrated; 0 otherwise. */
   driveSplash: number;
@@ -280,6 +296,9 @@ export class Game {
   /** Rep points, earned for good play and kept between visits. */
   private rep = readRep();
   private holeRep = 0;
+  private locker: Locker = readLocker();
+  private lockerSlot: Slot = "top";
+  private lockerIndex = 0;
   private popups: { id: number; text: string; why: string; until: number }[] = [];
   private popupId = 0;
   /** A big drive's distance, shown large for a moment. */
@@ -340,6 +359,7 @@ export class Game {
     this.canvas.addEventListener("pointerup", this.onPointerUp);
     this.canvas.addEventListener("pointercancel", this.onPointerUp);
     this.canvas.addEventListener("contextmenu", this.onContextMenu);
+    this.applyLook();
     this.view.start(this.frame);
     this.openMenu("title");
   }
@@ -426,6 +446,7 @@ export class Game {
           { label: "QUICK PLAY", detail: "MANA SPRINGS · 3 HOLES" },
           { label: "MYSTERY COURSE", detail: "GENERATE A BRAND NEW NINE" },
           { label: "COURSE VAULT", detail: `${this.vault.length} SAVED` },
+          { label: "LOCKER ROOM", detail: `DRESS YOUR GOLFER · ${this.rep.toLocaleString()} REP` },
           { label: "BACK" },
         ],
       };
@@ -516,6 +537,7 @@ export class Game {
         if (i === 0) this.startDemoRound();
         else if (i === 1) this.openMenu("biome");
         else if (i === 2) this.openMenu("vault");
+        else if (i === 3) this.openLocker();
         else this.openMenu("title");
         break;
       case "biome":
@@ -539,6 +561,129 @@ export class Game {
         break;
     }
     this.publish();
+  }
+
+  // --- Locker room ------------------------------------------------------------------
+
+  /** What the golfer is wearing right now: his loadout, with the highlighted locker item tried on. */
+  private get look(): Loadout {
+    if (this.phase !== "locker") return this.locker.equipped;
+    const item = itemsIn(this.lockerSlot)[this.lockerIndex];
+    return item ? { ...this.locker.equipped, [item.slot]: item.id } : this.locker.equipped;
+  }
+
+  /** Shows the current look on the golfer, the ball and the aim line. */
+  private applyLook(): void {
+    const look = this.look;
+    this.view.setOutfit(look);
+    this.view.setBallColor(ballColor(look));
+    this.view.setAimColor(lineColor(look, this.locker.lineColor));
+  }
+
+  private openLocker(): void {
+    this.menu = null;
+    this.phase = "locker";
+    this.lockerPick(this.lockerSlot);
+    // He stands on the first tee of whichever course is loaded, driver in hand.
+    const hole = this.terrain.course.holes[0];
+    if (hole) {
+      const to = hole.centerline[1] ?? hole.pin;
+      if (this.appliedHanded !== this.leftHanded) {
+        this.appliedHanded = this.leftHanded;
+        this.view.setGolferHanded(this.leftHanded);
+      }
+      this.view.setGolferMood(null);
+      this.view.setGolferClub("driver");
+      this.view.setSwingPose(0);
+      this.view.setGolfer(hole.tee.x, hole.tee.z, Math.atan2(to.z - hole.tee.z, to.x - hole.tee.x), true);
+      this.view.setBall(hole.tee.x, this.terrain.height(hole.tee.x, hole.tee.z), hole.tee.z);
+    }
+    this.publish();
+  }
+
+  /** Open one of the locker's sections, on whatever is worn from it. */
+  lockerPick(slot: Slot): void {
+    if (this.phase !== "locker") return;
+    this.lockerSlot = slot;
+    this.lockerIndex = Math.max(0, itemsIn(slot).findIndex((item) => item.id === this.locker.equipped[slot]));
+    this.applyLook();
+    this.publish();
+  }
+
+  /** Highlight an item, which tries it on. */
+  lockerSelect(index: number): void {
+    if (this.phase !== "locker") return;
+    const count = itemsIn(this.lockerSlot).length;
+    this.lockerIndex = ((index % count) + count) % count;
+    this.audio.blip();
+    this.applyLook();
+    this.publish();
+  }
+
+  /** Wear the highlighted item, buying it with rep first if it is not owned. */
+  lockerAct(): void {
+    if (this.phase !== "locker") return;
+    const item = itemsIn(this.lockerSlot)[this.lockerIndex];
+    if (!item) return;
+    if (!this.locker.owned.includes(item.id)) {
+      const result = buy(this.locker, this.rep, item.id);
+      if (!result.ok) {
+        this.say(`NEED ${(result.short ?? 0).toLocaleString()} MORE REP`, "bad", false);
+        return;
+      }
+      this.locker = result.locker;
+      this.rep = result.rep;
+      writeRep(this.rep);
+      this.audio.fanfare(1);
+      this.say(`${item.name.toUpperCase()} UNLOCKED`, "good", false);
+    } else {
+      this.audio.select();
+    }
+    this.locker = equip(this.locker, item.id);
+    writeLocker(this.locker);
+    this.applyLook();
+    this.publish();
+  }
+
+  /** The colour picked on the aim line's colour wheel. */
+  lockerWheel(color: string): void {
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+    this.locker = { ...this.locker, lineColor: color };
+    writeLocker(this.locker);
+    this.applyLook();
+    this.publish();
+  }
+
+  lockerClose(): void {
+    if (this.phase !== "locker") return;
+    this.openMenu("lobby");
+    this.applyLook();
+  }
+
+  private lockerHud(): LockerHud | null {
+    if (this.phase !== "locker") return null;
+    const items = itemsIn(this.lockerSlot);
+    const item = items[this.lockerIndex];
+    const owned = item ? this.locker.owned.includes(item.id) : false;
+    const worn = item ? this.locker.equipped[item.slot] === item.id : false;
+    const short = item ? item.price - this.rep : 0;
+    return {
+      slot: this.lockerSlot,
+      slots: SLOTS,
+      items: items.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        price: entry.price,
+        owned: this.locker.owned.includes(entry.id),
+        equipped: this.locker.equipped[entry.slot] === entry.id,
+        swatch: entry.swatch,
+      })),
+      index: this.lockerIndex,
+      rep: this.rep,
+      action: worn ? "WEARING" : owned ? "WEAR IT" : short > 0 ? `NEED ${short.toLocaleString()} MORE REP` : `BUY · ${item?.price.toLocaleString()} REP`,
+      canAct: !worn && (owned || short <= 0),
+      wheel: item?.custom && owned ? this.locker.lineColor : null,
+    };
   }
 
   private menuBack(): void {
@@ -1304,6 +1449,16 @@ export class Game {
         else if (confirm) this.menuActivate();
         else if (key === "Escape" || key === "Backspace") this.menuBack();
         break;
+      case "locker": {
+        const at = SLOTS.findIndex((entry) => entry.id === this.lockerSlot);
+        if (key === "Escape" || key === "Backspace") this.lockerClose();
+        else if (key === "ArrowLeft" || key === "a") this.lockerPick(SLOTS[(at + SLOTS.length - 1) % SLOTS.length]!.id);
+        else if (key === "ArrowRight" || key === "d") this.lockerPick(SLOTS[(at + 1) % SLOTS.length]!.id);
+        else if (key === "ArrowUp" || key === "w") this.lockerSelect(this.lockerIndex - 1);
+        else if (key === "ArrowDown" || key === "s") this.lockerSelect(this.lockerIndex + 1);
+        else if (confirm && !event.repeat) this.lockerAct();
+        break;
+      }
       case "card":
         if (confirm && !event.repeat) this.afterCard();
         else if (key === "Escape") this.openMenu("title");
@@ -1510,6 +1665,23 @@ export class Game {
       case "aim":
         this.updateAim(dt);
         break;
+      case "locker": {
+        // A slow sway around the golfer's front, with him held left of centre, clear of the locker's panel.
+        const focus = this.view.golferFocus();
+        if (focus) {
+          const swing = Math.sin(this.clock * 0.35) * 0.75;
+          const dx = focus.fx * Math.cos(swing) - focus.fz * Math.sin(swing);
+          const dz = focus.fx * Math.sin(swing) + focus.fz * Math.cos(swing);
+          const cx = focus.x + dx * 3.5;
+          const cz = focus.z + dz * 3.5;
+          // "Right" as the camera sees it, looking back at him.
+          const rx = dz;
+          const rz = -dx;
+          this.view.setCamera(cx + rx * 0.85, focus.y + 1.3, cz + rz * 0.85, focus.x + rx * 0.85, focus.y + 0.98, focus.z + rz * 0.85, true);
+        }
+        glide = 1;
+        break;
+      }
       case "flight":
         glide = this.updateFlight(dt);
         break;
@@ -1862,6 +2034,7 @@ export class Game {
       powerReadout,
       rep: this.rep,
       holeRep: this.holeRep,
+      locker: this.lockerHud(),
       popups: this.popups.map(({ id, text, why }) => ({ id, text, why })),
       driveSplash: this.driveSplash,
       screenFx: this.screenFx,
@@ -1982,6 +2155,24 @@ function writeHanded(left: boolean): void {
     window.localStorage.setItem(HANDED_KEY, left ? "1" : "0");
   } catch {
     // Storage can be unavailable (private windows); the choice then lasts for this visit only.
+  }
+}
+
+const LOCKER_KEY = "teejam:locker";
+
+function readLocker(): Locker {
+  try {
+    return repairLocker(JSON.parse(window.localStorage.getItem(LOCKER_KEY) ?? "null"));
+  } catch {
+    return newLocker();
+  }
+}
+
+function writeLocker(locker: Locker): void {
+  try {
+    window.localStorage.setItem(LOCKER_KEY, JSON.stringify(locker));
+  } catch {
+    // Storage can be unavailable (private windows); the locker then lasts for this visit only.
   }
 }
 

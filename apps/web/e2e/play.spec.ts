@@ -57,6 +57,24 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await waitPhase(page, ["menu"]);
   expect((await state(page)).menu?.id).toBe("lobby");
   await shot(page, "03b-lobby-menu");
+
+  // Locker room: dress the golfer from the free starter items, then head out.
+  for (let i = 0; i < 3; i++) await page.keyboard.press("s");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["locker"]);
+  await shot(page, "03c-locker-base", 2500);
+  for (let slot = 0; slot < 5; slot++) {
+    await page.keyboard.press("s");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("d");
+  }
+  const locker = (await state(page)).locker;
+  expect(locker?.slot).toBe("skin");
+  await page.keyboard.press("a");
+  await shot(page, "03d-locker-dressed", 2500);
+  await page.keyboard.press("Escape");
+  await waitPhase(page, ["menu"]);
+  expect((await state(page)).menu?.id).toBe("lobby");
   await page.keyboard.press("Enter");
   await waitPhase(page, ["intro"]);
   await shot(page, "04-hole-intro", 900);

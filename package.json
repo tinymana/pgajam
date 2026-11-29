@@ -11,7 +11,7 @@
     "build": "pnpm --filter @pgajam/web build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
-    "test": "pnpm --filter @pgajam/engine test",
+    "test": "pnpm -r test",
     "test:browsers": "pnpm --filter @pgajam/web e2e",
     "golden:update": "pnpm --filter @pgajam/engine golden:update",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
