@@ -13,6 +13,11 @@ const MUSIC = [
 ];
 
 /** Recorded announcer takes, by file name without extension. Empty until the studio's recordings are added. */
+/** Recorded sound effects in assets/sfx, by file name without its extension. */
+const SFX_FILES = import.meta.glob<string>("../assets/sfx/*.mp3", { eager: true, import: "default" });
+const SFX: Record<string, string> = {};
+for (const path of Object.keys(SFX_FILES)) SFX[path.slice(path.lastIndexOf("/") + 1, -4)] = SFX_FILES[path]!;
+
 const VOICE_FILES = import.meta.glob<string>("../assets/vo/*.{mp3,ogg,wav,m4a}", { eager: true, import: "default" });
 const VOICE: Record<string, string> = {};
 for (const path of Object.keys(VOICE_FILES)) VOICE[path.slice(path.lastIndexOf("/") + 1, path.lastIndexOf("."))] = VOICE_FILES[path]!;
@@ -107,7 +112,44 @@ export class AudioKit {
     for (let i = 0; i < length; i++) channel[i] = Math.random() * 2 - 1;
     this.startCrowd();
     this.startMusic();
+    this.loadSamples();
   }
+
+  private readonly samples: Record<string, AudioBuffer> = {};
+
+  /** Decodes the recorded effects once, so they can be played the instant they are needed. */
+  private loadSamples(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    for (const [name, url] of Object.entries(SFX)) {
+      const bytes = url.startsWith("data:")
+        ? Promise.resolve(Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), (c) => c.charCodeAt(0)).buffer)
+        : fetch(url).then((response) => response.arrayBuffer());
+      void bytes
+        .then((data) => ctx.decodeAudioData(data))
+        .then((buffer) => {
+          this.samples[name] = buffer;
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  /** Plays a recorded effect. False if it is not there (not loaded yet, or no such file), so the caller can fall back. */
+  private sample(name: string, volume: number, rate = 1): boolean {
+    const { ctx, master } = this;
+    const buffer = this.samples[name];
+    if (!ctx || !master || !buffer) return false;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    const gain = ctx.createGain();
+    gain.gain.value = volume;
+    source.connect(gain).connect(master);
+    source.start();
+    return true;
+  }
+
+  private hitCount = 0;
 
   setMuted(muted: boolean): void {
     this.muted = muted;
@@ -190,14 +232,22 @@ export class AudioKit {
   spinTap(taps: number): void {
     this.tone(taps > 0 ? 500 + taps * 180 : 500 + taps * 90, 0.09, "square", 0.13);
   }
+  // Swing, strike, putt and cup use the studio's recordings; the synthesised versions below them
+  // are only heard if a recording has not loaded.
   swing(power: number): void {
+    if (this.sample("swing", 0.35 + 0.45 * power, 0.9 + 0.25 * power)) return;
     this.noise(0.22, 500, 1.2, 0.12 + 0.2 * power, 3200);
   }
   hit(power: number, putter: boolean): void {
     if (putter) {
+      if (this.sample("putt", 0.5 + 0.4 * power)) return;
       this.tone(1400, 0.05, "triangle", 0.2);
       return;
     }
+    // Full swings take the loud strikes in turn; chips and half shots take the softer ones.
+    this.hitCount += 1;
+    const full = power > 0.55;
+    if (this.sample(full ? `hit-full-${(this.hitCount % 4) + 1}` : `hit-soft-${(this.hitCount % 3) + 1}`, full ? 0.75 + 0.25 * power : 0.5 + 0.5 * power)) return;
     this.noise(0.09, 2600, 0.7, 0.35 + 0.4 * power);
     this.tone(190, 0.16, "sine", 0.4 + 0.3 * power, 70);
     if (power > 0.9) this.tone(95, 0.3, "sawtooth", 0.18, 40);
@@ -211,6 +261,7 @@ export class AudioKit {
   }
   /** The ball dropping into the cup: a hollow knock on the liner, then a short rattle as it settles at the bottom. */
   cup(): void {
+    if (this.sample("cup", 0.9)) return;
     const knocks = [0, 0.1, 0.17, 0.22, 0.255, 0.28];
     knocks.forEach((delay, i) => {
       const level = 0.5 * Math.pow(0.62, i);

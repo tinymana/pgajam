@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Recorded sound effects:** the swing whoosh, club strikes (four full, three soft, taken in turn), the putter strike and the ball dropping in the cup now use the studio-supplied recordings in `assets/sfx`. The synthesised versions remain only as a fallback.
+
 - **Holing out:** the ball now vanishes into the cup. The last bead of its trail used to be left on the lip, looking like a ball that had not dropped.
 
 - **Heartbeat moments:** the music fades to a tenth of its usual level while the heartbeat plays, and fades back afterwards.

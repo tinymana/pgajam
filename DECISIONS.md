@@ -81,3 +81,7 @@ Ponds were ellipses in the engine, so drawing them any other shape would have pu
 **Asked for by:** creative director ("close putts are really tough to make, how can we fix?").
 
 Cause: a putt took the full path and face error of the swing, as a full shot does, so two degrees of wobble missed from four feet; the cup was close to true size; and the gauge's target was dying pace, so anything a touch under came up short. Changes, all visible tuning values in `tuning.ts`, none hidden or random: `puttErrorShare` 0.35, `cupRadius` 0.085 m, a gentler edge-speed rule, and a firm-pace target on the gauge. Full-shot physics are unchanged.
+
+## D-25 — Third-party sound effects (28 Nov 2026)
+
+The swing, strike, putt and cup recordings supplied by the creative director are from the Freesound community collection (file names `freesound_community-…`). The master prompt asks for original assets only, so these are an exception made on the creative director's instruction. **Open:** confirm the licence of each clip covers commercial use and whether credit is required, before public release. Source file names are kept in `art/source/sfx/SOURCES.md`.
