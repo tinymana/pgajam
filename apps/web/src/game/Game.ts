@@ -136,6 +136,8 @@ export interface HudState {
   powerReadout: string;
   /** Rep total, and pop-ups for rep just earned. */
   rep: number;
+  /** Rep earned on the hole being played, shown on the hole-out card. */
+  holeRep: number;
   popups: { id: number; text: string; why: string }[];
   /** Yards of a big drive being celebrated; 0 otherwise. */
   driveSplash: number;
@@ -277,6 +279,7 @@ export class Game {
   private previewPath: number[] = [];
   /** Rep points, earned for good play and kept between visits. */
   private rep = readRep();
+  private holeRep = 0;
   private popups: { id: number; text: string; why: string; until: number }[] = [];
   private popupId = 0;
   /** A big drive's distance, shown large for a moment. */
@@ -663,6 +666,7 @@ export class Game {
     if (this.course) this.useTerrain(buildLoop(this.course, this.roundHoles[index]?.loop ?? 0));
     this.holeState = startHole(this.hole);
     this.greenHitThisHole = false;
+    this.holeRep = 0;
     const windRng = this.roundRng.stream(`wind-${index}`);
     const biome = BIOMES[this.terrain.course.biome as BiomeId] ?? BIOMES.parkland;
     this.windMph = Math.round(windRng.range(biome.wind[0], biome.wind[1]));
@@ -935,6 +939,7 @@ export class Game {
   /** Rep earned: added to the running total (kept between visits) and shown as a pop-up. */
   private award(points: number, why: string): void {
     this.rep += points;
+    this.holeRep += points;
     writeRep(this.rep);
     this.popupId += 1;
     this.popups.push({ id: this.popupId, text: `+${points} REP`, why, until: this.clock + 1.9 });
@@ -1856,6 +1861,7 @@ export class Game {
       topView: this.topView,
       powerReadout,
       rep: this.rep,
+      holeRep: this.holeRep,
       popups: this.popups.map(({ id, text, why }) => ({ id, text, why })),
       driveSplash: this.driveSplash,
       screenFx: this.screenFx,

@@ -498,6 +498,10 @@ export function Overlay({ game }: { game: Game }) {
         <div className={`holeout holeout--${hud.holeOutTone}`}>
           <span className="holeout__title">{hud.holeOutTitle}!</span>
           <span className="holeout__detail">{hud.holeOutDetail}</span>
+          <span className="holeout__rep">
+            <b>+{hud.holeRep}</b> REP THIS HOLE
+            <i>{hud.rep.toLocaleString()} TOTAL</i>
+          </span>
           <span className="blink holeout__next">PRESS START</span>
         </div>
       )}

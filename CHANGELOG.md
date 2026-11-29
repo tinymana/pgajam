@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Hole-out card:** shows the rep earned on the hole and the running total.
+
 ### Phase 2 — Procedural courses, title screen, scenery pass
 
 - **Generator:** `generateCourse(seed, biome)` builds a validated nine-hole course in three loops. Holes are routed, hazards are placed at landing zones and around greens, ponds are carries or lateral trouble, sloped pins are repaired, and every loop is test-played by two scripted golfers before it is accepted.
