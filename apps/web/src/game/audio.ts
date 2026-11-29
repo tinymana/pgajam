@@ -26,6 +26,10 @@ export function voiceFile(text: string): string {
     .replace(/^-|-$/g, "");
 }
 
+/** How loud the soundtrack plays, and how loud it is under a heartbeat moment (0 to 1). */
+const MUSIC_VOLUME = 0.3;
+const MUSIC_HUSHED = 0.03;
+
 export class AudioKit {
   private voice: HTMLAudioElement | undefined;
   private music: HTMLAudioElement | undefined;
@@ -35,10 +39,29 @@ export class AudioKit {
   private startMusic(): void {
     if (this.music) return;
     const music = new Audio();
-    music.volume = 0.3;
+    music.volume = MUSIC_VOLUME;
     music.addEventListener("ended", () => this.nextTrack());
     this.music = music;
     this.playTrack();
+  }
+
+  private fadeTimer: number | undefined;
+
+  /** Glides the music to a new level over about half a second, so it never cuts in or out. */
+  private fadeMusic(level: number): void {
+    window.clearInterval(this.fadeTimer);
+    this.fadeTimer = window.setInterval(() => {
+      const music = this.music;
+      if (!music) return;
+      const gap = level - music.volume;
+      if (Math.abs(gap) < 0.01) {
+        music.volume = level;
+        window.clearInterval(this.fadeTimer);
+        this.fadeTimer = undefined;
+      } else {
+        music.volume = Math.min(1, Math.max(0, music.volume + gap * 0.25));
+      }
+    }, 50);
   }
 
   private playTrack(): void {
@@ -219,6 +242,8 @@ export class AudioKit {
 
   setHeartbeat(on: boolean): void {
     if (on === (this.heartbeatTimer !== undefined)) return;
+    // Under the heartbeat the music drops to a murmur, and comes back when the moment has passed.
+    this.fadeMusic(on ? MUSIC_HUSHED : MUSIC_VOLUME);
     if (!on) {
       window.clearInterval(this.heartbeatTimer);
       this.heartbeatTimer = undefined;
@@ -252,6 +277,7 @@ export class AudioKit {
 
   dispose(): void {
     this.setHeartbeat(false);
+    window.clearInterval(this.fadeTimer);
     void this.ctx?.close();
   }
 }

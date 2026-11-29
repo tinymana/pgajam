@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Heartbeat moments:** the music fades to a tenth of its usual level while the heartbeat plays, and fades back afterwards.
+
 - **Crisp green and bunker edges:** greens and bunkers are now drawn with a sharp cut edge instead of blending into the fringe across a metre. Fairway into first cut into rough stays soft.
 
 - **Short putts are fairer (engine tuning, D-24).** A swing's path and face error now reaches a putt at 35% strength (it was 100%, the same as a full shot, so a slightly crooked stroke missed a four-footer). The cup captures from 8.5 cm (was 6 cm) and takes a firmer ball at its edge. The gauge's gold notch for putts now marks the pace that would finish a foot past the hole, not the pace that dies at the front lip. Golden hashes regenerated.
