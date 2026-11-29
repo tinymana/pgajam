@@ -299,6 +299,8 @@ export class Game {
   private locker: Locker = readLocker();
   private lockerSlot: Slot = "top";
   private lockerIndex = 0;
+  /** A camera placed by a test, held until released. */
+  private heldCamera: number[] | null = null;
   private popups: { id: number; text: string; why: string; until: number }[] = [];
   private popupId = 0;
   /** A big drive's distance, shown large for a moment. */
@@ -1669,15 +1671,18 @@ export class Game {
         // A slow sway around the golfer's front, with him held left of centre, clear of the locker's panel.
         const focus = this.view.golferFocus();
         if (focus) {
-          const swing = Math.sin(this.clock * 0.35) * 0.75;
+          const swing = Math.sin(this.clock * 0.35) * 0.5;
           const dx = focus.fx * Math.cos(swing) - focus.fz * Math.sin(swing);
           const dz = focus.fx * Math.sin(swing) + focus.fz * Math.cos(swing);
-          const cx = focus.x + dx * 3.5;
-          const cz = focus.z + dz * 3.5;
+          const cx = focus.x + dx * 4.3;
+          const cz = focus.z + dz * 4.3;
           // "Right" as the camera sees it, looking back at him.
           const rx = dz;
           const rz = -dx;
-          this.view.setCamera(cx + rx * 0.85, focus.y + 1.3, cz + rz * 0.85, focus.x + rx * 0.85, focus.y + 0.98, focus.z + rz * 0.85, true);
+          this.view.setCamera(cx + rx * 1.05, focus.y + 1.35, cz + rz * 1.05, focus.x + rx * 1.05, focus.y + 0.9, focus.z + rz * 1.05, true);
+          // The ball is sized by how far the camera is, so it is placed again now the camera is close.
+          const hole = this.terrain.course.holes[0];
+          if (hole) this.view.setBall(hole.tee.x, this.terrain.height(hole.tee.x, hole.tee.z), hole.tee.z);
         }
         glide = 1;
         break;
@@ -1725,6 +1730,11 @@ export class Game {
       }
       default:
         break;
+    }
+
+    if (this.heldCamera) {
+      const h = this.heldCamera;
+      this.view.setCamera(h[0]!, h[1]!, h[2]!, h[3]!, h[4]!, h[5]!, true);
     }
 
     const clutch = this.isClutch;
@@ -2080,6 +2090,16 @@ export class Game {
       this.toCard();
       this.startDemoRound();
       this.introTime = 99;
+    },
+    /** Hold the camera on the course's first pond, from its bank. False when the course has none. */
+    lookAtPond: (): boolean => {
+      const pond = this.terrain.course.ponds[0];
+      if (!pond) return false;
+      this.heldCamera = [pond.x - pond.rx * 1.25, pond.level + 3.2, pond.z - pond.rz * 1.25, pond.x + pond.rx * 0.2, pond.level, pond.z + pond.rz * 0.2];
+      return true;
+    },
+    releaseCamera: (): void => {
+      this.heldCamera = null;
     },
     /** Generate a course in one go and open its menu. */
     generate: (seed: string, biome?: BiomeId): void => {

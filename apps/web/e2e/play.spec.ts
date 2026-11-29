@@ -232,6 +232,10 @@ test("mystery courses generate and play in every biome", async ({ page, browserN
     await page.keyboard.press("f");
     await shot(page, `22-${biome}-flyover`, 2600);
     await page.keyboard.press("f");
+    if (await page.evaluate(() => window.__arcadeGolf!.lookAtPond())) {
+      await shot(page, `24-${biome}-pond`, 1500);
+      await page.evaluate(() => window.__arcadeGolf!.releaseCamera());
+    }
     for (let guard = 0; guard < 14; guard++) {
       const s = await state(page);
       if (s.phase === "holeOut") break;
