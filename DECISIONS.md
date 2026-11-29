@@ -145,3 +145,18 @@ This departs from the brief's rule that attribute dots only describe and never c
 An engine change to ball behaviour. Plants are a trunk post and an upright ellipsoid crown, sized from one table (`plants.ts`) shared with the renderer. Crowns take speed and drop the ball; trunks, cacti and rocks bounce it. One strike per plant per shot, deterministic. Generated courses already keep trees at least 13 m outside every fairway, so a straight ball is unaffected; the generator's test golfers passed unchanged.
 
 **To confirm with him:** that he wants this at all (one tuning value, `treesBlock`, turns it off), and how punishing a crown should be (`crownGrab`, now 0.85).
+
+## D-34 — Accounts: tag and PIN, server holds rep and wardrobe (29 Nov 2026)
+
+**Asked for by the creative director:** sign-in "where you can use email", but he also likes "the nba jam pin code"; rep and wardrobe go to the server first.
+
+**Built so far (not yet switched on):** the database side (`supabase/migrations/0001_accounts.sql`, run and exercised against a local Postgres) and the game's client for it (`apps/web/src/game/account.ts`, unit-tested against a stand-in server). No screen uses it yet, and no server exists yet: creating the Supabase project needs his go-ahead in person.
+
+- A **tag** (3–12 letters or digits, unique) and a **four-digit PIN**. A tag nobody has becomes a new account with that PIN. Email is optional and only stored, for PIN recovery later.
+- The PIN is kept hashed. Five wrong PINs in a row lock the tag for five minutes, because four digits can otherwise be guessed.
+- Tables cannot be read or written from outside; the game calls three functions (`teejam_sign_in`, `teejam_load`, `teejam_save`). Names are prefixed `teejam_` so they could share a project with other games.
+- Signing in on a device that already has progress keeps whichever copy has more lifetime rep, whole. A new account takes the device's progress.
+- With no server configured at build time the game behaves exactly as before, on the device only.
+
+**Open:** the server trusts the game for rep and purchases, so someone who wants to can give themselves rep. That is fine among friends and has to change (rounds scored on the server) before ranked play or a public release. Whether tags stay three initials on screen or grow longer is his call.
+

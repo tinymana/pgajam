@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { cleanTag, load, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+
+const SERVER = { url: "https://example.test", key: "public-key" };
+const answer = (body: unknown, ok = true) => {
+  const calls: { url: string; body: unknown; headers: Record<string, string> }[] = [];
+  const fetcher = async (url: string, init: { method: string; headers: Record<string, string>; body: string }) => {
+    calls.push({ url, body: JSON.parse(init.body), headers: init.headers });
+    return { ok, json: async () => body };
+  };
+  return { fetcher, calls };
+};
+
+describe("accounts", () => {
+  it("tags are capitals and digits, three to twelve long; PINs are four digits", () => {
+    expect(cleanTag(" t.m-s ")).toBe("TMS");
+    expect(validTag("TM")).toBe(false);
+    expect(validTag("TINYMANA2026")).toBe(true);
+    expect(validPin("0420")).toBe(true);
+    expect(validPin("42")).toBe(false);
+  });
+
+  it("a bad tag or PIN never reaches the server", async () => {
+    const { fetcher, calls } = answer({});
+    expect(await signIn(SERVER, "a", "1234", undefined, fetcher)).toEqual({ ok: false, reason: "tag" });
+    expect(await signIn(SERVER, "TMS", "12", undefined, fetcher)).toEqual({ ok: false, reason: "pin" });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("signing in sends the tag and PIN and returns the golfer's save", async () => {
+    const { fetcher, calls } = answer({ ok: true, token: "t-1", tag: "TMS", created: false, rep: 500, rep_earned: 900, locker: { owned: ["pat-5"] } });
+    const result = await signIn(SERVER, "tms", "1234", undefined, fetcher);
+    expect(result).toMatchObject({ ok: true, token: "t-1", tag: "TMS", created: false, rep: 500, repEarned: 900 });
+    expect(calls[0]!.url).toBe("https://example.test/rest/v1/rpc/teejam_sign_in");
+    expect(calls[0]!.body).toEqual({ p_tag: "TMS", p_pin: "1234", p_email: null });
+    expect(calls[0]!.headers["apikey"]).toBe("public-key");
+  });
+
+  it("a wrong PIN, a locked tag and an unreachable server are told apart", async () => {
+    expect(await signIn(SERVER, "TMS", "1234", undefined, answer({ ok: false, reason: "wrong-pin" }).fetcher)).toEqual({ ok: false, reason: "wrong-pin" });
+    expect(await signIn(SERVER, "TMS", "1234", undefined, answer({ ok: false, reason: "locked", seconds: 280 }).fetcher)).toEqual({ ok: false, reason: "locked", seconds: 280 });
+    expect(await signIn(SERVER, "TMS", "1234", undefined, answer({}, false).fetcher)).toEqual({ ok: false, reason: "offline" });
+    const broken = async (): Promise<never> => {
+      throw new Error("no network");
+    };
+    expect(await signIn(SERVER, "TMS", "1234", undefined, broken)).toEqual({ ok: false, reason: "offline" });
+  });
+
+  it("loading and saving go through the session token", async () => {
+    expect(await load(SERVER, "t-1", answer({ ok: true, rep: 5, rep_earned: 9, locker: {} }).fetcher)).toEqual({ rep: 5, repEarned: 9, locker: {} });
+    expect(await load(SERVER, "t-1", answer({ ok: false, reason: "session" }).fetcher)).toBeNull();
+    const { fetcher, calls } = answer({ ok: true });
+    expect(await save(SERVER, "t-1", { rep: 40, repEarned: 30, locker: {} }, fetcher)).toBe(true);
+    // Lifetime rep can never be sent lower than the balance.
+    expect(calls[0]!.body).toMatchObject({ p_token: "t-1", p_rep: 40, p_rep_earned: 40 });
+    expect(await save(SERVER, "t-1", { rep: 1, repEarned: 1, locker: {} }, answer({ ok: false, reason: "session" }).fetcher)).toBe(false);
+  });
+
+  it("on sign-in the copy with more lifetime rep is kept whole; a new account takes the device's", () => {
+    const device: Save = { rep: 100, repEarned: 400, locker: {} };
+    const server: Save = { rep: 900, repEarned: 2000, locker: {} };
+    expect(reconcile(device, server, false).keep).toBe("server");
+    expect(reconcile(server, device, false).keep).toBe("device");
+    expect(reconcile(device, { rep: 0, repEarned: 0, locker: {} }, true)).toEqual({ keep: "device", save: device });
+    expect(reconcile(device, device, false).keep).toBe("server");
+  });
+});
