@@ -162,6 +162,8 @@ export interface HudState {
   powerReadout: string;
   /** Rep total, and pop-ups for rep just earned. */
   rep: number;
+  /** All the rep ever earned; `rep` is what is left to spend. */
+  repEarned: number;
   /** Rep earned on the hole being played, shown on the hole-out card. */
   holeRep: number;
   /** The locker room screen, when it is open. */
@@ -316,6 +318,8 @@ export class Game {
   /** Rep points, earned for good play and kept between visits. */
   private rep = readRep();
   private holeRep = 0;
+  /** All the rep ever earned, which spending in the locker does not reduce. */
+  private repEarned = readRepEarned(this.rep);
   private locker: Locker = readLocker();
   private lockerSlot: LockerTab = "drop";
   private lockerIndex = 0;
@@ -732,6 +736,7 @@ export class Game {
       })),
       index: this.lockerIndex,
       rep: this.rep,
+      repEarned: this.repEarned,
       action: worn ? "WEARING" : owned ? "WEAR IT" : short > 0 ? `NEED ${short.toLocaleString()} MORE REP` : `BUY · ${item?.price.toLocaleString()} REP`,
       canAct: !worn && (owned || short <= 0),
       wheel: item?.custom && owned ? this.locker.lineColor : null,
@@ -1161,8 +1166,10 @@ export class Game {
   /** Rep earned: added to the running total (kept between visits) and shown as a pop-up. */
   private award(points: number, why: string): void {
     this.rep += points;
+    this.repEarned += points;
     this.holeRep += points;
     writeRep(this.rep);
+    writeRepEarned(this.repEarned);
     this.popupId += 1;
     this.popups.push({ id: this.popupId, text: `+${points} REP`, why, until: this.clock + 1.9 });
     this.dirty = true;
@@ -2174,6 +2181,7 @@ export class Game {
       topView: this.topView,
       powerReadout,
       rep: this.rep,
+      repEarned: this.repEarned,
       holeRep: this.holeRep,
       locker: this.lockerHud(),
       popups: this.popups.map(({ id, text, why }) => ({ id, text, why })),
@@ -2346,6 +2354,25 @@ function writeLocker(locker: Locker): void {
     window.localStorage.setItem(LOCKER_KEY, JSON.stringify(locker));
   } catch {
     // Storage can be unavailable (private windows); the locker then lasts for this visit only.
+  }
+}
+
+const REP_EARNED_KEY = "teejam:rep-earned";
+
+/** Lifetime rep. A save from before this was counted starts from what the golfer has now. */
+function readRepEarned(balance: number): number {
+  try {
+    return Math.max(balance, Math.floor(Number(window.localStorage.getItem(REP_EARNED_KEY) ?? "0")) || 0);
+  } catch {
+    return balance;
+  }
+}
+
+function writeRepEarned(rep: number): void {
+  try {
+    window.localStorage.setItem(REP_EARNED_KEY, String(rep));
+  } catch {
+    // Without storage the total lasts for this visit only.
   }
 }
 

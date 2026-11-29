@@ -589,3 +589,9 @@
 /* Earned traits sit in the same rows of dots as the other ratings, with what the next level needs beside them. */
 .dots__row { grid-template-columns: clamp(96px, 13.5vw, 176px) auto 1fr; }
 .dots__note { font: 700 clamp(7px, 0.75vw, 10px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.1em; color: #b3a9d6; white-space: nowrap; }
+
+/* Rep, always in sight on the menus: what there is to spend, and all that has been earned. */
+.repbadge { position: absolute; top: clamp(10px, 2vh, 20px); right: clamp(10px, 2vw, 24px); z-index: 4; display: flex; align-items: baseline; gap: 8px; padding: 9px 16px; border-radius: 999px; background: rgba(10, 6, 30, 0.72); border: 1px solid rgba(255, 207, 31, 0.5); backdrop-filter: blur(10px); font-family: "Montserrat", system-ui, sans-serif; pointer-events: none; }
+.repbadge b { font: 900 italic clamp(16px, 1.9vw, 26px)/1 "Montserrat", system-ui, sans-serif; color: #ffd84a; text-shadow: 0 0 14px rgba(255, 190, 0, 0.6); font-variant-numeric: tabular-nums; }
+.repbadge span { font: 800 clamp(9px, 0.9vw, 12px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.14em; color: #fff; }
+.repbadge i { padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.25); font: 700 clamp(8px, 0.8vw, 10.5px)/1 "Montserrat", system-ui, sans-serif; font-style: normal; letter-spacing: 0.1em; color: #b3a9d6; font-variant-numeric: tabular-nums; }

@@ -284,7 +284,8 @@ function Card({ hud, game }: { hud: HudState; game: Game }) {
     ["PUTTS / HOLE", c.holes > 0 ? (c.putts / c.holes).toFixed(1) : "—"],
     ["LONG DRIVE", c.longestDrive ? `${c.longestDrive} YDS` : "—"],
     ["LONG PUTT", c.longestPutt ? `${c.longestPutt} FT` : "—"],
-    ["REP", hud.rep.toLocaleString()],
+    ["REP TO SPEND", hud.rep.toLocaleString()],
+    ["REP EARNED", hud.repEarned.toLocaleString()],
   ];
   return (
     <div className="screen screen--panel">
@@ -624,6 +625,13 @@ export function Overlay({ game }: { game: Game }) {
         </div>
       )}
       {hud.phase === "title" && <Title hud={hud} game={game} />}
+      {(hud.phase === "menu" || hud.phase === "card" || hud.phase === "summary") && hud.initials.length === 3 && (
+        <div className="repbadge" aria-label={`${hud.rep} rep to spend, ${hud.repEarned} earned in all`}>
+          <b>{hud.rep.toLocaleString()}</b>
+          <span>REP</span>
+          <i>{hud.repEarned.toLocaleString()} EARNED</i>
+        </div>
+      )}
       {hud.phase === "menu" && <Menu hud={hud} game={game} />}
       {hud.phase === "locker" && <LockerRoom hud={hud} game={game} />}
       {hud.phase === "generating" && <Generating hud={hud} />}

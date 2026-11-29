@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Rep in sight:** a rep badge sits top right on the menus, the career card and the final scorecard, showing rep to spend and all rep ever earned. Lifetime rep is now counted separately, so buying in the locker does not reduce it; the career card shows both.
+
 - **Career card:** Touch and Vision are now rows of dots with the other ratings (Power, Accuracy and the rest), with what the next level needs beside them, instead of separate panels.
 
 - **Earned traits: Touch and Vision (D-28).** Approved by the creative director as a change to how the swing feels for a new golfer; shot physics are unchanged.
