@@ -155,15 +155,27 @@ function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
       </div>
       <div className="locker__tabs" role="tablist">
         {locker.slots.map((slot) => (
-          <button key={slot.id} type="button" role="tab" aria-selected={slot.id === locker.slot} className={`locker__tab${slot.id === locker.slot ? " locker__tab--on" : ""}`} onPointerDown={() => game.lockerPick(slot.id)}>
+          <button key={slot.id} type="button" role="tab" aria-selected={slot.id === locker.slot} className={`locker__tab${slot.id === locker.slot ? " locker__tab--on" : ""}${slot.id === "drop" ? " locker__tab--drop" : ""}`} onPointerDown={() => game.lockerPick(slot.id)}>
             {slot.label}
           </button>
         ))}
       </div>
+      {locker.drop && (
+        <div className="locker__drop">
+          <span>DROP SUNDAY</span>
+          <b>{locker.drop.name}</b>
+          <i>GONE IN {locker.drop.left}</i>
+        </div>
+      )}
       <div className="locker__grid">
         {locker.items.map((entry, i) => (
-          <button key={entry.id} type="button" className={`tile${i === locker.index ? " tile--on" : ""}${entry.owned ? "" : " tile--locked"}`} onPointerDown={() => game.lockerSelect(i)}>
+          <button key={entry.id} type="button" className={`tile${i === locker.index ? " tile--on" : ""}${entry.owned ? "" : " tile--locked"}${entry.rarity ? ` tile--${entry.rarity}` : ""}`} onPointerDown={() => game.lockerSelect(i)}>
             <span className="tile__swatch" style={{ background: entry.swatch.length > 1 ? `linear-gradient(135deg, ${entry.swatch.map((c, n) => `${c} ${(n * 100) / entry.swatch.length}% ${((n + 1) * 100) / entry.swatch.length}%`).join(", ")})` : entry.swatch[0] }} />
+            {entry.rarity && (
+              <span className="tile__rarity">
+                {entry.rarity.toUpperCase()} · {entry.kind}
+              </span>
+            )}
             <span className="tile__name">{entry.name}</span>
             <span className="tile__tag">{entry.equipped ? "WEARING" : entry.owned ? "OWNED" : `${entry.price.toLocaleString()} REP`}</span>
           </button>

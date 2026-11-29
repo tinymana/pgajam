@@ -1,6 +1,6 @@
 # Create-a-Golfer, Rep and Drops — design proposal
 
-Status: steps 1 and 2 of the build order are in the game: the rigged body with a posed swing, and a locker room with painted garments, bought with rep and saved on the device (see D-22). The rest is proposal. The creative director's brief: personalising your golfer with rep earned
+Status: steps 1 to 4 of the build order are in the game in a first version (rigged body, locker room, generated items, rep and the weekly seeded shop, all saved on the device). In detail, steps 1 and 2: the rigged body with a posed swing, and a locker room with painted garments, bought with rep and saved on the device (see D-22). The rest is proposal. The creative director's brief: personalising your golfer with rep earned
 from winning is the heart of the game; there should be so many clothes, accessories and clubs that it
 never gets boring; new items should arrive on a schedule ("Drop Sundays"), generated procedurally like
 the courses.

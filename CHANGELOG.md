@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Drop Sunday shop:** the locker room opens on this week's drop: twelve generated items (four tops, three bottoms, two pairs of shoes, a glove, a ball and an aim line) in one of twelve themes, with a legendary headline piece and a countdown. The drop is made from the week's number, so every player sees the same one; it changes every Sunday at 00:00 UTC. Drop items can only be bought during their week and stay in your wardrobe afterwards. Still cosmetic only, still saved on the device.
+
 - **Recorded sound effects:** the swing whoosh, club strikes (four full, three soft, taken in turn), the putter strike and the ball dropping in the cup now use the studio-supplied recordings in `assets/sfx`. The synthesised versions remain only as a fallback.
 
 - **Holing out:** the ball now vanishes into the cup. The last bead of its trail used to be left on the lip, looking like a ball that had not dropped.

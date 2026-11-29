@@ -548,3 +548,17 @@
 .locker__act--off { color: #cfc8ee; background: rgba(255, 255, 255, 0.08); box-shadow: none; cursor: default; }
 .locker__keys { text-align: center; font: 700 10px/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.12em; color: #8f86b8; }
 @media (max-width: 760px) { .locker { top: auto; left: 2vw; right: 2vw; width: auto; height: 56vh; } }
+
+/* Drop Sunday: this week's shop, on the locker's first tab. */
+.locker__tab--drop:not(.locker__tab--on) { color: #ff8ab8; border-color: rgba(255, 90, 138, 0.6); }
+.locker__drop { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 14px; background: linear-gradient(100deg, rgba(255, 90, 138, 0.28), rgba(255, 207, 31, 0.16)); border: 1px solid rgba(255, 90, 138, 0.55); }
+.locker__drop span { font: 800 10px/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.16em; color: #ff8ab8; }
+.locker__drop b { font: 900 italic clamp(15px, 1.5vw, 21px)/1 "Montserrat", system-ui, sans-serif; color: #fff; }
+.locker__drop i { margin-left: auto; font: 800 10px/1 "Montserrat", system-ui, sans-serif; font-style: normal; letter-spacing: 0.12em; color: #ffcf1f; font-variant-numeric: tabular-nums; }
+.tile__rarity { font: 800 9px/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.12em; color: #b3a9d6; }
+.tile--rare .tile__rarity { color: #5fb8ff; }
+.tile--epic .tile__rarity { color: #c98bff; }
+.tile--legendary .tile__rarity { color: #ffcf1f; }
+.tile--rare .tile__swatch { box-shadow: inset 0 0 0 2px #5fb8ff, inset 0 -14px 20px rgba(0, 0, 0, 0.18); }
+.tile--epic .tile__swatch { box-shadow: inset 0 0 0 2px #c98bff, inset 0 -14px 20px rgba(0, 0, 0, 0.18); }
+.tile--legendary .tile__swatch { box-shadow: inset 0 0 0 2px #ffcf1f, 0 0 16px rgba(255, 190, 0, 0.45), inset 0 -14px 20px rgba(0, 0, 0, 0.18); }

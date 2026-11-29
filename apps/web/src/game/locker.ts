@@ -44,7 +44,10 @@ export interface Item {
   sock?: string;
   /** The aim line's "any colour you like" item. */
   custom?: boolean;
+  /** Items from a weekly drop carry how rare they are. */
+  rarity?: Rarity;
 }
+export type Rarity = "common" | "rare" | "epic" | "legendary";
 
 const top = (id: string, name: string, price: number, color: string, extra: Partial<Item> = {}): Item => ({
   id: `top-${id}`,
@@ -149,9 +152,143 @@ export const ITEMS: Item[] = [
   { id: "line-custom", slot: "line", name: "Colour Wheel", price: 1000, custom: true, swatch: ["#ff3a2e", "#ffe14d", "#3af2ff", "#b44dff"] },
 ];
 
-const BY_ID = new Map(ITEMS.map((item) => [item.id, item]));
-export const itemById = (id: string): Item | undefined => BY_ID.get(id);
+const CATALOGUE = new Map(ITEMS.map((item) => [item.id, item]));
+
+// --- Drop Sundays --------------------------------------------------------------------
+//
+// Every week a new set of items is generated from the week's number, so every player sees the
+// same drop. An item's id says which week and which place in the drop it came from, and that is
+// all that is stored: the item itself is made again from its id whenever it is needed.
+
+const DAY = 86_400_000;
+/** Weeks are counted from Sunday 4 January 1970, 00:00 UTC. A drop lasts one week. */
+export const weekOf = (now: number): number => Math.floor((now / DAY - 3) / 7);
+/** When the week after `week` begins, in milliseconds since 1970. */
+export const weekEnds = (week: number): number => ((week + 1) * 7 + 3) * DAY;
+export const DROP_SIZE = 12;
+
+interface Theme {
+  name: string;
+  word: string;
+  colors: [string, string, string];
+  accent: string;
+}
+const THEMES: Theme[] = [
+  { name: "MIAMI HEATWAVE", word: "Heatwave", colors: ["#ff4fa8", "#00c2d1", "#ffd23f"], accent: "#ffffff" },
+  { name: "MIDNIGHT NEON", word: "Neon", colors: ["#14102a", "#b44dff", "#3af2ff"], accent: "#ff4fa8" },
+  { name: "LINKS LEGEND", word: "Heritage", colors: ["#1f4f3a", "#f0d48a", "#7a2e2e"], accent: "#f4f4f0" },
+  { name: "DESERT SUNSET", word: "Sunset", colors: ["#ff7a00", "#b3261e", "#ffd08a"], accent: "#2b1a6b" },
+  { name: "ARCTIC OPEN", word: "Glacier", colors: ["#e8f6ff", "#7ad7ff", "#1e6fd0"], accent: "#15151a" },
+  { name: "JUNGLE JAM", word: "Jungle", colors: ["#0f6b3a", "#c8ff1a", "#ff8a1e"], accent: "#15151a" },
+  { name: "ROYAL FLUSH", word: "Royal", colors: ["#4a1a8a", "#e6b422", "#f4f4f0"], accent: "#15151a" },
+  { name: "BUBBLEGUM", word: "Bubblegum", colors: ["#ff9ecf", "#9ee7ff", "#fff4a8"], accent: "#ffffff" },
+  { name: "BLACKOUT", word: "Blackout", colors: ["#15151a", "#3a3a44", "#d0121f"], accent: "#f4f4f0" },
+  { name: "SEVENTIES TOUR", word: "Retro", colors: ["#c96a1b", "#f1e6cf", "#5a3a1c"], accent: "#1f4f3a" },
+  { name: "ELECTRIC CITRUS", word: "Citrus", colors: ["#f2ff3a", "#ff8a1e", "#12a15a"], accent: "#15151a" },
+  { name: "STARS AND STRIPES", word: "Liberty", colors: ["#1c2a5a", "#d0121f", "#f4f4f0"], accent: "#f4f4f0" },
+];
+
+/** How bright a colour looks, 0 to 1. */
+function luminance(color: string): number {
+  return (parseInt(color.slice(1, 3), 16) * 0.299 + parseInt(color.slice(3, 5), 16) * 0.587 + parseInt(color.slice(5, 7), 16) * 0.114) / 255;
+}
+
+/** A small seeded random number source: the same seed always gives the same run of numbers. */
+function seeded(seed: number): () => number {
+  let a = (seed ^ 0x9e3779b9) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const RARITY_PRICE: Record<Rarity, [number, number]> = { common: [150, 300], rare: [400, 700], epic: [900, 1500], legendary: [2200, 3200] };
+/** Which top patterns each rarity may use, so rare things look rare. */
+const RARITY_PATTERNS: Record<Rarity, TopPattern[]> = {
+  common: ["solid", "block"],
+  rare: ["hoops", "pin", "split"],
+  epic: ["argyle", "split", "hoops"],
+  legendary: ["flame", "argyle"],
+};
+const PATTERN_NAME: Record<TopPattern, string> = { solid: "", block: "Colour Block", hoops: "Hoops", pin: "Pinstripe", split: "Split", argyle: "Argyle", flame: "Flames" };
+/** The make-up of every drop: which slot and how rare, in order. The first is the headline piece. */
+const DROP_PLAN: [Slot, Rarity][] = [
+  ["top", "legendary"],
+  ["top", "epic"],
+  ["top", "rare"],
+  ["top", "common"],
+  ["bottom", "epic"],
+  ["bottom", "rare"],
+  ["bottom", "common"],
+  ["shoes", "rare"],
+  ["shoes", "common"],
+  ["glove", "common"],
+  ["ball", "rare"],
+  ["line", "rare"],
+];
+
+const drops = new Map<number, { theme: Theme; items: Item[] }>();
+
+/** The drop for a week: its theme and its twelve items. Always the same for the same week. */
+export function dropFor(week: number): { name: string; items: Item[] } {
+  let drop = drops.get(week);
+  if (!drop) {
+    const rng = seeded(week * 7919 + 17);
+    const pick = <T>(list: readonly T[]): T => list[Math.floor(rng() * list.length)]!;
+    const theme = THEMES[((week % THEMES.length) + THEMES.length) % THEMES.length]!;
+    const items = DROP_PLAN.map(([slot, rarity], n): Item => {
+      // Three colours from the theme, in an order of this item's own.
+      const turn = Math.floor(rng() * 3);
+      const [a, b, c] = [theme.colors[turn % 3]!, theme.colors[(turn + 1) % 3]!, theme.colors[(turn + 2) % 3]!];
+      const [low, high] = RARITY_PRICE[rarity];
+      const price = Math.round((low + rng() * (high - low)) / 50) * 50;
+      const base = { id: `drop-${week}-${n}`, slot, price, rarity };
+      if (slot === "top") {
+        const pattern = pick(RARITY_PATTERNS[rarity]);
+        const reach = pick(rarity === "common" ? [0.36] : [0.36, 0.36, 0.97, 0]);
+        const cut = reach === 0 ? "Vest" : reach > 0.9 ? "Long Sleeve" : "Polo";
+        const name = `${theme.word} ${pattern === "solid" ? "" : `${PATTERN_NAME[pattern]} `}${cut}`;
+        return { ...base, name, color: a, second: b, trim: rarity === "legendary" ? "#e6b422" : c, reach, collar: reach > 0 && rng() < 0.7, pattern, swatch: [a, b] };
+      }
+      if (slot === "bottom") {
+        const pattern: BottomPattern = rarity === "common" ? "solid" : rarity === "rare" ? "stripe" : "plaid";
+        const long = rng() < 0.5;
+        return { ...base, name: `${theme.word} ${pattern === "plaid" ? "Plaid " : pattern === "stripe" ? "Racer " : ""}${long ? "Trousers" : "Shorts"}`, color: a, second: b, reach: long ? TROUSERS : SHORTS, pattern, swatch: pattern === "solid" ? [a] : [a, b] };
+      }
+      if (slot === "shoes") return { ...base, name: `${theme.word} ${rarity === "common" ? "Spikes" : "Runners"}`, color: a, second: b, sock: rng() < 0.5 ? b : "#f4f4f0", swatch: [a, b] };
+      if (slot === "glove") return { ...base, name: `${theme.word} Glove`, color: a, swatch: [a] };
+      // A ball and an aim line have to show up against grass, so they take the theme's brightest colours.
+      const bright = [...theme.colors].sort((p, q) => luminance(q) - luminance(p));
+      if (slot === "ball") return { ...base, name: `${theme.word} Ball`, color: bright[0]!, swatch: [bright[0]!] };
+      const line = luminance(bright[1]!) > 0.4 ? bright[1]! : bright[0]!;
+      return { ...base, name: `${theme.word} Line`, color: line, swatch: [line] };
+    });
+    drop = { theme, items };
+    drops.set(week, drop);
+  }
+  return { name: drop.theme.name, items: drop.items };
+}
+
+/** Any item, from the standing catalogue or from a weekly drop, by its id. */
+export function itemById(id: string): Item | undefined {
+  const fixed = CATALOGUE.get(id);
+  if (fixed) return fixed;
+  const match = /^drop-(-?\d+)-(\d+)$/.exec(id);
+  if (!match) return undefined;
+  return dropFor(Number(match[1])).items[Number(match[2])];
+}
+const BY_ID = { get: itemById, has: (id: string): boolean => itemById(id) !== undefined };
+
+/** The standing catalogue's items for a slot. */
 export const itemsIn = (slot: Slot): Item[] => ITEMS.filter((item) => item.slot === slot);
+/** Everything a player can pick from in a slot: the standing catalogue, then the drop items they own. */
+export function wardrobe(slot: Slot, owned: readonly string[]): Item[] {
+  const extra = owned.filter((id) => id.startsWith("drop-")).map(itemById).filter((item): item is Item => item?.slot === slot);
+  return [...itemsIn(slot), ...extra];
+}
 
 export type Loadout = Record<Slot, string>;
 
@@ -199,9 +336,10 @@ export function repairLocker(raw: unknown): Locker {
 export type BuyResult = { ok: true; locker: Locker; rep: number } | { ok: false; reason: "owned" | "unknown" | "short"; short?: number };
 
 /** Buys an item with rep. Returns the new locker and balance, or why it could not be bought. */
-export function buy(locker: Locker, rep: number, id: string): BuyResult {
+export function buy(locker: Locker, rep: number, id: string, week: number): BuyResult {
   const item = BY_ID.get(id);
-  if (!item) return { ok: false, reason: "unknown" };
+  // A drop's items can only be bought during their own week.
+  if (!item || (id.startsWith("drop-") && !id.startsWith(`drop-${week}-`))) return { ok: false, reason: "unknown" };
   if (locker.owned.includes(id)) return { ok: false, reason: "owned" };
   if (rep < item.price) return { ok: false, reason: "short", short: item.price - rep };
   return { ok: true, locker: { ...locker, owned: [...locker.owned, id] }, rep: rep - item.price };

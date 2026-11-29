@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ITEMS, SLOTS, STARTER, buy, equip, itemsIn, newLocker, paintBody, repairLocker } from "./locker";
+import { DROP_SIZE, ITEMS, SLOTS, STARTER, buy, dropFor, equip, itemById, itemsIn, newLocker, paintBody, repairLocker, wardrobe, weekEnds, weekOf } from "./locker";
 
 describe("locker", () => {
   it("has a free item in every slot, and unique ids", () => {
@@ -14,14 +14,14 @@ describe("locker", () => {
   });
 
   it("buying takes the price from rep, once", () => {
-    const first = buy(newLocker(), 500, "top-hoops");
+    const first = buy(newLocker(), 500, "top-hoops", 0);
     expect(first.ok && first.rep).toBe(200);
     if (!first.ok) return;
-    expect(buy(first.locker, 200, "top-hoops")).toEqual({ ok: false, reason: "owned" });
+    expect(buy(first.locker, 200, "top-hoops", 0)).toEqual({ ok: false, reason: "owned" });
   });
 
   it("will not sell what the player cannot afford", () => {
-    expect(buy(newLocker(), 299, "top-hoops")).toEqual({ ok: false, reason: "short", short: 1 });
+    expect(buy(newLocker(), 299, "top-hoops", 0)).toEqual({ ok: false, reason: "short", short: 1 });
   });
 
   it("only wears what is owned", () => {
@@ -51,5 +51,50 @@ describe("locker", () => {
     const painted = paintBody(base, 2, regions, 1, { ...STARTER, top: "top-sunday-red" });
     expect(painted[0]).toBeGreaterThan(150);
     expect(painted[1]).toBeLessThan(60);
+  });
+});
+
+describe("drop sundays", () => {
+  it("a week starts on Sunday at midnight UTC and lasts seven days", () => {
+    const sunday = Date.UTC(2026, 10, 29);
+    expect(new Date(sunday).getUTCDay()).toBe(0);
+    expect(weekOf(sunday)).toBe(weekOf(sunday - 1) + 1);
+    expect(weekOf(sunday + 7 * 86_400_000 - 1)).toBe(weekOf(sunday));
+    expect(weekEnds(weekOf(sunday))).toBe(sunday + 7 * 86_400_000);
+  });
+
+  it("the same week always gives the same drop, and a different week a different one", () => {
+    const week = weekOf(Date.UTC(2026, 10, 29));
+    const strip = (w: number): string => JSON.stringify(dropFor(w).items.map((item) => ({ ...item, id: "" })));
+    expect(JSON.stringify(dropFor(week))).toBe(JSON.stringify(dropFor(week)));
+    expect(strip(week)).not.toBe(strip(week + 1));
+    expect(dropFor(week).name).not.toBe(dropFor(week + 1).name);
+  });
+
+  it("every drop has twelve priced items, a legendary headline, and ids that find the item again", () => {
+    for (let week = 2960; week < 2990; week++) {
+      const drop = dropFor(week);
+      expect(drop.items).toHaveLength(DROP_SIZE);
+      expect(drop.items[0]!.rarity).toBe("legendary");
+      for (const item of drop.items) {
+        expect(item.price).toBeGreaterThanOrEqual(150);
+        expect(item.name.trim()).toBe(item.name);
+        expect(item.name).not.toMatch(/  /);
+        expect(itemById(item.id)).toBe(item);
+        expect(item.swatch.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("drop items can only be bought in their own week, and then stay in the wardrobe", () => {
+    const item = dropFor(3000).items[3]!;
+    expect(buy(newLocker(), 99_999, item.id, 3001)).toEqual({ ok: false, reason: "unknown" });
+    const bought = buy(newLocker(), 99_999, item.id, 3000);
+    expect(bought.ok).toBe(true);
+    if (!bought.ok) return;
+    expect(wardrobe(item.slot, bought.locker.owned)).toContain(item);
+    expect(equip(bought.locker, item.id).equipped[item.slot]).toBe(item.id);
+    // A save that owns it keeps it after the week has passed.
+    expect(repairLocker(JSON.parse(JSON.stringify(equip(bought.locker, item.id)))).equipped[item.slot]).toBe(item.id);
   });
 });

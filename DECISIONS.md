@@ -85,3 +85,12 @@ Cause: a putt took the full path and face error of the swing, as a full shot doe
 ## D-25 — Third-party sound effects (28 Nov 2026)
 
 The swing, strike, putt and cup recordings supplied by the creative director are from the Freesound community collection (file names `freesound_community-…`). The master prompt asks for original assets only, so these are an exception made on the creative director's instruction. **Open:** confirm the licence of each clip covers commercial use and whether credit is required, before public release. Source file names are kept in `art/source/sfx/SOURCES.md`.
+
+## D-26 — Drop Sunday, first version (28 Nov 2026)
+
+**Chosen by:** creative director, as the next feature.
+
+- A drop is generated from the week number, so it needs no server and is the same for everyone. Weeks start Sunday 00:00 UTC.
+- Twelve items per drop with a fixed make-up of slots and rarities; rarity decides price and which patterns an item may use. Themes rotate through a list of twelve.
+- A drop item's id (`drop-<week>-<place>`) is all that is saved; the item is regenerated from it. **Consequence:** the drop generator and theme list must not change in a way that alters past weeks, or items players own will change. Add new themes and patterns behind a version before changing either.
+- Open: prices against earn rates have not been play-tested; old drops do not yet rotate back.

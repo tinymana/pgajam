@@ -62,7 +62,11 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   for (let i = 0; i < 3; i++) await page.keyboard.press("s");
   await page.keyboard.press("Enter");
   await waitPhase(page, ["locker"]);
-  await shot(page, "03c-locker-base", 2500);
+  // It opens on this week's drop; the starter items are in the sections after it.
+  expect((await state(page)).locker?.slot).toBe("drop");
+  expect((await state(page)).locker?.items).toHaveLength(12);
+  await shot(page, "03c-locker-drop", 2500);
+  await page.keyboard.press("d");
   for (let slot = 0; slot < 5; slot++) {
     await page.keyboard.press("s");
     await page.keyboard.press("Enter");
