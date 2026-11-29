@@ -12,6 +12,7 @@ import { YARD } from "./units";
  * - On Fire lasts as long as every full swing is perfect. The first swing that
  *   misses the sweet spot puts it out.
  * - Putts neither build nor use it up.
+ * - A bogey or worse resets everything; only par or better keeps what was built.
  *
  * On Fire has two effects, both passed into the shot explicitly and shown on
  * the HUD: extra carry, and a wider accuracy sweet spot.
@@ -46,6 +47,8 @@ export function momentumAfterShot(state: MomentumState, perfect: boolean): Momen
 
 /** Update after a hole. scoreToPar: −1 birdie, −2 eagle, +1 bogey… */
 export function momentumAfterHole(state: MomentumState, scoreToPar: number): MomentumState {
+  // A bogey or worse wipes the slate: no heat, no fire, no streak carried on. Only par or better keeps it.
+  if (scoreToPar >= 1) return { perfectStreak: 0, fireShots: 0, birdieStreak: 0, coldStreak: state.coldStreak + 1 };
   const birdieStreak = scoreToPar <= -1 ? state.birdieStreak + 1 : 0;
   const lit = scoreToPar <= -2 || birdieStreak >= 2;
   return {

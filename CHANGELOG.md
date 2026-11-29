@@ -38,6 +38,10 @@
 - **Gauge notch from trial shots:** the notch now comes from trying shots on the real ground (slopes and roll included) rather than a flat-ground formula.
 - **Putting grid shows slope:** lines run pale blue where the green is flat, through yellow, to red where it breaks hard.
 - **Wind:** verified in the engine (10 mph across moves a drive about 21 yards, a 7-iron 16, a sand wedge 11); typical wind raised so it is felt (parkland 4–16 mph, desert 3–14).
+- **Rep points (first version):** earned for perfect swings (+5), big drives (+10 to +25), par (+10), birdie (+50), eagle (+150), albatross (+400) and a hole in one (+500); each shows as a rising pop-up; the total is kept between visits and shown on the player card. Stored in the browser only, so it is not yet trustworthy for anything shared.
+- **Big-drive splash:** drives of 230 yards or more show their distance large with a shine, and the gallery claps.
+- **Momentum:** a bogey or worse resets heat, fire and streaks; par or better keeps them.
+- **Putting:** the flag comes out while the putter is in hand. The gauge notch is gold and glowing.
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.

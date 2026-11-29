@@ -88,7 +88,7 @@ export class SceneView {
   /** The putting grid for each green, keyed by its pin. */
   private greenGrids: { x: number; z: number; grid: THREE.LineSegments }[] = [];
   /** Every pin on the course, with the height of the green under it. */
-  private pins: { mesh: THREE.Mesh; ground: number }[] = [];
+  private pins: { mesh: THREE.Mesh; ground: number; loaded: boolean }[] = [];
   /** One instanced mesh per kind of spectator. */
   private crowdKinds: THREE.InstancedMesh[] = [];
   private excitement = 0;
@@ -677,6 +677,8 @@ export class SceneView {
   /** Shows the putting grid on the green whose pin is at (x, z), or hides every grid. */
   setGreenGrid(x: number, z: number, visible: boolean): void {
     for (const entry of this.greenGrids) entry.grid.visible = visible && Math.hypot(entry.x - x, entry.z - z) < 1;
+    // The flag comes out while putting, as it would on a real green; the hole itself stays.
+    for (const pin of this.pins) pin.mesh.visible = pin.loaded && !(visible && Math.hypot(pin.mesh.position.x - x, pin.mesh.position.z - z) < 1);
   }
 
   /** The studio's pin and cup in every hole, and a pair of the studio's tee posts either side of every tee. */
@@ -700,10 +702,15 @@ export class SceneView {
       const pin = propMesh(PROPS.pin, PIN_HEIGHT);
       pin.position.set(hole.pin.x, y - PIN_HEIGHT * 0.055, hole.pin.z);
       (pin.material as THREE.MeshLambertMaterial).emissive.setHex(0x3a3a3a);
-      this.pins.push({ mesh: pin, ground: y });
+      const entry = { mesh: pin, ground: y, loaded: false };
+      this.pins.push(entry);
+      void whenLoaded(pin).then(() => (entry.loaded = true));
       const disc = new THREE.Mesh(new THREE.CircleGeometry(PIN_HEIGHT * 0.024, 20).rotateX(-Math.PI / 2), cup);
       disc.position.set(hole.pin.x, y + 0.02, hole.pin.z);
-      group.add(pin, disc);
+      // A white rim, so the hole can be found when the flag is out.
+      const rim = new THREE.Mesh(new THREE.RingGeometry(PIN_HEIGHT * 0.026, PIN_HEIGHT * 0.034, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      rim.position.set(hole.pin.x, y + 0.025, hole.pin.z);
+      group.add(pin, disc, rim);
       const next = hole.centerline[1] ?? hole.pin;
       const len = Math.hypot(next.x - hole.tee.x, next.z - hole.tee.z) || 1;
       const rx = -(next.z - hole.tee.z) / len;
@@ -772,7 +779,7 @@ export class SceneView {
    * from the top-left corner; null when it is behind the camera.
    */
   pinScreen(x: number, z: number): { x: number; y: number } | null {
-    let best: { mesh: THREE.Mesh; ground: number } | undefined;
+    let best: { mesh: THREE.Mesh; ground: number; loaded: boolean } | undefined;
     let bestDistance = Infinity;
     for (const pin of this.pins) {
       const d = Math.hypot(pin.mesh.position.x - x, pin.mesh.position.z - z);
@@ -935,7 +942,7 @@ export class SceneView {
       const z = fromZ + (toZ - fromZ) * f;
       const y = this.terrain.height(x, z) + 0.06;
       // A hand's width at the ball, widening with distance so it stays a thin line on screen all the way out.
-      const half = 0.035 + length * f * 0.0016;
+      const half = ring ? 0.035 + length * f * 0.0016 : 0.014 + length * f * 0.0007;
       position.setXYZ(i * 2, x - px * half, y, z - pz * half);
       position.setXYZ(i * 2 + 1, x + px * half, y, z + pz * half);
     }
@@ -1168,6 +1175,17 @@ const PROPS = {
   postBlue: { mesh: postBlueMesh, skin: postBlueSkin },
 } satisfies Record<string, Prop>;
 const propMaterials = new Map<string, THREE.MeshLambertMaterial>();
+
+/** Resolves once a prop made by propMesh has its shape. */
+function whenLoaded(mesh: THREE.Mesh): Promise<void> {
+  return new Promise((resolve) => {
+    const check = (): void => {
+      if (mesh.geometry.getAttribute("position")) resolve();
+      else setTimeout(check, 50);
+    };
+    check();
+  });
+}
 
 /** One copy of a prop, the given number of metres tall. Its shape arrives a moment after it is created. */
 function propMesh(prop: Prop, height: number): THREE.Mesh {

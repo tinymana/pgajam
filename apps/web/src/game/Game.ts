@@ -132,6 +132,11 @@ export interface HudState {
   airSpinOpen: boolean;
   topView: boolean;
   powerReadout: string;
+  /** Rep total, and pop-ups for rep just earned. */
+  rep: number;
+  popups: { id: number; text: string; why: string }[];
+  /** Yards of a big drive being celebrated; 0 otherwise. */
+  driveSplash: number;
   /** Where the pin's distance sits on the power gauge, 0 to 1; −1 when out of reach. */
   powerTarget: number;
   /** What a full swing gives for this shot, as text. */
@@ -255,6 +260,13 @@ export class Game {
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
   private golfer3d = true;
+  /** Rep points, earned for good play and kept between visits. */
+  private rep = readRep();
+  private popups: { id: number; text: string; why: string; until: number }[] = [];
+  private popupId = 0;
+  /** A big drive's distance, shown large for a moment. */
+  private driveSplash = 0;
+  private driveSplashUntil = 0;
   /** Power that reaches the pin (see updateNeeded), refreshed a moment after the aim or club settles. */
   private needed = 1.5;
   private neededStale = true;
@@ -847,6 +859,7 @@ export class Game {
       this.stamp = perfect ? "perfect" : outcome.strikeMil < 700 || Math.abs(outcome.faceCdeg) > 450 ? "whoops" : null;
       this.stampUntil = this.clock + 1.3;
       this.pendingMomentum = perfect;
+      if (perfect) this.award(5, "PERFECT");
     }
     this.fireInput({
       clubId: this.club.id,
@@ -882,6 +895,15 @@ export class Game {
     const scale = momentumSweetScale(this.momentum);
     this.tracker.sweetScale = scale;
     this.meter.sweetScale = scale;
+  }
+
+  /** Rep earned: added to the running total (kept between visits) and shown as a pop-up. */
+  private award(points: number, why: string): void {
+    this.rep += points;
+    writeRep(this.rep);
+    this.popupId += 1;
+    this.popups.push({ id: this.popupId, text: `+${points} REP`, why, until: this.clock + 1.9 });
+    this.dirty = true;
   }
 
   private fireInput(input: ShotInput): void {
@@ -958,6 +980,13 @@ export class Game {
         c.driveCount += 1;
         c.driveTotal += total;
         if (total > c.longestDrive) c.longestDrive = Math.round(total);
+        // Big drives get the full treatment: the number, large, and the gallery clapping.
+        if (total >= 230) {
+          this.driveSplash = Math.round(total);
+          this.driveSplashUntil = this.clock + 2.8;
+          this.cheer(total >= 290 ? 1.3 : total >= 260 ? 1 : 0.7);
+          this.award(total >= 300 ? 25 : total >= 270 ? 15 : 10, "BIG DRIVE");
+        }
       }
     }
     if (!this.greenHitThisHole && endedOnGreen) {
@@ -1036,6 +1065,14 @@ export class Game {
     else if (toPar === 0) this.say(pickLine("par"), "neutral");
     else if (toPar >= 1) this.say(pickLine("bogey"), "bad");
 
+    const prize: [number, string] | null =
+      shot.result.outcome === "holed" && before.strokes === 0 ? [500, "HOLE IN ONE"]
+      : toPar <= -3 ? [400, "ALBATROSS"]
+      : toPar === -2 ? [150, "EAGLE"]
+      : toPar === -1 ? [50, "BIRDIE"]
+      : toPar === 0 ? [10, "PAR"]
+      : null;
+    if (prize) this.award(prize[0], prize[1]);
     if (toPar < 0) {
       this.audio.fanfare(toPar <= -2 ? 2 : 1);
       this.cheer(toPar <= -2 ? 1.4 : 1);
@@ -1149,6 +1186,14 @@ export class Game {
   }
 
   private updateCallouts(): void {
+    if (this.popups.length > 0 && this.clock >= this.popups[0]!.until) {
+      this.popups = this.popups.filter((p) => this.clock < p.until);
+      this.dirty = true;
+    }
+    if (this.driveSplash && this.clock >= this.driveSplashUntil) {
+      this.driveSplash = 0;
+      this.dirty = true;
+    }
     if (this.stamp && this.clock >= this.stampUntil) {
       this.stamp = null;
       this.dirty = true;
@@ -1723,6 +1768,9 @@ export class Game {
       airSpinOpen: this.airSpinOpen,
       topView: this.topView,
       powerReadout,
+      rep: this.rep,
+      popups: this.popups.map(({ id, text, why }) => ({ id, text, why })),
+      driveSplash: this.driveSplash,
       powerTarget: span.target,
       powerFull: !ready ? "" : club.putter ? `FULL ${feet(span.reach).toFixed(0)} FT` : `FULL ${yards(span.reach).toFixed(0)} YDS`,
       momentum: momentumLevel(this.momentum),
@@ -1839,5 +1887,23 @@ function writeHanded(left: boolean): void {
     window.localStorage.setItem(HANDED_KEY, left ? "1" : "0");
   } catch {
     // Storage can be unavailable (private windows); the choice then lasts for this visit only.
+  }
+}
+
+const REP_KEY = "teejam:rep";
+
+function readRep(): number {
+  try {
+    return Math.max(0, Math.floor(Number(window.localStorage.getItem(REP_KEY) ?? "0")) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function writeRep(rep: number): void {
+  try {
+    window.localStorage.setItem(REP_KEY, String(rep));
+  } catch {
+    // Without storage the total lasts for this visit only.
   }
 }

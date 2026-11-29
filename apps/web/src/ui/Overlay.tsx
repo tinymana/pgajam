@@ -5,6 +5,7 @@ import portraitsUrl from "../assets/portraits.png";
 import windArrow from "../assets/ui2/arrow.webp";
 import gaugeBlank from "../assets/ui2/circle_blank.webp";
 import gaugeLit from "../assets/ui2/circle_power.webp";
+import ballSpin from "../assets/ui2/ball_spin.webp";
 import clubDriver from "../assets/ui2/club_driver.webp";
 import clubIron from "../assets/ui2/club_iron.webp";
 import clubPutter from "../assets/ui2/club_putter.webp";
@@ -140,6 +141,7 @@ function Card({ hud }: { hud: HudState }) {
           <div className="card__nick">{hud.nickname}</div>
           <Dots attributes={hud.attributes} />
           <div className="card__record">
+            <span>REP {hud.rep.toLocaleString()}</span>
             <span>ROUNDS {c.rounds}</span>
             <span>BEST {c.bestRoundToPar === null ? "—" : toPar(c.bestRoundToPar)}</span>
             <span>BIRDIES {c.birdies}</span>
@@ -266,7 +268,7 @@ function SpinBall({ hud }: { hud: HudState }) {
         ))}
       </div>
       <div className="spinball__ball">
-        <div className="spinball__skin" />
+        <div className="spinball__skin" style={{ backgroundImage: `url(${ballSpin})` }} />
       </div>
       <div className="spinball__arrows spinball__arrows--down">
         {[1, 2, 3].map((n) => (
@@ -376,6 +378,22 @@ function Play({ hud }: { hud: HudState }) {
         <div className="pin-tag" style={{ left: `${hud.pinTagX}%`, top: `${hud.pinTagY}%` }}>
           <b>{hud.toPin}</b>
           {hud.elevation !== "LEVEL" && <small>{hud.elevation}</small>}
+        </div>
+      )}
+      {hud.popups.length > 0 && (
+        <div className="popups">
+          {hud.popups.map((p) => (
+            <div key={p.id} className="popup">
+              <b>{p.text}</b>
+              <small>{p.why}</small>
+            </div>
+          ))}
+        </div>
+      )}
+      {hud.driveSplash > 0 && (
+        <div key={hud.driveSplash} className="drive-splash">
+          <b>{hud.driveSplash}</b>
+          <span>YARDS</span>
         </div>
       )}
       {hud.stamp && <img key={hud.stamp} className="stamp" src={hud.stamp === "perfect" ? perfectStamp : whoopsStamp} alt={hud.stamp === "perfect" ? "Perfect!" : "Whoops!"} />}

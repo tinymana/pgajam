@@ -341,6 +341,15 @@ describe("momentum", () => {
     expect(momentumLevel(momentumAfterHole(NO_MOMENTUM, 0))).toBe("none");
   });
 
+  it("a bogey resets heat and fire; a par keeps them", () => {
+    let m = momentumAfterShot(momentumAfterShot(NO_MOMENTUM, true), true);
+    expect(momentumLevel(momentumAfterHole(m, 0))).toBe("heating");
+    expect(momentumLevel(momentumAfterHole(m, 1))).toBe("none");
+    m = momentumAfterShot(m, true);
+    expect(momentumLevel(momentumAfterHole(m, 0))).toBe("fire");
+    expect(momentumLevel(momentumAfterHole(m, 2))).toBe("none");
+  });
+
   it("two bogeys in a row go ice cold", () => {
     let m = momentumAfterHole(NO_MOMENTUM, 1);
     expect(isIceCold(m)).toBe(false);

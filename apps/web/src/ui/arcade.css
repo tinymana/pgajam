@@ -412,3 +412,32 @@
 .spinball__arrows--down i.on { opacity: 1; border-top-color: #ff9a8a; filter: drop-shadow(0 0 5px rgba(255, 80, 60, 0.9)); }
 .spinball__label { min-height: 1.3em; font-weight: 800; font-style: italic; font-size: clamp(8px, 0.9vw, 13px); color: #fff; white-space: nowrap; text-shadow: var(--outline); }
 @media (prefers-reduced-motion: reduce) { .spinball__skin { animation: none !important; } }
+
+/* The gauge notch for the pin's distance: gold and glowing, not white. */
+.gauge__target::after { background: var(--gold); width: 6px; left: calc(50% - 3px); box-shadow: 0 0 0 2px #1a0b33, 0 0 10px 3px rgba(255, 200, 0, 0.95), 0 0 22px 6px rgba(255, 170, 0, 0.5); }
+
+/* Rep pop-ups: each rises and fades, the way damage numbers do in a role-playing game. */
+.popups { position: absolute; left: 50%; top: 42%; display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; transform: translateX(clamp(90px, 12vw, 190px)); pointer-events: none; }
+.popup { display: flex; flex-direction: column; align-items: center; line-height: 1.1; animation: popup-rise 1.9s ease-out both; }
+.popup b { font-weight: 900; font-style: italic; font-size: clamp(15px, 2vw, 28px); color: var(--gold); text-shadow: 0 2px 0 #1a0b33, 0 0 12px rgba(255, 190, 0, 0.8); }
+.popup small { font-size: clamp(7px, 0.75vw, 11px); color: #fff; text-shadow: var(--outline); }
+@keyframes popup-rise { 0% { opacity: 0; transform: translateY(18px) scale(0.6); } 12% { opacity: 1; transform: translateY(0) scale(1.15); } 22% { transform: translateY(-4px) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-56px) scale(1); } }
+
+/* A big drive: the number, huge, with a shine sweeping across it. */
+.drive-splash { position: absolute; left: 0; right: 0; top: 30%; display: flex; flex-direction: column; align-items: center; line-height: 0.95; pointer-events: none; animation: splash-in 2.8s ease-out both; }
+.drive-splash b { font-weight: 900; font-style: italic; font-size: clamp(64px, 13vw, 190px); padding: 0 0.1em; color: transparent; background: linear-gradient(100deg, #ffd21a 0%, #ff8a00 30%, #fff 46%, #ffd21a 56%, #ff3a1a 100%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; filter: var(--cut) drop-shadow(0 0 22px rgba(255, 170, 0, 0.75)); animation: splash-shine 1.4s linear infinite; }
+.drive-splash span { font-weight: 900; font-style: italic; font-size: clamp(16px, 2.6vw, 38px); letter-spacing: 0.3em; color: #fff; text-shadow: 0 3px 0 #1a0b33, 0 0 16px rgba(255, 190, 0, 0.8); }
+@keyframes splash-in { 0% { opacity: 0; transform: scale(2.4); } 9% { opacity: 1; transform: scale(0.94); } 14% { transform: scale(1.04); } 20% { transform: scale(1); } 82% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.08); } }
+@keyframes splash-shine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .popup, .drive-splash, .drive-splash b { animation-duration: 0.01s; } }
+
+/* The turning ball is the studio's own golf ball model, rendered as 24 frames of one full turn. */
+.spinball__ball { background: none; border-width: 0; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55); overflow: hidden; }
+.spinball__skin { inset: 0 auto 0 0; width: 2400%; height: 100%; background-size: 100% 100%; background-repeat: no-repeat; animation: none; }
+.spinball--back .spinball__skin { animation: spinball-frames 1.3s steps(24) infinite; }
+.spinball--roll .spinball__skin { animation: spinball-frames 1.3s steps(24) infinite reverse; }
+.spinball--2 .spinball__skin { animation-duration: 0.65s; }
+.spinball--3 .spinball__skin { animation-duration: 0.32s; }
+@keyframes spinball-frames { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+.spinball--roll .spinball__ball { box-shadow: 0 0 0 3px #7dffb0, 0 0 22px rgba(60, 255, 140, 0.7); }
+.spinball--back .spinball__ball { box-shadow: 0 0 0 3px #ff9a8a, 0 0 22px rgba(255, 80, 60, 0.7); }
