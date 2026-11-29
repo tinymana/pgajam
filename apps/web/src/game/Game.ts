@@ -265,6 +265,8 @@ export class Game {
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
   private golfer3d = true;
+  /** How long an aim key has been held, for easing the turn rate. */
+  private aimHeld = 0;
   private screenFx: "sand" | "water" | null = null;
   private screenFxId = 0;
   private screenFxUntil = 0;
@@ -1627,10 +1629,17 @@ export class Game {
     const left = this.keys.has("a") || (this.club.putter && this.keys.has("ArrowLeft"));
     const right = this.keys.has("d") || (this.club.putter && this.keys.has("ArrowRight"));
     if (left !== right) {
-      const fine = this.keys.has("Shift") || this.club.putter;
-      this.aimDeg += (right ? 1 : -1) * (fine ? 7 : 26) * dt;
+      // A tap nudges the line by a fraction of a degree; holding eases up to a brisk sweep. Shift
+      // keeps it slow, and on the green everything is finer still.
+      this.aimHeld += dt;
+      const slow = this.club.putter ? 1.0 : 2.4;
+      const fast = this.keys.has("Shift") ? slow : this.club.putter ? 6 : 20;
+      const ramp = Math.min(1, Math.max(0, (this.aimHeld - 0.18) / 1.1));
+      this.aimDeg += (right ? 1 : -1) * (slow + (fast - slow) * ramp * ramp) * dt;
       this.previewDirty = true;
       this.dirty = true;
+    } else {
+      this.aimHeld = 0;
     }
     if (this.meter.stage !== "idle") {
       this.meter.update(dt);

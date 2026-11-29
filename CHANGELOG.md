@@ -54,6 +54,7 @@
 - **Soundtrack:** the studio's five tracks play in rotation under the game (N skips, M mutes). They are served beside the game from `public/music`, not built into it.
 - **Studio trees and bushes, second set:** spreading oak, fairway pine, weeping willow, Italian cypress, azalea, boxwood, euonymus and hedge in parkland; wild rough bush in links; saguaro in desert. Only the desert rocks are still stand-ins.
 - **GitHub Pages:** a hand-run workflow (`.github/workflows/pages.yml`) publishes the built game, music included.
+- **Aiming:** a tap nudges the line a fraction of a degree; holding eases up to a sweep; Shift stays slow.
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.
