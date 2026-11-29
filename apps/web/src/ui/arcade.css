@@ -473,3 +473,17 @@
 .course__play--back { grid-template-columns: 1fr; grid-template-areas: "label"; padding-top: 7px; padding-bottom: 7px; opacity: 0.85; }
 @media (max-width: 720px) { .course { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .course__play { transition: none; } }
+
+/* Top bar: four cells, each a small label over a big italic number, on dark glass with a gold rim. */
+.topbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; background: var(--glass); border: 2px solid rgba(255, 210, 26, 0.85); border-radius: 16px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2); overflow: hidden; }
+.topbar__cell { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 5px clamp(12px, 1.7vw, 24px) 4px; line-height: 1.05; }
+.topbar__cell + .topbar__cell { border-left: 1px solid rgba(255, 255, 255, 0.16); }
+.topbar__cell small { font-size: clamp(6px, 0.66vw, 9px); letter-spacing: 0.18em; color: #aab6e8; }
+.topbar__cell b { font-weight: 900; font-style: italic; font-size: clamp(15px, 2vw, 28px); color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6); }
+.topbar__cell b i { font-style: italic; font-weight: 800; font-size: 0.55em; color: #aab6e8; }
+.topbar__cell--shot { background: linear-gradient(180deg, rgba(255, 210, 26, 0.22), rgba(255, 138, 0, 0.12)); }
+.topbar__cell--shot b { color: var(--gold); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6), 0 0 12px rgba(255, 190, 0, 0.7); }
+
+/* The big-drive number: bright white-gold with a gold glow (the gradient fill was reading dark). */
+.drive-splash b { color: #fffbe0; background: none; -webkit-background-clip: border-box; background-clip: border-box; filter: none; animation: none; text-shadow: 0 0.035em 0 #ffb400, 0 0.07em 0 #b85a00, 0 0.1em 0 #1a0b33, 0 0 0.25em rgba(255, 210, 26, 0.95), 0 0 0.6em rgba(255, 150, 0, 0.75); }
+.popup b { color: #fff3a0; text-shadow: 0 2px 0 #1a0b33, 0 0 10px rgba(255, 210, 26, 1), 0 0 22px rgba(255, 170, 0, 0.8); }

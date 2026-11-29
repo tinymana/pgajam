@@ -636,6 +636,7 @@ export class SceneView {
     const terrain = this.terrain;
     const points: number[] = [];
     const colors: number[] = [];
+    const flow: number[] = [];
     const reach = 26;
     const step = 0.5;
     const onGreen = (x: number, z: number): boolean => {
@@ -652,7 +653,17 @@ export class SceneView {
           [x0 + k, z0 + t, x0 + k, z0 + t + step],
         ] as const) {
           if (!onGreen(ax, az) || !onGreen(bx, bz)) continue;
-          points.push(ax, terrain.height(ax, az) + 0.035, az, bx, terrain.height(bx, bz) + 0.035, bz);
+          const ay = terrain.height(ax, az) + 0.035;
+          const by = terrain.height(bx, bz) + 0.035;
+          points.push(ax, ay, az, bx, by, bz);
+          // "Ant trails": where this piece of line runs downhill, a bead travels along it from the
+          // high end to the low end, faster the steeper it is.
+          const fall = Math.abs(ay - by) / step;
+          if (fall > 0.004) {
+            const speed = Math.min(2.4, fall * 34);
+            if (ay > by) flow.push(ax, ay, az, bx, by, bz, speed, (flow.length * 0.37) % 1);
+            else flow.push(bx, by, bz, ax, ay, az, speed, (flow.length * 0.37) % 1);
+          }
           // Colour by how steep the green is here: pale blue where flat, through yellow, to red where it breaks hard.
           const mx = (ax + bx) / 2;
           const mz = (az + bz) / 2;
@@ -671,6 +682,16 @@ export class SceneView {
     const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false }));
     lines.frustumCulled = false;
     lines.renderOrder = 2;
+    const beadCount = flow.length / 8;
+    if (beadCount > 0) {
+      const beads = new THREE.InstancedMesh(new THREE.CircleGeometry(0.03, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, depthWrite: false }), beadCount);
+      beads.frustumCulled = false;
+      beads.renderOrder = 3;
+      beads.userData.flow = Float32Array.from(flow);
+      const identity = new THREE.Matrix4();
+      for (let i = 0; i < beadCount; i++) beads.setMatrixAt(i, identity);
+      lines.add(beads);
+    }
     return lines;
   }
 
@@ -1024,6 +1045,21 @@ export class SceneView {
     // Crowd: two-frame animation. Idle fans shuffle now and then; excited fans jump.
     this.crowdClock += dt;
     this.excitement = Math.max(0, this.excitement - dt * 0.45);
+    // Ant trails on whichever putting grid is showing: move each bead along its piece of line.
+    for (const entry of this.greenGrids) {
+      const beads = entry.grid.visible ? (entry.grid.children[0] as THREE.InstancedMesh | undefined) : undefined;
+      const flow = beads?.userData.flow as Float32Array | undefined;
+      if (!beads || !flow) continue;
+      const m = beads.instanceMatrix.array;
+      for (let i = 0, n = flow.length / 8; i < n; i++) {
+        const k = i * 8;
+        const f = (this.crowdClock * flow[k + 6]! + flow[k + 7]!) % 1;
+        m[i * 16 + 12] = flow[k]! + (flow[k + 3]! - flow[k]!) * f;
+        m[i * 16 + 13] = flow[k + 1]! + (flow[k + 4]! - flow[k + 1]!) * f + 0.01;
+        m[i * 16 + 14] = flow[k + 2]! + (flow[k + 5]! - flow[k + 2]!) * f;
+      }
+      beads.instanceMatrix.needsUpdate = true;
+    }
     // A true-size pin is a hair's width from the fairway. Up close it is life size; further off it
     // is drawn larger, the way the ball is, so the target can always be seen.
     for (const pin of this.pins) {

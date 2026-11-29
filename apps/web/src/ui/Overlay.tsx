@@ -355,22 +355,29 @@ function Play({ hud }: { hud: HudState }) {
       <div className="momentum-slot">
         <Momentum hud={hud} />
       </div>
-      <div className="plate plate--hole">
-        <span>
-          HOLE <b>{hud.holeNumber}</b>/{hud.holeCount}
-        </span>
-        <span>
-          PAR <b>{hud.par}</b>
-        </span>
-        <span>
-          <b>{hud.holeYards}</b> YDS
-        </span>
-        <span className="plate__stroke">
-          {hud.phase === "holeOut" ? "SHOTS" : "SHOT"} <b>{hud.phase === "holeOut" ? hud.strokes : hud.strokes + 1}</b>
-        </span>
+      <div className="topbar">
+        <div className="topbar__cell">
+          <small>HOLE</small>
+          <b>
+            {hud.holeNumber}
+            <i>/{hud.holeCount}</i>
+          </b>
+        </div>
+        <div className="topbar__cell">
+          <small>PAR</small>
+          <b>{hud.par}</b>
+        </div>
+        <div className="topbar__cell">
+          <small>YARDS</small>
+          <b>{hud.holeYards}</b>
+        </div>
+        <div className="topbar__cell topbar__cell--shot">
+          <small>{hud.phase === "holeOut" ? "SHOTS" : "SHOT"}</small>
+          <b>{hud.phase === "holeOut" ? hud.strokes : hud.strokes + 1}</b>
+        </div>
       </div>
       <div className="plate plate--wind">
-        <img className="wind__arrow" src={windArrow} alt="" style={{ transform: `rotate(${hud.windRelative - 90}deg)` }} />
+        <img className="wind__arrow" src={windArrow} alt="" style={{ transform: `rotate(${hud.windRelative + 90}deg)` }} />
         <div className="wind__speed">
           <b>{hud.windMph}</b> MPH
         </div>

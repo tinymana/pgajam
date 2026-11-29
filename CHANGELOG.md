@@ -46,6 +46,10 @@
 - **On Fire gauge:** the power gauge glows and steams while On Fire.
 - **Course screen:** the game photographs the generated course from behind the first tee and shows it large with the course name and facts, beside play buttons for each round length.
 - **Flyover:** aiming and shaping keys work during the flyover and hold it open; any other key returns to the shot.
+- **Wind arrow fixed:** the arrow in the corner was drawn pointing the opposite way to the wind (the physics was right, the picture was wrong). It now points the way the ball is pushed.
+- **Ant trails on the green:** beads run downhill along the putting grid, faster where it is steeper.
+- **Top bar:** four cells with a small label over a large italic number; the shot count is highlighted.
+- **Brighter big-drive number and rep pop-ups.**
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.
