@@ -201,7 +201,12 @@ function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
       <div className="locker__grid">
         {locker.items.map((entry, i) => (
           <button key={entry.id} type="button" className={`tile${i === locker.index ? " tile--on" : ""}${entry.owned ? "" : " tile--locked"}${entry.rarity ? ` tile--${entry.rarity}` : ""}`} onPointerDown={() => game.lockerSelect(i)}>
-<span
+<span className="tile__bg" style={
+                entry.tile !== null
+                  ? { backgroundImage: `url(${patternAtlasUrl})`, backgroundSize: `${PATTERN_COLUMNS * 100}% ${PATTERN_ROWS * 100}%`, backgroundPosition: `${((entry.tile % PATTERN_COLUMNS) / (PATTERN_COLUMNS - 1)) * 100}% ${(Math.floor(entry.tile / PATTERN_COLUMNS) / (PATTERN_ROWS - 1)) * 100}%` }
+                  : { background: entry.swatch.length > 1 ? `linear-gradient(135deg, ${entry.swatch.map((c, n) => `${c} ${(n * 100) / entry.swatch.length}% ${((n + 1) * 100) / entry.swatch.length}%`).join(", ")})` : entry.swatch[0] }
+              } />
+            <span
               className="tile__swatch"
               style={
                 entry.tile !== null
@@ -414,6 +419,14 @@ function Summary({ hud }: { hud: HudState }) {
 }
 
 function Momentum({ hud }: { hud: HudState }) {
+  // Cold comes first: two holes over par in a row. It stays up until a par or better thaws it.
+  if (hud.iceCold && hud.momentum === "none")
+    return (
+      <div className="ice-badge">
+        <b>ICE COLD</b>
+        <div className="fire-badge__note">TWO OVER PAR IN A ROW · MAKE PAR TO THAW</div>
+      </div>
+    );
   if (hud.momentum === "fire")
     return (
       <div className={`fire-badge${hud.boostOn ? "" : " fire-badge--off"}`}>
@@ -425,7 +438,6 @@ function Momentum({ hud }: { hud: HudState }) {
     );
   if (hud.momentum === "heating") return <div className="momentum momentum--heating">HEATING UP</div>;
   if (hud.perfectStreak === 1) return <div className="momentum momentum--streak">PERFECT ×1</div>;
-  if (hud.iceCold) return <div className="momentum momentum--ice">ICE COLD</div>;
   return null;
 }
 

@@ -61,6 +61,8 @@ const CLUBS: Record<ClubKind, { mesh: string; skin: string; length: number; head
 };
 /** The club is held in the palm, this far beyond the wrist joint. */
 const PALM = 0.085;
+/** How far down the shaft from the left palm the right palm holds the club, metres. */
+const HAND_GAP = 0.085;
 /** How much of the club sticks out above the hands. */
 const BUTT = 0.1;
 const DEG = Math.PI / 180;
@@ -336,11 +338,21 @@ export class GolferRig {
     const origin = this.pos[INDEX["Spine"]!]!;
     const target = new THREE.Vector3();
     const hint = new THREE.Vector3();
-    for (const [side, sign, hand] of [["Left", 1, pose.handL], ["Right", -1, pose.handR]] as const) {
-      target.set(hand[0] ?? 0, hand[1] ?? 0, hand[2] ?? 0).applyQuaternion(chest).add(origin);
-      hint.set(0.5 * sign, -1, -0.3).applyQuaternion(chest);
-      this.reach(`${side}Arm`, `${side}ForeArm`, `${side}Hand`, target, hint);
-    }
+    // The left hand goes where the pose puts it and holds the top of the grip.
+    target.set(pose.handL[0] ?? 0, pose.handL[1] ?? 0, pose.handL[2] ?? 0).applyQuaternion(chest).add(origin);
+    hint.set(0.5, -1, -0.3).applyQuaternion(chest);
+    this.reach("LeftArm", "LeftForeArm", "LeftHand", target, hint);
+    const leftWrist = this.pos[INDEX["LeftHand"]!]!;
+    this.grip.copy(leftWrist).sub(this.pos[INDEX["LeftForeArm"]!]!).normalize().multiplyScalar(PALM).add(leftWrist);
+    this.clubDir.set(pose.club[0] ?? 0, pose.club[1] ?? -1, pose.club[2] ?? 0).normalize();
+    // The right hand takes the grip just below the left, a hand's width down the shaft, so the two
+    // hands sit one under the other instead of on top of each other. Its wrist is found in two
+    // passes: reach for the spot, then back the wrist off by the length of the palm.
+    const below = this.v4.copy(this.grip).addScaledVector(this.clubDir, HAND_GAP);
+    hint.set(-0.5, -1, -0.3).applyQuaternion(chest);
+    this.reach("RightArm", "RightForeArm", "RightHand", below, hint);
+    target.copy(this.pos[INDEX["RightHand"]!]!).sub(this.pos[INDEX["RightForeArm"]!]!).normalize().multiplyScalar(-PALM).add(below);
+    this.reach("RightArm", "RightForeArm", "RightHand", target, hint);
     const hips = this.rot[INDEX["Hips"]!]!;
     for (const [side, sign, foot, heel] of [["Left", 1, pose.footL, pose.heelL], ["Right", -1, pose.footR, pose.heelR]] as const) {
       const f = INDEX[`${side}Foot`]!;
@@ -353,10 +365,6 @@ export class GolferRig {
       this.rot[t]!.copy(this.rot[f]!);
       this.pos[t]!.copy(REST[t]!).sub(REST[f]!).applyQuaternion(this.rot[f]!).add(this.pos[f]!);
     }
-    // The grip sits in the left palm: a little beyond the wrist, along the forearm.
-    const wrist = this.pos[INDEX["LeftHand"]!]!;
-    this.grip.copy(wrist).sub(this.pos[INDEX["LeftForeArm"]!]!).normalize().multiplyScalar(PALM).add(wrist);
-    this.clubDir.set(pose.club[0] ?? 0, pose.club[1] ?? -1, pose.club[2] ?? 0).normalize();
   }
 
   /** The club runs from just above the hands, along the shaft direction; its head is turned to sit square behind the ball. */

@@ -598,3 +598,18 @@
 .tile--uncommon .tile__rarity { color: #7dffb0; }
 .tile--uncommon .tile__swatch { box-shadow: inset 0 0 0 2px #7dffb0, inset 0 -14px 20px rgba(0, 0, 0, 0.18); }
 .tile__swatch { background-repeat: no-repeat; }
+
+/* Ice Cold: the cold counterpart of the On Fire badge, in the same place and at the same size. */
+.ice-badge { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.ice-badge b { display: inline-block; padding: 8px 20px 8px 16px; border-radius: 999px; font: 900 italic clamp(16px, 2.2vw, 30px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.03em; color: #06304f; background: linear-gradient(180deg, #ffffff 0%, #d6f6ff 38%, #7fd4ff 70%, #3a9be8 100%); border: 2px solid #e8fbff; box-shadow: 0 0 0 2px rgba(58, 155, 232, 0.5), 0 0 26px rgba(120, 210, 255, 0.75), inset 0 2px 0 rgba(255, 255, 255, 0.9); text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8); animation: ice-shiver 2.4s ease-in-out infinite; }
+@keyframes ice-shiver { 0%, 100% { box-shadow: 0 0 0 2px rgba(58, 155, 232, 0.5), 0 0 18px rgba(120, 210, 255, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.9); } 50% { box-shadow: 0 0 0 2px rgba(58, 155, 232, 0.7), 0 0 34px rgba(160, 230, 255, 0.95), inset 0 2px 0 rgba(255, 255, 255, 0.9); } }
+@media (prefers-reduced-motion: reduce) { .ice-badge b { animation: none; } }
+
+/* Locker tiles: the item itself washes faintly across its tile, and a tile lifts and grows under the pointer. */
+.tile { position: relative; overflow: hidden; isolation: isolate; }
+.tile__bg { position: absolute; inset: -12%; z-index: -1; opacity: 0.2; filter: blur(1px) saturate(1.2); transition: opacity 0.15s ease-out, transform 0.3s ease-out; background-repeat: no-repeat; pointer-events: none; }
+.tile:hover { transform: translateY(-3px) scale(1.045); z-index: 2; box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5); }
+.tile:hover .tile__bg, .tile--on .tile__bg { opacity: 0.42; transform: scale(1.08); }
+.tile__name, .tile__tag, .tile__rarity { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.locker__grid { padding: 8px 8px 8px 4px; }
+@media (prefers-reduced-motion: reduce) { .tile, .tile__bg { transition: none; } .tile:hover { transform: none; } }

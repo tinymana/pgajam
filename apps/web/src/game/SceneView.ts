@@ -1173,8 +1173,11 @@ export class SceneView {
     // In the air the ball is drawn larger with distance so its flight can be followed. On or near
     // the ground it stays close to life size, so it never dwarfs the cup and pin beside it.
     const distance = this.camera.position.distanceTo(this.tmpVec.set(x, y, z));
-    const airborne = Math.min(1, Math.max(0, (y - this.terrain.height(x, z) - 0.2) / 2.5));
-    const size = Math.min(0.9, Math.max(0.0235, distance * (0.0012 + 0.0028 * airborne)));
+    // The change is spread over the last eight metres of height, so the ball eases down to size as
+    // it comes in to land instead of shrinking at the moment it touches.
+    const high = Math.min(1, Math.max(0, (y - this.terrain.height(x, z) - 0.2) / 8));
+    const airborne = high * high * (3 - 2 * high);
+    const size = Math.min(0.9, Math.max(0.0235, distance * (0.0014 + 0.0018 * airborne)));
     this.ball.scale.setScalar(size);
     this.ball.position.set(x, y + size, z);
     const ground = this.terrain.height(x, z);

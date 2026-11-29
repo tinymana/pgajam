@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Grip:** the right hand now takes the club a hand's width below the left, down the shaft. Both hands used to be placed side by side at the same spot, which read as crossed wrists.
+- **Ball size:** the ball still draws larger in the air so it can be followed, but it now eases down to size over the last eight metres of height instead of shrinking as it lands, and the difference is smaller.
+- **Ice Cold badge:** two holes over par in a row now shows a proper badge where the On Fire badge sits, and it takes priority over the perfect-swing counter that used to hide it.
+- **Locker tiles:** each tile is washed with its own colour or pattern, and lifts and grows under the pointer.
+
 - **Pattern shop.** The studio's two pattern packs are in the locker room under PATTERNS: 112 patterns (the packs hold 152 textures; same-named ones are taken once) in five rarities, from 250 rep (common) to 3,000 (legendary). A pattern is bought once and can then be worn six ways: shirt, long sleeve, shorts, trousers, glove and ball. Highlighting a pattern shows it on the golfer as shirt, shorts and ball together. Choosing a ball brings the camera down to the tee.
   - Prints wrap round the body like a label round a tin, so they run unbroken from chest to sleeve; each repeat is mirrored against its neighbours because the tiles are not seamless.
   - `tools/build_patterns.py` builds the atlas. A pattern is saved by its place in the atlas, so new patterns go on the end.
