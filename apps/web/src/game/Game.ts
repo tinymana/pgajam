@@ -255,6 +255,10 @@ export class Game {
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
   private golfer3d = true;
+  /** Power that reaches the pin (see updateNeeded), refreshed a moment after the aim or club settles. */
+  private needed = 1.5;
+  private neededStale = true;
+  private neededAt = -1;
   /** Left-handed golfer; remembered between visits. L switches. */
   private leftHanded = readHanded();
   private appliedHanded: boolean | null = null;
@@ -345,20 +349,7 @@ export class Game {
    */
   private get powerSpan(): { span: number; target: number; reach: number } {
     const club = this.club;
-    const d = distance(this.ball, this.hole.pin);
-    let needed: number;
-    if (club.putter) {
-      let lo = 0;
-      let hi = 1;
-      for (let i = 0; i < 20; i++) {
-        const mid = (lo + hi) / 2;
-        if (puttDistance(mid * 1000) < d) lo = mid;
-        else hi = mid;
-      }
-      needed = hi;
-    } else {
-      needed = Math.pow(Math.min(4, d / fullCarry(club)), 1 / 1.35);
-    }
+    const needed = this.needed;
     const reachAt = (power: number): number => (club.putter ? puttDistance(power * 1000) : fullCarry(club) * Math.pow(power, 1.35));
     if (needed * 1.5 >= 1) return { span: 1, target: needed <= 1 ? needed : -1, reach: reachAt(1) };
     const span = Math.max(club.putter ? 0.1 : 0.22, needed * 1.5);
@@ -788,8 +779,40 @@ export class Game {
     this.dirty = true;
   }
 
+  /**
+   * The power that would bring a straight, centred shot to rest level with the pin: found by
+   * trying shots on the real ground in still air and homing in. This is what the notch on the
+   * power gauge marks. Above 1 means the pin is out of this club's reach.
+   */
+  private updateNeeded(): void {
+    this.neededStale = false;
+    this.neededAt = this.clock;
+    const club = this.club;
+    const want = distance(this.ball, this.hole.pin);
+    const ctx: ShotContext = { ball: this.ball, pin: this.hole.pin, env: { airDensity: this.env.airDensity, windX: 0, windZ: 0 }, carryBonus: 0, seed: 0 };
+    const reach = (power: number): number => {
+      const input: ShotInput = { clubId: club.id, aimCdeg: this.aimCdeg, powerMil: Math.round(power * 1000), pathCdeg: 0, faceCdeg: 0, strikeMil: 1000, shotType: club.putter ? "putt" : "full" };
+      const end = simulateShot(this.terrain, ctx, input).final;
+      return Math.hypot(end.x - this.ball.x, end.z - this.ball.z);
+    };
+    if (reach(1) < want) {
+      this.needed = 1.5;
+    } else {
+      let lo = 0.02;
+      let hi = 1;
+      for (let i = 0; i < 11; i++) {
+        const mid = (lo + hi) / 2;
+        if (reach(mid) < want) lo = mid;
+        else hi = mid;
+      }
+      this.needed = hi;
+    }
+    this.dirty = true;
+  }
+
   private updatePreview(): void {
     this.previewDirty = false;
+    this.neededStale = true;
     const a = this.aimDeg * DEG;
     const fx = Math.sin(a);
     const fz = -Math.cos(a);
@@ -1510,6 +1533,7 @@ export class Game {
       this.dirty = true;
     }
     if (this.previewDirty) this.updatePreview();
+    if (this.neededStale && this.clock - this.neededAt > 0.25) this.updateNeeded();
     const b = this.ball;
     this.placeAtAddress();
     const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.power;

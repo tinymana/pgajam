@@ -51,7 +51,8 @@ const MAX_PIXEL_RATIO = 2;
 /** Height of the pin-and-cup model in metres, cup included. */
 const PIN_HEIGHT = 2.1;
 const TRAIL_LENGTH = 44;
-const AIM_DOTS = 28;
+/** Pieces in the aim line; enough for it to follow the ground. */
+const AIM_STEPS = 48;
 
 export class SceneView {
   readonly backend: "webgpu" | "webgl2";
@@ -69,7 +70,7 @@ export class SceneView {
   private readonly ballShadow: THREE.Mesh;
   private readonly trail: THREE.InstancedMesh;
   private readonly trailPoints: THREE.Vector3[] = [];
-  private readonly aimDots: THREE.InstancedMesh;
+  private readonly aimLine: THREE.Mesh;
   private readonly landingRing: THREE.Mesh;
   private readonly beacon: THREE.Mesh;
   private readonly golfer = new THREE.Group();
@@ -141,14 +142,24 @@ export class SceneView {
     this.trail.count = 0;
     scene.add(this.trail);
 
-    this.aimDots = new THREE.InstancedMesh(
-      new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0xffe14d, transparent: true, opacity: 0.9, depthWrite: false }),
-      AIM_DOTS,
-    );
-    this.aimDots.frustumCulled = false;
-    this.aimDots.count = 0;
-    scene.add(this.aimDots);
+    // The aim line: a ribbon laid along the ground from the ball toward the target, fading out toward its far end.
+    {
+      const geometry = new THREE.BufferGeometry();
+      const uvs = new Float32Array((AIM_STEPS + 1) * 4);
+      const indices: number[] = [];
+      for (let i = 0; i <= AIM_STEPS; i++) {
+        uvs.set([i / AIM_STEPS, 0, i / AIM_STEPS, 1], i * 4);
+        if (i < AIM_STEPS) indices.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+      }
+      geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array((AIM_STEPS + 1) * 6), 3));
+      geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+      geometry.setIndex(indices);
+      this.aimLine = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: fadeTexture(), color: 0xffe14d, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+      this.aimLine.frustumCulled = false;
+      this.aimLine.visible = false;
+      this.aimLine.renderOrder = 3;
+      scene.add(this.aimLine);
+    }
 
     this.landingRing = new THREE.Mesh(
       new THREE.RingGeometry(0.72, 1, 40).rotateX(-Math.PI / 2),
@@ -624,6 +635,7 @@ export class SceneView {
   private buildGreenGrid(cx: number, cz: number): THREE.LineSegments {
     const terrain = this.terrain;
     const points: number[] = [];
+    const colors: number[] = [];
     const reach = 26;
     const step = 0.5;
     const onGreen = (x: number, z: number): boolean => {
@@ -641,12 +653,22 @@ export class SceneView {
         ] as const) {
           if (!onGreen(ax, az) || !onGreen(bx, bz)) continue;
           points.push(ax, terrain.height(ax, az) + 0.035, az, bx, terrain.height(bx, bz) + 0.035, bz);
+          // Colour by how steep the green is here: pale blue where flat, through yellow, to red where it breaks hard.
+          const mx = (ax + bx) / 2;
+          const mz = (az + bz) / 2;
+          const slope = Math.hypot(terrain.height(mx + 0.5, mz) - terrain.height(mx - 0.5, mz), terrain.height(mx, mz + 0.5) - terrain.height(mx, mz - 0.5));
+          const t = Math.min(1, slope / 0.05);
+          const r = t < 0.5 ? 0.62 + t * 0.76 : 1;
+          const g = t < 0.5 ? 0.91 : 0.91 - (t - 0.5) * 1.5;
+          const b = t < 0.5 ? 1 - t * 1.6 : 0.2;
+          colors.push(r, g, b, r, g, b);
         }
       }
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
-    const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.6, depthWrite: false }));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false }));
     lines.frustumCulled = false;
     lines.renderOrder = 2;
     return lines;
@@ -900,24 +922,25 @@ export class SceneView {
     this.landingRing.visible = visible && ring;
     if (!visible) {
       this.beacon.visible = false;
-      this.aimDots.count = 0;
+      this.aimLine.visible = false;
       return;
     }
-    const q = new THREE.Quaternion();
-    const scale = new THREE.Vector3();
-    const length = Math.hypot(toX - fromX, toZ - fromZ);
-    for (let i = 0; i < AIM_DOTS; i++) {
-      const f = (i + 1) / (AIM_DOTS + 1);
+    const length = Math.hypot(toX - fromX, toZ - fromZ) || 1;
+    const px = -(toZ - fromZ) / length;
+    const pz = (toX - fromX) / length;
+    const position = this.aimLine.geometry.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i <= AIM_STEPS; i++) {
+      const f = 0.004 + (i / AIM_STEPS) * 0.996;
       const x = fromX + (toX - fromX) * f;
       const z = fromZ + (toZ - fromZ) * f;
-      const size = Math.max(0.1, Math.min(2.2, 0.08 + length * f * 0.0095));
-      scale.set(size, 1, size);
-      this.tmpVec.set(x, this.terrain.height(x, z) + 0.09, z);
-      this.tmpMatrix.compose(this.tmpVec, q, scale);
-      this.aimDots.setMatrixAt(i, this.tmpMatrix);
+      const y = this.terrain.height(x, z) + 0.06;
+      // A hand's width at the ball, widening with distance so it stays a thin line on screen all the way out.
+      const half = 0.035 + length * f * 0.0016;
+      position.setXYZ(i * 2, x - px * half, y, z - pz * half);
+      position.setXYZ(i * 2 + 1, x + px * half, y, z + pz * half);
     }
-    this.aimDots.count = AIM_DOTS;
-    this.aimDots.instanceMatrix.needsUpdate = true;
+    position.needsUpdate = true;
+    this.aimLine.visible = true;
     this.beacon.visible = ring;
     if (ring) {
       const r = Math.max(2, length * 0.034);
@@ -1066,6 +1089,23 @@ function grainTexture(): THREE.CanvasTexture {
   texture.anisotropy = 8;
   texture.needsUpdate = true;
   return texture;
+}
+
+/** Opaque at one end, fading to nothing at the other: the aim line's texture. */
+function fadeTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 4;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const gradient = ctx.createLinearGradient(0, 0, 128, 0);
+    gradient.addColorStop(0, "rgba(255,255,255,0.95)");
+    gradient.addColorStop(0.55, "rgba(255,255,255,0.7)");
+    gradient.addColorStop(1, "rgba(255,255,255,0.12)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 128, 4);
+  }
+  return new THREE.CanvasTexture(canvas);
 }
 
 /** A soft-edged disc, for shadows on the ground. */
