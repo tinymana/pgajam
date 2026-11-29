@@ -1,4 +1,4 @@
-import { SURFACE, pondReach, type Terrain } from "@pgajam/engine";
+import { SURFACE, plantsOf, pondReach, type Terrain } from "@pgajam/engine";
 import { cameraPosition, clamp, color as colorNode, dot, float, length, mix, normalize, positionWorld, pow, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4 } from "three/tsl";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
@@ -809,7 +809,12 @@ export class SceneView {
     );
     let shadowCount = 0;
     this.sceneryKinds = [];
-    look.scenery.forEach((kind, v) => {
+    // What stands where, and how tall, comes from the engine's plant table: the same table the
+    // ball is tested against, so a tree is drawn exactly where it can be hit.
+    const plants = plantsOf(this.terrain.course.biome);
+    look.scenery.forEach((styling, v) => {
+      const plant = plants[v];
+      const kind = plant ? { ...styling, shape: plant.shape, height: plant.height } : styling;
       const mine = trees.filter((_, i) => i % look.scenery.length === v);
       // Studio models are loaded and textured, at up to three levels of detail; the rest are stand-ins built in code.
       const model = SCENERY_MODELS[kind.shape];

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Trees stop the ball (engine, D-33).** Trees, shrubs, cacti and rocks were scenery only. Now:
+  - A ball that flies into a **crown** (or rolls into a shrub) loses most of its speed and drops. How much depends on the plant: a dense cypress takes about three quarters, a palm about a third.
+  - A ball that meets a **trunk, cactus or rock** comes back off it.
+  - A ball played from inside a shrub is not caught by that shrub; a ball under a tree still has to keep under its crown.
+  - Each plant can catch a given shot once. The aim line stops where the shot would be caught, so trouble shows before the swing.
+  - What each tree is and how big comes from one table in the engine (`plants.ts`), and the renderer draws from the same table.
+  - `treesBlock` in the tuning turns it off. Golden hashes regenerated.
+
 - **Your best rating names you and gives you an edge (D-32).** After three holes, the highest of a golfer's eight ratings sets their nickname and a small fixed edge, shown on the career card:
   - Power: THE BOMBER, +5 yards carry on full shots.
   - Accuracy: THE SURGEON, sweet spot 10% wider.

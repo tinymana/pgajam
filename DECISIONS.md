@@ -137,3 +137,11 @@ How it is contained: every such model is flagged `fan: true` in `apps/web/src/ga
 This departs from the brief's rule that attribute dots only describe and never change the physics, so it is recorded as his decision. The edges are small, fixed and listed in `career.ts` (`BUFF`), unit-tested, and shown to the player on the card. One of them, The Bomber's +5 yards, changes ball flight, through the same carry-bonus input On Fire uses; the engine itself is unchanged and shots remain replayable from their recorded inputs. The rest change input forgiveness or what is shown.
 
 **Open:** balance has not been play-tested (The Bomber's edge is the only one that moves the ball); and, as with traits (D-28), whether edges apply in ranked play.
+
+## D-33 — Trees stop the ball (29 Nov 2026)
+
+**Prompted by:** creative director ("do trees have collision? seems like I go right through them"). Built while he was away, on the reading that the question was a request: the course data itself was commented "trees do not yet block the ball".
+
+An engine change to ball behaviour. Plants are a trunk post and an upright ellipsoid crown, sized from one table (`plants.ts`) shared with the renderer. Crowns take speed and drop the ball; trunks, cacti and rocks bounce it. One strike per plant per shot, deterministic. Generated courses already keep trees at least 13 m outside every fairway, so a straight ball is unaffected; the generator's test golfers passed unchanged.
+
+**To confirm with him:** that he wants this at all (one tuning value, `treesBlock`, turns it off), and how punishing a crown should be (`crownGrab`, now 0.85).

@@ -2029,7 +2029,13 @@ export class Game {
     // Events the playback has reached.
     while (shot.nextEvent < r.events.length && (r.events[shot.nextEvent]?.t ?? Infinity) <= shot.time) {
       const event = r.events[shot.nextEvent++]!;
-      if (event.type === "pin") {
+      if (event.type === "tree") {
+        this.audio.rustle();
+        this.say("IN THE TREES!", "bad", false);
+      } else if (event.type === "trunk") {
+        this.audio.knock();
+        this.say("OFF THE TIMBER!", "bad", false);
+      } else if (event.type === "pin") {
         this.audio.clank();
         this.say("OFF THE FLAGSTICK!", "good", false);
         this.view.cheer(0.5);

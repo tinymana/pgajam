@@ -76,6 +76,15 @@ export interface GroundTuning {
    * pinRadius of it (stick plus ball), below pinHeight, strikes it: it keeps pinRestitution of its
    * speed straight back off the stick and pinKeep of its speed along and past it.
    */
+  /**
+   * Trees. When treesBlock is on, a ball that enters a crown keeps (1 - density x crownGrab) of its
+   * speed and is turned downward; one that meets a trunk or a solid plant comes back off it with
+   * trunkRestitution of its speed straight back and trunkKeep along.
+   */
+  readonly treesBlock: boolean;
+  readonly crownGrab: number;
+  readonly trunkRestitution: number;
+  readonly trunkKeep: number;
   readonly pinRadius: number;
   readonly pinHeight: number;
   readonly pinRestitution: number;
@@ -138,6 +147,10 @@ export const TUNING: Tuning = {
     stopSpeed: 0.04,
     maxRollTime: 45,
     cupRadius: 0.085,
+    treesBlock: true,
+    crownGrab: 0.85,
+    trunkRestitution: 0.4,
+    trunkKeep: 0.6,
     pinRadius: 0.05,
     pinHeight: 2.1,
     pinRestitution: 0.3,

@@ -259,6 +259,18 @@ export class AudioKit {
     this.noise(0.7, 1800, 0.6, 0.45, 300);
     this.tone(240, 0.3, "sine", 0.2, 60);
   }
+  /** The ball going into leaves: a soft, falling hiss. */
+  rustle(): void {
+    this.noise(0.35, 5200, 0.8, 0.28, 1800, 0, 0.01);
+    this.noise(0.2, 3000, 1.2, 0.16, 1200, 0.12, 0.01);
+  }
+
+  /** The ball on wood or rock: a hard, hollow knock. */
+  knock(): void {
+    this.tone(430, 0.09, "triangle", 0.4, 220);
+    this.noise(0.04, 1800, 2, 0.35, 900, 0, 0.002);
+  }
+
   /** The ball rattling the flagstick: a bright metallic ring over a dull knock. */
   clank(): void {
     this.tone(2350, 0.22, "triangle", 0.22, 2250);

@@ -75,3 +75,4 @@ export {
   type LoopInfo,
   type LoopReport,
 } from "./generator";
+export { PLANTS, plantFor, plantsOf, type Plant, type PlantKind } from "./plants";
