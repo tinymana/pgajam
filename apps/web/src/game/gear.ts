@@ -5,12 +5,13 @@
  * how wide it is in metres, where its base goes on the body at rest (x to the golfer's left,
  * y up, z forward), and how it is turned. Fits were set by eye against the body in its rest pose.
  */
+import { FAN_GEAR } from "./fanpack";
 import type { Rarity } from "./locker";
 
 export type GearSlot = "hat" | "eyewear" | "chain" | "shoes" | "bag";
 
 export interface Gear {
-  /** File name in assets/gear, without its extension. Also the item's id after the slot. */
+  /** File name in assets/gear (assets/fanpack for the fan pack), without its extension. Also the item's id after the slot. */
   key: string;
   slot: GearSlot;
   name: string;
@@ -27,22 +28,20 @@ export interface Gear {
   drape?: boolean;
   /**
    * From the fan pack: models made in the likeness of real teams' and makers' goods, in the game
-   * at the creative director's instruction for private play (DECISIONS D-31). They are left out
-   * of the build when FAN_PACK is false, and must come out before any public release.
+   * at the creative director's instruction for private play (DECISIONS D-31). They are listed in
+   * fanpack.ts, are left out of a build made with VITE_FAN_PACK=0, and must come out before any
+   * public release.
    */
   fan?: boolean;
 }
 
-/** Set to false (or build with VITE_FAN_PACK=0) to leave the fan pack out. */
-export const FAN_PACK = import.meta.env["VITE_FAN_PACK"] !== "0";
 
 const HEAD_Z = -0.015;
 const hat = (key: string, name: string, rarity: Rarity, price: number, width: number, y: number, z = HEAD_Z, extra: Partial<Gear> = {}): Gear => ({ key, slot: "hat", name, rarity, price, width, at: [0, y, z], ...extra });
-const cap = (key: string, name: string): Gear => hat(key, name, "rare", 800, 0.29, 1.675, 0, { fan: true });
 const chain = (key: string, name: string, rarity: Rarity, price: number, width: number): Gear => ({ key, slot: "chain", name, rarity, price, width, at: [0, 0, 0], drape: true });
 const shoe = (key: string, name: string, rarity: Rarity, price: number, extra: Partial<Gear> = {}): Gear => ({ key, slot: "shoes", name, rarity, price, width: 0.335, at: [0.203, -0.012, 0.03], yaw: 84, ...extra });
 
-const ALL: Gear[] = [
+const STANDING: Gear[] = [
   hat("cap", "Golf Cap", "common", 300, 0.29, 1.675, 0),
   hat("visor", "Sun Visor", "common", 300, 0.27, 1.675, 0.02),
   hat("bucket", "Bucket Hat", "uncommon", 500, 0.36, 1.66),
@@ -57,17 +56,8 @@ const ALL: Gear[] = [
   hat("wizard", "Wizard Hat", "epic", 1600, 0.42, 1.7),
   hat("viking", "Viking Helmet", "epic", 1800, 0.34, 1.65),
   hat("balaclava", "Polar Bear Hood", "epic", 2000, 0.42, 1.42),
-  hat("cheesehead", "Cheese Wedge Hat", "rare", 1000, 0.42, 1.68, HEAD_Z, { fan: true }),
-  cap("capredsox", "Boston Cap"),
-  cap("capcubs", "Chicago North Cap"),
-  cap("capwhitesox", "Chicago South Cap"),
-  cap("capdodgers", "Los Angeles Cap"),
-  cap("capangels", "Anaheim Cap"),
-  cap("capyankees", "New York Cap"),
-  cap("caplions", "Detroit Cap"),
 
   { key: "sunglasses", slot: "eyewear", name: "Sport Shades", rarity: "uncommon", price: 500, width: 0.165, at: [0, 1.667, 0.015] },
-  { key: "rayban", slot: "eyewear", name: "Classic Shades", rarity: "rare", price: 700, width: 0.165, at: [0, 1.665, 0.012], fan: true },
 
   // The rope chain is modelled lying flat, so it is worn whole, as a collar; the others hang and are draped.
   { key: "chainrope", slot: "chain", name: "Rope Chain", rarity: "uncommon", price: 700, width: 0.22, at: [0, 1.45, -0.02], pitch: -15 },
@@ -82,15 +72,9 @@ const ALL: Gear[] = [
 
   shoe("shoegolf", "Tour Golf Shoes", "common", 300),
   shoe("shoeclassic", "Saddle Golf Shoes", "uncommon", 500),
-  shoe("shoeadidas", "Shell-Toe Sneakers", "rare", 800, { fan: true }),
-  shoe("shoevans", "Skate Lows", "rare", 800, { fan: true }),
-  shoe("shoechuck", "Canvas High-Tops", "rare", 800, { fan: true }),
-  shoe("shoecloud", "Cloud Runners", "rare", 900, { fan: true }),
-  shoe("shoejordan", "High-Top Reds", "epic", 1500, { fan: true }),
-  shoe("sandal", "Cork Sandals", "uncommon", 400, { width: 0.32, fan: true }),
 ];
 
-export const GEAR: Gear[] = ALL.filter((gear) => FAN_PACK || !gear.fan);
+export const GEAR: Gear[] = [...STANDING, ...FAN_GEAR];
 const BY_KEY = new Map(GEAR.map((gear) => [gear.key, gear]));
 export const gearByKey = (key: string): Gear | undefined => BY_KEY.get(key);
 /** The bone each kind of gear rides on. Shoes ride on both feet; a bag rides on nothing and stands on the ground. */

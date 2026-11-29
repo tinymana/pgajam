@@ -1,6 +1,7 @@
 import type { Attributes } from "../game/career";
 import { FACES, type Face, type Game, type HudState } from "../game/Game";
 import { PATTERNS, PATTERN_COLUMNS } from "../game/locker";
+import { FAN_THUMBS } from "../game/fanpack";
 import patternAtlasUrl from "../assets/patterns/atlas.jpg";
 import titleArt from "../assets/title.jpg";
 import portraitsUrl from "../assets/portraits.png";
@@ -165,8 +166,11 @@ function Menu({ hud, game }: { hud: HudState; game: Game }) {
 
 const PATTERN_ROWS = Math.ceil(PATTERNS.length / PATTERN_COLUMNS);
 /** A small picture of each studio model, by its key. */
-const GEAR_THUMBS = import.meta.glob<string>("../assets/gear/thumb/*.jpg", { eager: true, import: "default" });
-const gearThumb = (key: string): string => GEAR_THUMBS[`../assets/gear/thumb/${key}.jpg`] ?? "";
+const GEAR_THUMBS: Record<string, string> = {
+  ...import.meta.glob<string>("../assets/gear/thumb/*.jpg", { eager: true, import: "default" }),
+  ...FAN_THUMBS,
+};
+const gearThumb = (key: string): string => GEAR_THUMBS[`../assets/gear/thumb/${key}.jpg`] ?? GEAR_THUMBS[`../assets/fanpack/thumb/${key}.jpg`] ?? "";
 
 function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
   const locker = hud.locker;

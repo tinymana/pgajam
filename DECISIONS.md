@@ -126,9 +126,9 @@ The creative director supplied pattern packs "for the store for balls, camos, et
 
 The models in question: seven team caps, six shoes, one pair of sunglasses and the cheese wedge hat. They carry real logos and product designs. The master prompt asks for original assets only, so this is a recorded exception, not a change to that rule.
 
-How it is contained: every such model is flagged `fan: true` in `apps/web/src/game/gear.ts` and named neutrally in the game; building with `VITE_FAN_PACK=0` leaves all of them out; they are not used on the website or in its screenshots.
+How it is contained: every such model is flagged `fan: true` in `apps/web/src/game/gear.ts` and named neutrally in the game; their files are kept apart in `apps/web/src/assets/fanpack`; building with `VITE_FAN_PACK=0` leaves all of them out; they are not used on the website or in its screenshots, and the demo hosted on claude.ai is built without them (the GitHub Pages build, which is his own deployment, has them).
 
-**Must happen before any public release, paid or free:** build without the fan pack (or delete the flagged entries and their files in `assets/gear`), and take legal advice if any are to stay. Note that the GitHub Pages build and the repository are already reachable by anyone with the address.
+**Must happen before any public release, paid or free:** build without the fan pack (or delete the flagged entries and the `assets/fanpack` folder), and take legal advice if any are to stay. Note that the GitHub Pages build and the repository are already reachable by anyone with the address.
 
 ## D-32 — A golfer's leading strength changes play (29 Nov 2026)
 

@@ -1,10 +1,15 @@
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 export default defineConfig({
   // Relative asset paths so the built game runs from any folder or host.
   base: "./",
   plugins: [react()],
+  // VITE_FAN_PACK=0 builds without the fan pack (DECISIONS D-31): its module is swapped for an empty one.
+  resolve: {
+    alias: process.env["VITE_FAN_PACK"] === "0" ? [{ find: /^(\.\/|\.\.\/game\/)fanpack$/, replacement: fileURLToPath(new URL("./src/game/fanpack.off.ts", import.meta.url)) }] : [],
+  },
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 4000,

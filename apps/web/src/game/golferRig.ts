@@ -14,10 +14,20 @@ import wedgeSkin from "../assets/golfer/club_wedge.jpg";
 import poseData from "../assets/golfer/poses.json";
 import skeletonData from "../assets/golfer/skeleton.json";
 import { PATTERN_COLUMNS, paintBody, wornGear, type Loadout, type PatternPixels } from "./locker";
+import { FAN_MESHES, FAN_SKINS } from "./fanpack";
 import { GEAR_BONE, drapeChain, gearByKey } from "./gear";
 
-const GEAR_MESHES = import.meta.glob<string>("../assets/gear/*.bin", { eager: true, query: "?url", import: "default" });
-const GEAR_SKINS = import.meta.glob<string>("../assets/gear/*.jpg", { eager: true, import: "default" });
+// The fan pack's files live apart from the rest (see fanpack.ts).
+const GEAR_MESHES: Record<string, string> = {
+  ...import.meta.glob<string>("../assets/gear/*.bin", { eager: true, query: "?url", import: "default" }),
+  ...FAN_MESHES,
+};
+const GEAR_SKINS: Record<string, string> = {
+  ...import.meta.glob<string>("../assets/gear/*.jpg", { eager: true, import: "default" }),
+  ...FAN_SKINS,
+};
+/** A gear file's address, wherever it lives. */
+const gearFile = (files: Record<string, string>, key: string, extension: string): string | undefined => files[`../assets/gear/${key}.${extension}`] ?? files[`../assets/fanpack/${key}.${extension}`];
 /** With model shoes on, the bare feet are drawn this much smaller, about the ankle, so they sit inside the shoes. */
 const FOOT_IN_SHOE = 0.72;
 
@@ -208,9 +218,9 @@ export class GolferRig {
       if (!gear) continue;
       if (gear.slot === "shoes") shod = true;
       if (this.gear.has(key)) continue;
-      const url = GEAR_MESHES[`../assets/gear/${key}.bin`];
+      const url = gearFile(GEAR_MESHES, key, "bin");
       if (!url) continue;
-      const skin = new THREE.TextureLoader().load(GEAR_SKINS[`../assets/gear/${key}.jpg`] ?? "");
+      const skin = new THREE.TextureLoader().load(gearFile(GEAR_SKINS, key, "jpg") ?? "");
       skin.colorSpace = THREE.SRGBColorSpace;
       skin.flipY = false;
       const material = new THREE.MeshLambertMaterial({ map: skin, side: THREE.DoubleSide });
