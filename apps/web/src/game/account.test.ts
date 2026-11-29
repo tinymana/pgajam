@@ -56,12 +56,19 @@ describe("accounts", () => {
     expect(await save(SERVER, "t-1", { rep: 1, repEarned: 1, locker: {} }, answer({ ok: false, reason: "session" }).fetcher)).toBe(false);
   });
 
-  it("on sign-in the copy with more lifetime rep is kept whole; a new account takes the device's", () => {
+  it("on sign-in a copy is kept whole, and nobody is handed someone else's progress", () => {
     const device: Save = { rep: 100, repEarned: 400, locker: {} };
     const server: Save = { rep: 900, repEarned: 2000, locker: {} };
-    expect(reconcile(device, server, false).keep).toBe("server");
-    expect(reconcile(server, device, false).keep).toBe("device");
-    expect(reconcile(device, { rep: 0, repEarned: 0, locker: {} }, true)).toEqual({ keep: "device", save: device });
-    expect(reconcile(device, device, false).keep).toBe("server");
+    const empty: Save = { rep: 0, repEarned: 0, locker: {} };
+    // Progress made before anyone signed in goes to the first golfer to do so.
+    expect(reconcile(device, empty, true, null, "TMS")).toEqual({ keep: "device", save: device });
+    expect(reconcile(device, server, false, null, "TMS").keep).toBe("server");
+    expect(reconcile(server, device, false, null, "TMS").keep).toBe("device");
+    // A golfer's own device can be ahead of the server after playing offline.
+    expect(reconcile(server, device, false, "TMS", "TMS").keep).toBe("device");
+    expect(reconcile(device, device, false, "TMS", "TMS").keep).toBe("server");
+    // Another golfer's progress stays theirs, even for a brand-new account.
+    expect(reconcile(server, empty, true, "TMS", "ABC")).toEqual({ keep: "server", save: empty });
+    expect(reconcile(server, device, false, "TMS", "ABC")).toEqual({ keep: "server", save: device });
   });
 });

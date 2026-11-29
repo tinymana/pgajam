@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Accounts, groundwork (D-34):** database tables and functions for tag + PIN sign-in holding rep and wardrobe, and the game-side client, both tested. Not switched on: there is no server yet and no sign-in screen.
+- **Accounts (D-34):** after the initials the game asks for a four-digit PIN. New initials take that PIN as theirs; known initials need the right one (five wrong tries lock them for five minutes). Rep and wardrobe are then kept on the server and follow the golfer between devices. If the server cannot be reached, Enter plays on the device only.
 
 - **Patterns on hats and shoes:** a bought pattern can now also be printed on the golf cap, bucket hat, visor, beret and tour golf shoes (they appear in HATS and SHOES once the pattern is owned). The pattern is laid over the model from three sides so it runs evenly; the model's own texture is kept only as light and dark, so panels and soles still show. Bags are left out for now because the bag models include their clubs.
 - **Fan pack** moved into one module (`fanpack.ts`) and its own folder (`assets/fanpack`); `VITE_FAN_PACK=0` leaves all of it out of a build. The claude.ai demo is built that way.

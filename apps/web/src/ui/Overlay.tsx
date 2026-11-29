@@ -278,6 +278,24 @@ function Initials({ hud }: { hud: HudState }) {
   );
 }
 
+function Pin({ hud }: { hud: HudState }) {
+  const pin = hud.pin;
+  if (!pin) return null;
+  return (
+    <div className="screen screen--panel">
+      <h1 className="headline">{hud.initials} · ENTER YOUR PIN</h1>
+      <div className="initials">
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} className={`initials__slot${i === pin.digits && !pin.busy ? " initials__slot--cursor" : ""}`}>
+            {i < pin.digits ? "●" : "_"}
+          </span>
+        ))}
+      </div>
+      <div className={`smallprint${pin.message ? " smallprint--loud" : ""}`}>{pin.message || "FOUR NUMBERS · NEW INITIALS? THIS BECOMES YOUR PIN · ESC TO GO BACK"}</div>
+    </div>
+  );
+}
+
 /** Reads a picture the player chose, crops it square from the middle and shrinks it to a small JPEG. */
 function squarePhoto(file: File, done: (photo: string) => void): void {
   const url = URL.createObjectURL(file);
@@ -675,6 +693,7 @@ export function Overlay({ game }: { game: Game }) {
       {hud.phase === "locker" && <LockerRoom hud={hud} game={game} />}
       {hud.phase === "generating" && <Generating hud={hud} />}
       {hud.phase === "initials" && <Initials hud={hud} />}
+      {hud.phase === "pin" && <Pin hud={hud} />}
       {hud.phase === "card" && <Card hud={hud} game={game} />}
       {hud.phase === "summary" && <Summary hud={hud} />}
       {inPlay && <Play hud={hud} />}

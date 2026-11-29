@@ -3,8 +3,9 @@
  * (supabase/migrations/0001_accounts.sql). The server holds a golfer's rep and wardrobe so they
  * follow the golfer from one device to the next.
  *
- * The game works without any of this. With no server configured (VITE_SUPABASE_URL and
- * VITE_SUPABASE_KEY at build time), `accountsOn` is false and everything stays on the device as before.
+ * The game works without any of this: built with VITE_ACCOUNTS=0, or opened with ?accounts=off,
+ * there is no PIN screen and everything stays on the device as before. If the server cannot be
+ * reached the golfer can carry on, on the device only.
  */
 import type { Locker } from "./locker";
 
@@ -22,9 +23,16 @@ export interface Server {
   key: string;
 }
 
+/**
+ * The studio's accounts server. Both values are public: the key is the project's publishable key,
+ * which only lets the game call the three teejam_ functions.
+ */
+const STUDIO: Server = { url: "https://rtftylvjrycnclwajkwk.supabase.co", key: "sb_publishable_ciPgeTxyBRC6vDzT5E5tAA_b5jGbiXF" };
+
 const env = import.meta.env as Record<string, string | undefined>;
-export const SERVER: Server | null = env["VITE_SUPABASE_URL"] && env["VITE_SUPABASE_KEY"] ? { url: env["VITE_SUPABASE_URL"].replace(/\/$/, ""), key: env["VITE_SUPABASE_KEY"] } : null;
-export const accountsOn = SERVER !== null;
+/** The server this build signs in to. VITE_ACCOUNTS=0 builds without accounts; VITE_SUPABASE_URL and VITE_SUPABASE_KEY point it elsewhere. */
+export const SERVER: Server | null =
+  env["VITE_ACCOUNTS"] === "0" ? null : env["VITE_SUPABASE_URL"] && env["VITE_SUPABASE_KEY"] ? { url: env["VITE_SUPABASE_URL"].replace(/\/$/, ""), key: env["VITE_SUPABASE_KEY"] } : STUDIO;
 
 /** A tag as the server keeps it: capitals and digits. */
 export const cleanTag = (tag: string): string => tag.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
@@ -85,11 +93,18 @@ export async function save(server: Server, token: string, data: Save, fetcher: F
 }
 
 /**
- * Which copy to keep when a golfer signs in on a device that already has progress.
- * A new account takes what is on the device. Otherwise the copy that has earned more rep over its
- * life wins whole (rep, wardrobe and all), so a purchase is never half kept.
+ * Which copy to keep when a golfer signs in. `owner` is the tag the progress on this device
+ * belongs to, or null when it was made before anyone signed in here.
+ *
+ * - Progress nobody has claimed goes to the first golfer to sign in: a new account takes it, and an
+ *   existing one keeps whichever copy has earned more rep over its life.
+ * - A golfer's own device and their server copy: the one with more lifetime rep wins (the device
+ *   can be ahead after playing offline).
+ * - Someone else's progress on this device is never handed over: the golfer gets their server copy.
+ * A copy is always kept whole (rep, wardrobe and all), so a purchase is never half kept.
  */
-export function reconcile(device: Save, server: Save, created: boolean): { keep: "device" | "server"; save: Save } {
-  if (created || device.repEarned > server.repEarned) return { keep: "device", save: device };
+export function reconcile(device: Save, server: Save, created: boolean, owner: string | null, tag: string): { keep: "device" | "server"; save: Save } {
+  if (owner !== null && owner !== tag) return { keep: "server", save: server };
+  if ((created && owner === null) || device.repEarned > server.repEarned) return { keep: "device", save: device };
   return { keep: "server", save: server };
 }

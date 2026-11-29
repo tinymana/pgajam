@@ -1,3 +1,4 @@
+import { SERVER, reconcile, save, signIn, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -55,7 +56,7 @@ import { loadVault, saveVault, type VaultEntry } from "./vault";
 import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
 
 import { touchLevel, touchMeterSpeed, touchSweet, visionLevel, visionShare, type TraitLevel } from "./traits";
-export type Phase = "loading" | "title" | "initials" | "card" | "menu" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
+export type Phase = "loading" | "title" | "initials" | "pin" | "card" | "menu" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
 
 export type MenuId = "title" | "lobby" | "biome" | "course" | "vault";
 export interface MenuItem {
@@ -106,6 +107,10 @@ export interface HudState {
   engineVersion: string;
   error: string | null;
   initials: string;
+  /** The PIN screen: how many digits are in, and what to say. Null when it is not up. */
+  pin: { digits: number; busy: boolean; message: string; offline: boolean } | null;
+  /** The tag the golfer is signed in as, or null when playing on this device only. */
+  account: string | null;
   nickname: string;
   /** The edge the golfer's leading strength gives them, as text. Empty for a rookie. */
   buff: string;
@@ -263,6 +268,16 @@ export class Game {
   private phase: Phase = "loading";
   private error: string | null = null;
   private initials = "";
+  // Accounts (account.ts). With no server the PIN screen never comes up and nothing leaves the device.
+  private server: Server | null = accountsOff() ? null : SERVER;
+  private session: { tag: string; token: string } | null = null;
+  private pin = "";
+  private pinBusy = false;
+  private pinMessage = "";
+  /** The server could not be reached; Enter again plays on this device only. */
+  private pinOffline = false;
+  private saving = false;
+  private unsaved = false;
   private career: CareerStats = { ...EMPTY_CAREER, holeScores: [] };
   private roundNumber = 0;
   private roundRng = Rng.fromString("round");
@@ -691,6 +706,7 @@ export class Game {
       this.locker = result.locker;
       this.rep = result.rep;
       writeRep(this.rep);
+      this.sync();
       this.audio.fanfare(1);
       this.say(this.lockerSlot === "patterns" ? `${item.name.toUpperCase()} UNLOCKED: WEAR IT FROM TOPS, BOTTOMS, GLOVE OR BALL` : `${item.name.toUpperCase()} UNLOCKED`, "good", false);
     } else {
@@ -698,6 +714,7 @@ export class Game {
     }
     this.locker = equip(this.locker, item.id);
     writeLocker(this.locker);
+    this.sync();
     this.applyLook();
     this.publish();
   }
@@ -707,6 +724,7 @@ export class Game {
     if (!/^#[0-9a-f]{6}$/i.test(color)) return;
     this.locker = { ...this.locker, lineColor: color };
     writeLocker(this.locker);
+    this.sync();
     this.applyLook();
     this.publish();
   }
@@ -774,6 +792,103 @@ export class Game {
     this.menu = null;
     this.phase = "initials";
     this.publish();
+  }
+
+  /** After the initials: the PIN, when there is a server to sign in to and we are not signed in as these initials. */
+  private afterName(): void {
+    while (this.initials.length < 3) this.initials += "A";
+    if (!this.server || this.session?.tag === this.initials) return this.toCard();
+    this.session = null;
+    this.pin = "";
+    this.pinBusy = false;
+    this.pinOffline = false;
+    this.pinMessage = "";
+    this.audio.select();
+    this.phase = "pin";
+    this.publish();
+  }
+
+  private pinKey(key: string): void {
+    if (this.pinBusy) return;
+    if (/^[0-9]$/.test(key) && this.pin.length < 4) {
+      this.pin += key;
+      this.pinMessage = "";
+      this.pinOffline = false;
+      this.audio.blip();
+    } else if (key === "Backspace" && this.pin.length > 0) {
+      this.pin = this.pin.slice(0, -1);
+      this.audio.blip();
+    } else if (key === "Escape" || key === "Backspace") {
+      this.initials = "";
+      this.phase = "initials";
+    } else if (key === "Enter") {
+      this.pinSubmit();
+      return;
+    }
+    this.publish();
+  }
+
+  private pinSubmit(): void {
+    const server = this.server;
+    if (!server || this.pinBusy) return;
+    // The server could not be reached last time: Enter again plays on this device without signing in.
+    if (this.pinOffline) return this.toCard();
+    if (this.pin.length < 4) return;
+    this.pinBusy = true;
+    this.pinMessage = "CHECKING";
+    this.publish();
+    const tag = this.initials;
+    void signIn(server, tag, this.pin).then((result) => {
+      if (this.phase !== "pin" || this.initials !== tag) return;
+      this.pinBusy = false;
+      if (!result.ok) {
+        this.pin = "";
+        this.pinOffline = result.reason === "offline";
+        this.pinMessage =
+          result.reason === "wrong-pin" ? "WRONG PIN FOR THESE INITIALS"
+          : result.reason === "locked" ? `TOO MANY TRIES · WAIT ${Math.max(1, Math.ceil((result.seconds ?? 300) / 60))} MIN`
+          : result.reason === "offline" ? "CAN'T REACH THE SERVER · ENTER TO PLAY ON THIS DEVICE"
+          : "THAT DID NOT WORK · TRY AGAIN";
+        this.audio.blip();
+        this.publish();
+        return;
+      }
+      this.session = { tag: result.tag, token: result.token };
+      const device: Save = { rep: this.rep, repEarned: this.repEarned, locker: this.locker };
+      const kept = reconcile(device, { rep: result.rep, repEarned: result.repEarned, locker: result.locker }, result.created, readOwner(), result.tag);
+      if (kept.keep === "server") {
+        this.rep = kept.save.rep;
+        this.repEarned = kept.save.repEarned;
+        this.locker = repairLocker(kept.save.locker);
+        writeRep(this.rep);
+        writeRepEarned(this.repEarned);
+        writeLocker(this.locker);
+        this.applyLook();
+      }
+      writeOwner(result.tag);
+      // Whichever copy won, the server ends up with it.
+      this.sync();
+      if (result.created) this.say(`WELCOME, ${result.tag} · THAT PIN IS YOURS NOW`, "good", false);
+      this.toCard();
+    });
+  }
+
+  /** Sends rep and wardrobe to the server when signed in. A change made while one save is in flight goes in the next. */
+  private sync(): void {
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session) return;
+    if (this.saving) {
+      this.unsaved = true;
+      return;
+    }
+    this.saving = true;
+    this.unsaved = false;
+    void save(server, session.token, { rep: this.rep, repEarned: this.repEarned, locker: this.locker }).then(() => {
+      this.saving = false;
+      // A save that did not take is not chased: the device copy is intact and the next change sends everything again.
+      if (this.unsaved) this.sync();
+    });
   }
 
   private toCard(): void {
@@ -1198,6 +1313,7 @@ export class Game {
     this.holeRep += points;
     writeRep(this.rep);
     writeRepEarned(this.repEarned);
+    this.sync();
     this.popupId += 1;
     this.popups.push({ id: this.popupId, text: `+${points} REP`, why, until: this.clock + 1.9 });
     this.dirty = true;
@@ -1553,10 +1669,14 @@ export class Game {
         this.initials = this.initials.slice(0, -1);
         this.audio.blip();
       } else if (key === "Enter" && this.initials.length > 0) {
-        this.toCard();
+        this.afterName();
         return;
       }
       this.publish();
+      return;
+    }
+    if (this.phase === "pin") {
+      this.pinKey(key);
       return;
     }
 
@@ -1695,7 +1815,10 @@ export class Game {
         if (!this.titleAwake) this.wakeTitle();
         break;
       case "initials":
-        if (this.initials.length > 0) this.toCard();
+        if (this.initials.length > 0) this.afterName();
+        break;
+      case "pin":
+        this.pinSubmit();
         break;
       case "card":
         this.afterCard();
@@ -1839,6 +1962,7 @@ export class Game {
       // falls through
       case "title":
       case "initials":
+      case "pin":
       case "card":
       case "menu":
       case "summary": {
@@ -2190,6 +2314,8 @@ export class Game {
       engineVersion: ENGINE_VERSION,
       error: this.error,
       initials: this.initials,
+      pin: this.phase === "pin" ? { digits: this.pin.length, busy: this.pinBusy, message: this.pinMessage, offline: this.pinOffline } : null,
+      account: this.session?.tag ?? null,
       nickname: this.who.nickname,
       buff: this.who.buff,
       attributes: attributes(this.career),
@@ -2277,6 +2403,11 @@ export class Game {
   /** Used by automated play-throughs. Not reachable from normal play. */
   readonly debug = {
     state: (): HudState => this.store.get(),
+    /** Point the game at an accounts server (or none). */
+    useServer: (server: Server | null): void => {
+      this.server = server;
+      this.session = null;
+    },
     start: (initials: string): void => {
       this.initials = initials.toUpperCase().slice(0, 3);
       this.toCard();
@@ -2407,6 +2538,34 @@ function writeLocker(locker: Locker): void {
     window.localStorage.setItem(LOCKER_KEY, JSON.stringify(locker));
   } catch {
     // Storage can be unavailable (private windows); the locker then lasts for this visit only.
+  }
+}
+
+/** `?accounts=off` plays on this device only, without the PIN screen. */
+function accountsOff(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get("accounts") === "off";
+  } catch {
+    return false;
+  }
+}
+
+const OWNER_KEY = "teejam:owner";
+
+/** The tag the progress on this device belongs to, or null when nobody has signed in here. */
+function readOwner(): string | null {
+  try {
+    return window.localStorage.getItem(OWNER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeOwner(tag: string): void {
+  try {
+    window.localStorage.setItem(OWNER_KEY, tag);
+  } catch {
+    // Without storage there is no progress on the device to protect.
   }
 }
 

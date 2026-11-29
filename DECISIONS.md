@@ -150,13 +150,16 @@ An engine change to ball behaviour. Plants are a trunk post and an upright ellip
 
 **Asked for by the creative director:** sign-in "where you can use email", but he also likes "the nba jam pin code"; rep and wardrobe go to the server first.
 
-**Built so far (not yet switched on):** the database side (`supabase/migrations/0001_accounts.sql`, run and exercised against a local Postgres) and the game's client for it (`apps/web/src/game/account.ts`, unit-tested against a stand-in server). No screen uses it yet, and no server exists yet: creating the Supabase project needs his go-ahead in person.
+**Built:** the database side (`supabase/migrations/0001_accounts.sql`, run and exercised against a local Postgres), the game's client for it (`apps/web/src/game/account.ts`), and the PIN screen after the initials. The creative director made the Supabase project himself (`tee-jam`, in his tiny-mana-studios organisation, which my connection cannot see) and runs the migration from the SQL editor; the project's address and publishable key are in `account.ts`. The sign-in flow is tested in the browser against a stand-in server; it has not been tried against the real one from here.
 
 - A **tag** (3–12 letters or digits, unique) and a **four-digit PIN**. A tag nobody has becomes a new account with that PIN. Email is optional and only stored, for PIN recovery later.
 - The PIN is kept hashed. Five wrong PINs in a row lock the tag for five minutes, because four digits can otherwise be guessed.
 - Tables cannot be read or written from outside; the game calls three functions (`teejam_sign_in`, `teejam_load`, `teejam_save`). Names are prefixed `teejam_` so they could share a project with other games.
 - Signing in on a device that already has progress keeps whichever copy has more lifetime rep, whole. A new account takes the device's progress.
-- With no server configured at build time the game behaves exactly as before, on the device only.
+- Initials are the tag for now (the server allows up to 12 characters). The PIN is asked each visit, after the initials.
+- Progress on a device belongs to the first golfer who signs in there; anyone else signing in on that device gets their own server copy, never the device's.
+- Built with `VITE_ACCOUNTS=0` (the claude.ai demo, which cannot reach outside servers) or opened with `?accounts=off`, the game behaves exactly as before, on the device only. If the server cannot be reached, Enter carries on without signing in.
+- The career card's stats and photo are still kept per device; only rep and wardrobe travel.
 
 **Open:** the server trusts the game for rep and purchases, so someone who wants to can give themselves rep. That is fine among friends and has to change (rounds scored on the server) before ranked play or a public release. Whether tags stay three initials on screen or grow longer is his call.
 

@@ -37,7 +37,7 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/?detail=low");
+  await page.goto("/?detail=low&accounts=off");
   await waitPhase(page, ["title", "error"]);
   expect(await phase(page)).toBe("title");
   await shot(page, "01-title");
@@ -241,7 +241,7 @@ test("mystery courses generate and play in every biome", async ({ page, browserN
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/?detail=low");
+  await page.goto("/?detail=low&accounts=off");
   await waitPhase(page, ["title"]);
 
   for (const biome of ["desert", "links", "parkland"] as const) {
@@ -317,7 +317,7 @@ test("patterns printed on a cap and shoes", async ({ page, browserName }) => {
     const equipped = { hat: "pat-5-cap", shoes: "pat-40-kicks", top: "pat-5-top" };
     window.localStorage.setItem("teejam:locker", JSON.stringify({ owned: ["pat-5", "pat-40"], equipped, lineColor: "#ffe14d" }));
   });
-  await page.goto("/?detail=low");
+  await page.goto("/?detail=low&accounts=off");
   await waitPhase(page, ["title", "error"]);
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
@@ -338,4 +338,50 @@ test("patterns printed on a cap and shoes", async ({ page, browserName }) => {
   for (let i = 0; i < 14 && (await state(page)).locker?.slot !== "shoes"; i++) await page.keyboard.press("a");
   expect((await state(page)).locker?.slot).toBe("shoes");
   await shot(page, "03k-locker-printed-shoes", 3000);
+});
+
+test("signing in with initials and a PIN brings the golfer's rep from the server", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Runs once, in Chromium");
+  test.setTimeout(420_000);
+  mkdirSync(SHOTS, { recursive: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // A stand-in for the accounts server: TMS's PIN is 1234 and the account holds 777 rep.
+  const saves: unknown[] = [];
+  await page.route("**/rest/v1/rpc/*", async (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    const name = route.request().url().split("/").pop();
+    if (name === "teejam_sign_in") {
+      const right = body["p_tag"] === "TMS" && body["p_pin"] === "1234";
+      await route.fulfill({ json: right ? { ok: true, token: "t-1", tag: "TMS", created: false, rep: 777, rep_earned: 900, locker: {} } : { ok: false, reason: "wrong-pin" } });
+    } else {
+      if (name === "teejam_save") saves.push(body);
+      await route.fulfill({ json: { ok: true } });
+    }
+  });
+  await page.goto("/?detail=low");
+  await waitPhase(page, ["title", "error"]);
+  await page.evaluate(() => window.__arcadeGolf!.useServer({ url: "https://accounts.test", key: "public" }));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["initials"]);
+  await page.keyboard.type("TMS");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["pin"]);
+  await page.keyboard.type("9999");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().pin?.message.startsWith("WRONG PIN"));
+  await page.keyboard.type("12");
+  await shot(page, "02b-pin");
+  await page.keyboard.type("34");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["card"]);
+  const hud = await state(page);
+  expect(hud.account).toBe("TMS");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["menu"]);
+  for (let i = 0; i < 3; i++) await page.keyboard.press("s");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["locker"]);
+  expect((await state(page)).locker?.rep).toBe(777);
+  expect(saves.length).toBeGreaterThan(0);
 });
