@@ -50,6 +50,7 @@
 - **Ant trails on the green:** beads run downhill along the putting grid, faster where it is steeper.
 - **Top bar:** four cells with a small label over a large italic number; the shot count is highlighted.
 - **Brighter big-drive number and rep pop-ups.**
+- **Sand and water effects:** sand sprays up the screen when the ball finds a bunker, and water when it finds a pond.
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.

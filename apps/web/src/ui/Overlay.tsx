@@ -445,6 +445,13 @@ function Play({ hud }: { hud: HudState }) {
           ))}
         </div>
       )}
+      {hud.screenFx && (
+        <div key={hud.screenFxId} className={`screenfx screenfx--${hud.screenFx}`} aria-hidden="true">
+          {Array.from({ length: 26 }, (_, i) => (
+            <i key={i} style={{ "--x": `${((i * 37) % 100) - 50}`, "--y": `${30 + ((i * 53) % 60)}`, "--s": `${0.6 + ((i * 29) % 10) / 8}`, "--d": `${((i * 17) % 10) * 0.03}s` } as React.CSSProperties} />
+          ))}
+        </div>
+      )}
       {hud.driveSplash > 0 && (
         <div key={hud.driveSplash} className="drive-splash">
           <b>{hud.driveSplash}</b>

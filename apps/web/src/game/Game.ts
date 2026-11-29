@@ -139,6 +139,9 @@ export interface HudState {
   popups: { id: number; text: string; why: string }[];
   /** Yards of a big drive being celebrated; 0 otherwise. */
   driveSplash: number;
+  /** Sand or water being thrown across the screen, and a number that changes each time it starts. */
+  screenFx: "sand" | "water" | null;
+  screenFxId: number;
   /** Where the pin's distance sits on the power gauge, 0 to 1; −1 when out of reach. */
   powerTarget: number;
   /** What a full swing gives for this shot, as text. */
@@ -262,6 +265,9 @@ export class Game {
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
   private golfer3d = true;
+  private screenFx: "sand" | "water" | null = null;
+  private screenFxId = 0;
+  private screenFxUntil = 0;
   private menuOpenedAt = 0;
   /** The previewed flight as x, y, z triplets; empty for putts. */
   private previewPath: number[] = [];
@@ -914,6 +920,14 @@ export class Game {
     this.meter.sweetScale = scale;
   }
 
+  /** Sand or water thrown across the screen when the ball finds a bunker or a pond. */
+  private splashFx(kind: "sand" | "water"): void {
+    this.screenFx = kind;
+    this.screenFxId += 1;
+    this.screenFxUntil = this.clock + 1.5;
+    this.dirty = true;
+  }
+
   /** Rep earned: added to the running total (kept between visits) and shown as a pop-up. */
   private award(points: number, why: string): void {
     this.rep += points;
@@ -1039,7 +1053,10 @@ export class Game {
             this.say(pickLine("stuck"), "good");
             this.cheer(0.6);
           } else this.say(pickLine("onGreen"), "good");
-        } else if (surface === SURFACE.SAND) this.say(pickLine("sand"), "bad");
+        } else if (surface === SURFACE.SAND) {
+          this.say(pickLine("sand"), "bad");
+          this.splashFx("sand");
+        }
         else if (surface === SURFACE.ROUGH && shot.fromSurface !== SURFACE.ROUGH) this.say(pickLine("rough"), "bad");
         else if (surface === SURFACE.FAIRWAY && before.strokes === 0 && !shot.pendingLaunchLine && shot.input.powerMil > 600)
           this.say(pickLine("fairway"), "good");
@@ -1205,6 +1222,10 @@ export class Game {
   private updateCallouts(): void {
     if (this.popups.length > 0 && this.clock >= this.popups[0]!.until) {
       this.popups = this.popups.filter((p) => this.clock < p.until);
+      this.dirty = true;
+    }
+    if (this.screenFx && this.clock >= this.screenFxUntil) {
+      this.screenFx = null;
       this.dirty = true;
     }
     if (this.driveSplash && this.clock >= this.driveSplashUntil) {
@@ -1659,6 +1680,7 @@ export class Game {
         const pond = this.terrain.course.ponds.reduce((best, p) => (Math.hypot(p.x - event.x, p.z - event.z) < Math.hypot(best.x - event.x, best.z - event.z) ? p : best));
         this.view.splash(event.x, pond.level, event.z);
         this.say(pickLine("water"), "bad");
+        this.splashFx("water");
         shot.ballHidden = true;
         shot.hazardCalled = true;
       } else if (event.type === "ob") {
@@ -1806,6 +1828,8 @@ export class Game {
       rep: this.rep,
       popups: this.popups.map(({ id, text, why }) => ({ id, text, why })),
       driveSplash: this.driveSplash,
+      screenFx: this.screenFx,
+      screenFxId: this.screenFxId,
       powerTarget: span.target,
       powerFull: !ready ? "" : club.putter ? `FULL ${feet(span.reach).toFixed(0)} FT` : `FULL ${yards(span.reach).toFixed(0)} YDS`,
       momentum: momentumLevel(this.momentum),

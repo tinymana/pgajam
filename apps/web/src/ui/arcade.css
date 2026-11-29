@@ -487,3 +487,15 @@
 /* The big-drive number: bright white-gold with a gold glow (the gradient fill was reading dark). */
 .drive-splash b { color: #fffbe0; background: none; -webkit-background-clip: border-box; background-clip: border-box; filter: none; animation: none; text-shadow: 0 0.035em 0 #ffb400, 0 0.07em 0 #b85a00, 0 0.1em 0 #1a0b33, 0 0 0.25em rgba(255, 210, 26, 0.95), 0 0 0.6em rgba(255, 150, 0, 0.75); }
 .popup b { color: #fff3a0; text-shadow: 0 2px 0 #1a0b33, 0 0 10px rgba(255, 210, 26, 1), 0 0 22px rgba(255, 170, 0, 0.8); }
+
+/* Sand or water thrown at the screen when the ball finds a bunker or a pond. */
+.screenfx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.screenfx::before { content: ""; position: absolute; inset: 0; opacity: 0; animation: fx-wash 1.4s ease-out both; }
+.screenfx--sand::before { background: radial-gradient(ellipse at 50% 100%, rgba(226, 190, 120, 0.7), rgba(226, 190, 120, 0) 70%); }
+.screenfx--water::before { background: radial-gradient(ellipse at 50% 100%, rgba(120, 200, 255, 0.65), rgba(60, 150, 230, 0) 75%); }
+.screenfx i { position: absolute; left: 50%; bottom: -4%; width: calc(1.2vw * var(--s)); aspect-ratio: 1; border-radius: 50%; opacity: 0; animation: fx-fling 1.3s cubic-bezier(0.15, 0.7, 0.3, 1) var(--d) both; }
+.screenfx--sand i { background: radial-gradient(circle at 35% 30%, #f6dfaa, #c99a55 70%); border-radius: 35%; box-shadow: 0 0 0 1px rgba(110, 70, 20, 0.35); }
+.screenfx--water i { background: radial-gradient(circle at 35% 30%, #fff, #8fd6ff 45%, #2a8fe0 100%); aspect-ratio: 0.7; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; box-shadow: 0 0 8px rgba(140, 210, 255, 0.8); }
+@keyframes fx-fling { 0% { opacity: 0; transform: translate(0, 0) scale(0.4); } 12% { opacity: 1; } 55% { opacity: 1; transform: translate(calc(var(--x) * 1vw), calc(var(--y) * -1vh)) scale(1.2); } 100% { opacity: 0; transform: translate(calc(var(--x) * 1.15vw), calc(var(--y) * -0.55vh)) scale(1); } }
+@keyframes fx-wash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .screenfx i { animation-duration: 0.01s; } }
