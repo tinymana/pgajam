@@ -65,6 +65,8 @@ export interface MenuState {
   subtitle: string;
   items: MenuItem[];
   index: number;
+  /** A picture for the screen: on the course screen, a photograph of the course itself. */
+  image?: string;
 }
 export type Tone = "good" | "bad" | "fire" | "ice" | "big" | "neutral";
 /** The golfer's portrait expressions, in atlas order (four across, three down). */
@@ -260,6 +262,7 @@ export class Game {
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
   private golfer3d = true;
+  private menuOpenedAt = 0;
   /** The previewed flight as x, y, z triplets; empty for putts. */
   private previewPath: number[] = [];
   /** Rep points, earned for good play and kept between visits. */
@@ -395,6 +398,7 @@ export class Game {
   // --- Menus ----------------------------------------------------------------------
 
   private openMenu(id: MenuId): void {
+    this.menuOpenedAt = this.clock;
     const course = this.course;
     let menu: MenuState;
     if (id === "title") {
@@ -715,6 +719,8 @@ export class Game {
     const speed = Math.max(45, fly.length / 5); // the whole hole in about five seconds
     if (fly.travelled < fly.length) fly.travelled = Math.min(fly.length, fly.travelled + speed * dt);
     else fly.hold += dt;
+    // While the aim is being adjusted the flyover waits; it returns to the shot a few seconds after the last adjustment.
+    if (this.keys.has("a") || this.keys.has("d") || this.keys.has("ArrowLeft") || this.keys.has("ArrowRight")) fly.hold = -2.5;
     if (fly.hold > 1.6) {
       this.toggleFlyover();
       return false;
@@ -1287,8 +1293,9 @@ export class Game {
         else if (!event.repeat && key === "ArrowDown") this.tapAirSpin(1);
         break;
       case "aim":
-        if (this.flyover) {
-          // Any key ends the flyover and returns to the shot.
+        if (this.flyover && !(key === "a" || key === "d" || key === "ArrowLeft" || key === "ArrowRight")) {
+          // Any key but the aiming ones ends the flyover and returns to the shot. Aiming and
+          // shaping work during it, so the line can be set while looking down the hole.
           if (!event.repeat) this.toggleFlyover();
           break;
         }
@@ -1482,6 +1489,23 @@ export class Game {
       case "card":
       case "menu":
       case "summary": {
+        // The course screen shows a photograph of the course: taken once, a moment after the screen
+        // opens so the scenery has arrived, from behind the first tee looking down the hole.
+        if (this.menu?.id === "course" && !this.menu.image && this.clock - this.menuOpenedAt > 0.9) {
+          const hole = this.terrain.course.holes[0];
+          if (hole) {
+            const to = hole.centerline[1] ?? hole.pin;
+            const len = Math.hypot(to.x - hole.tee.x, to.z - hole.tee.z) || 1;
+            const dx = (to.x - hole.tee.x) / len;
+            const dz = (to.z - hole.tee.z) / len;
+            const ground = this.terrain.height(hole.tee.x, hole.tee.z);
+            this.view.setCamera(hole.tee.x - dx * 26 + dz * 6, ground + 15, hole.tee.z - dz * 26 - dx * 6, hole.tee.x + dx * 90, ground, hole.tee.z + dz * 90, true);
+            this.view.update(0, 1);
+            this.view.render();
+            this.menu = { ...this.menu, image: this.view.snapshot() };
+            this.dirty = true;
+          }
+        }
         // Attract mode: a slow orbit of whichever course is loaded.
         this.orbit += dt * 0.07;
         const c = this.view.center;

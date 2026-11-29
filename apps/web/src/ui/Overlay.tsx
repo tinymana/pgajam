@@ -81,9 +81,49 @@ function Title({ hud, game }: { hud: HudState; game: Game }) {
   );
 }
 
+/** The course screen: a photograph of the generated course, its vital statistics, and the ways to play it. */
+function CourseScreen({ hud, game }: { hud: HudState; game: Game }) {
+  const menu = hud.menu;
+  if (!menu) return null;
+  const facts = menu.subtitle.split(" · ");
+  const plays = menu.items.slice(0, -1);
+  const back = menu.items.length - 1;
+  return (
+    <div className="screen screen--menu">
+      <div className="course">
+        <div className="course__photo" style={menu.image ? { backgroundImage: `url(${menu.image})` } : undefined}>
+          {!menu.image && <div className="course__developing blink">SURVEYING THE COURSE</div>}
+          <div className="course__title">
+            <h1 className="headline">{menu.title}</h1>
+            <div className="course__facts">
+              {facts.map((fact) => (
+                <span key={fact}>{fact}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="course__plays">
+          {plays.map((item, i) => (
+            <button key={item.label} type="button" className={`course__play${menu.index === i ? " course__play--on" : ""}${i === 0 ? " course__play--lead" : ""}`} onPointerDown={() => game.menuActivate(i)}>
+              <span className="course__go">PLAY ▶</span>
+              <span className="course__label">{item.label}</span>
+              {item.detail && <span className="course__detail">{item.detail}</span>}
+            </button>
+          ))}
+          <button type="button" className={`course__play course__play--back${menu.index === back ? " course__play--on" : ""}`} onPointerDown={() => game.menuActivate(back)}>
+            <span className="course__label">◀ BACK</span>
+          </button>
+        </div>
+      </div>
+      <div className="smallprint">W / S TO MOVE · ENTER TO PLAY · ESC TO GO BACK</div>
+    </div>
+  );
+}
+
 function Menu({ hud, game }: { hud: HudState; game: Game }) {
   const menu = hud.menu;
   if (!menu) return null;
+  if (menu.id === "course") return <CourseScreen hud={hud} game={game} />;
   return (
     <div className="screen screen--menu">
       <h1 className="headline">{menu.title}</h1>

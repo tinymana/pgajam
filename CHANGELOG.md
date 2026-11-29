@@ -44,6 +44,8 @@
 - **Putting:** the flag comes out while the putter is in hand. The gauge notch is gold and glowing.
 - **Aim line in the air:** on full shots the line follows the previewed flight through the air, so draw and fade show as the curve; putts keep a thin line on the ground.
 - **On Fire gauge:** the power gauge glows and steams while On Fire.
+- **Course screen:** the game photographs the generated course from behind the first tee and shows it large with the course name and facts, beside play buttons for each round length.
+- **Flyover:** aiming and shaping keys work during the flyover and hold it open; any other key returns to the shot.
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.

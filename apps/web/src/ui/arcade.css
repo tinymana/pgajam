@@ -452,3 +452,24 @@
 .gauge__steam i:nth-child(4) { left: 66%; animation-delay: 1.35s; }
 @keyframes gauge-steam { 0% { opacity: 0; transform: translateY(20%) scale(0.5); } 20% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-190%) scale(1.5); } }
 @media (prefers-reduced-motion: reduce) { .gauge__steam i { animation: none; opacity: 0.4; } }
+
+/* Course screen: a photograph of the course with its name and facts, beside the ways to play it. */
+.course { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(12px, 1.8vw, 26px); width: min(94vw, 1180px); align-items: stretch; }
+.course__photo { position: relative; aspect-ratio: 16 / 9; border-radius: 22px; overflow: hidden; background: linear-gradient(135deg, #1b1e3a, #0b0d22) center / cover no-repeat; border: 2px solid rgba(255, 210, 26, 0.85); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 40px rgba(255, 190, 0, 0.3), 0 18px 46px rgba(0, 0, 0, 0.65); }
+.course__photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 6, 26, 0.05) 40%, rgba(8, 6, 26, 0.88) 100%); }
+.course__developing { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(9px, 1.1vw, 15px); color: #cfd8ff; }
+.course__title { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: clamp(10px, 1.6vw, 22px); text-align: left; }
+.course__title .headline { margin: 0; font-size: clamp(22px, 4.4vw, 62px); text-align: left; }
+.course__facts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; }
+.course__facts span { padding: 4px 12px; border-radius: 999px; background: rgba(10, 12, 34, 0.78); border: 1px solid rgba(255, 210, 26, 0.7); font-size: clamp(7px, 0.85vw, 12px); color: var(--gold); white-space: nowrap; }
+.course__plays { display: flex; flex-direction: column; gap: clamp(6px, 1.1vh, 11px); justify-content: center; }
+.course__play { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "go label" "go detail"; column-gap: 12px; align-items: center; text-align: left; padding: clamp(8px, 1.3vh, 13px) 16px; border-radius: 16px; border: 2px solid rgba(255, 255, 255, 0.2); background: var(--glass); color: #fff; font-family: inherit; cursor: pointer; pointer-events: auto; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.18); transition: transform 0.12s ease-out, box-shadow 0.12s ease-out, border-color 0.12s ease-out; }
+.course__go { grid-area: go; padding: 7px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.1); font-weight: 900; font-style: italic; font-size: clamp(8px, 0.9vw, 13px); white-space: nowrap; }
+.course__label { grid-area: label; font-weight: 800; font-style: italic; font-size: clamp(9px, 1.15vw, 16px); text-shadow: var(--outline); }
+.course__detail { grid-area: detail; font-size: clamp(7px, 0.78vw, 11px); color: #c8d2ff; }
+.course__play--on { border-color: var(--gold); background: linear-gradient(180deg, rgba(70, 48, 10, 0.95), rgba(30, 18, 4, 0.96)); box-shadow: 0 0 0 2px rgba(255, 210, 26, 0.35), 0 0 26px rgba(255, 180, 0, 0.7); transform: scale(1.02); }
+.course__play--on .course__go { background: linear-gradient(180deg, #ffd21a, #ff8a00); color: #1a0b33; }
+.course__play--on .course__label { color: var(--gold); }
+.course__play--back { grid-template-columns: 1fr; grid-template-areas: "label"; padding-top: 7px; padding-bottom: 7px; opacity: 0.85; }
+@media (max-width: 720px) { .course { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .course__play { transition: none; } }

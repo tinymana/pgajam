@@ -794,6 +794,24 @@ export class SceneView {
     return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
   }
 
+  /** A picture of what was just drawn, 16:9, as a JPEG data address. Call straight after render(). */
+  snapshot(): string {
+    const out = document.createElement("canvas");
+    out.width = 960;
+    out.height = 540;
+    const ctx = out.getContext("2d");
+    if (!ctx) return "";
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const scale = Math.max(out.width / w, out.height / h);
+    ctx.drawImage(this.canvas, (out.width - w * scale) / 2, (out.height - h * scale) / 2, w * scale, h * scale);
+    try {
+      return out.toDataURL("image/jpeg", 0.84);
+    } catch {
+      return "";
+    }
+  }
+
   /** Right- or left-handed golfer. */
   setGolferHanded(left: boolean): void {
     this.golferModel?.setHanded(left);
