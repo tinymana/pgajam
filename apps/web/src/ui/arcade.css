@@ -441,3 +441,14 @@
 @keyframes spinball-frames { from { transform: translateX(0); } to { transform: translateX(-100%); } }
 .spinball--roll .spinball__ball { box-shadow: 0 0 0 3px #7dffb0, 0 0 22px rgba(60, 255, 140, 0.7); }
 .spinball--back .spinball__ball { box-shadow: 0 0 0 3px #ff9a8a, 0 0 22px rgba(255, 80, 60, 0.7); }
+
+/* On Fire: the power gauge glows and gives off steam. */
+.gauge--fire { filter: drop-shadow(0 0 14px rgba(255, 120, 0, 0.9)) drop-shadow(0 0 30px rgba(255, 60, 0, 0.55)); }
+.gauge__steam { position: absolute; left: 8%; right: 8%; bottom: 62%; height: 120%; pointer-events: none; }
+.gauge__steam i { position: absolute; bottom: 0; width: 34%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.75), rgba(255, 190, 120, 0.35) 45%, transparent 70%); filter: blur(4px); opacity: 0; animation: gauge-steam 1.8s ease-out infinite; }
+.gauge__steam i:nth-child(1) { left: 2%; }
+.gauge__steam i:nth-child(2) { left: 26%; animation-delay: 0.45s; }
+.gauge__steam i:nth-child(3) { left: 48%; animation-delay: 0.9s; }
+.gauge__steam i:nth-child(4) { left: 66%; animation-delay: 1.35s; }
+@keyframes gauge-steam { 0% { opacity: 0; transform: translateY(20%) scale(0.5); } 20% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-190%) scale(1.5); } }
+@media (prefers-reduced-motion: reduce) { .gauge__steam i { animation: none; opacity: 0.4; } }

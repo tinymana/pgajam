@@ -925,7 +925,8 @@ export class SceneView {
   }
 
   /** Dotted aim line from the ball, and an optional landing ring. */
-  setAim(fromX: number, fromZ: number, toX: number, toZ: number, ring: boolean, visible: boolean): void {
+  /** path: the previewed flight as x, y, z triplets. With one, the line follows it through the air; without, it lies on the ground (putts). */
+  setAim(fromX: number, fromZ: number, toX: number, toZ: number, ring: boolean, visible: boolean, path: number[] = []): void {
     this.landingRing.visible = visible && ring;
     if (!visible) {
       this.beacon.visible = false;
@@ -936,11 +937,21 @@ export class SceneView {
     const px = -(toZ - fromZ) / length;
     const pz = (toX - fromX) / length;
     const position = this.aimLine.geometry.getAttribute("position") as THREE.BufferAttribute;
+    const count = path.length / 3;
     for (let i = 0; i <= AIM_STEPS; i++) {
       const f = 0.004 + (i / AIM_STEPS) * 0.996;
-      const x = fromX + (toX - fromX) * f;
-      const z = fromZ + (toZ - fromZ) * f;
-      const y = this.terrain.height(x, z) + 0.06;
+      let x = fromX + (toX - fromX) * f;
+      let z = fromZ + (toZ - fromZ) * f;
+      let y = this.terrain.height(x, z) + 0.06;
+      if (count >= 2) {
+        // Follow the flight: find the two samples either side of this point along the path.
+        const at = f * (count - 1);
+        const k = Math.min(count - 2, Math.floor(at));
+        const t = at - k;
+        x = path[k * 3]! + (path[k * 3 + 3]! - path[k * 3]!) * t;
+        y = Math.max(y, path[k * 3 + 1]! + (path[k * 3 + 4]! - path[k * 3 + 1]!) * t);
+        z = path[k * 3 + 2]! + (path[k * 3 + 5]! - path[k * 3 + 2]!) * t;
+      }
       // A hand's width at the ball, widening with distance so it stays a thin line on screen all the way out.
       const half = ring ? 0.035 + length * f * 0.0016 : 0.014 + length * f * 0.0007;
       position.setXYZ(i * 2, x - px * half, y, z - pz * half);

@@ -235,7 +235,15 @@ function Meter({ hud }: { hud: HudState }) {
   const active = usingMeter || hud.swingStage !== "idle";
   const sweep = `conic-gradient(from 225deg, #000 0deg ${Math.round(fill * 270)}deg, transparent ${Math.round(fill * 270)}deg)`;
   return (
-    <div className={`gauge${active ? " gauge--active" : ""}${hud.shaping ? " gauge--shaping" : ""}`}>
+    <div className={`gauge${active ? " gauge--active" : ""}${hud.shaping ? " gauge--shaping" : ""}${hud.momentum === "fire" ? " gauge--fire" : ""}`}>
+      {hud.momentum === "fire" && (
+        <div className="gauge__steam" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+      )}
       <img className="gauge__base" src={gaugeBlank} alt="" />
       <img className="gauge__lit" src={gaugeLit} alt="" style={{ maskImage: sweep, WebkitMaskImage: sweep }} />
       {hud.powerTarget >= 0 && <i className="gauge__target" style={{ transform: `rotate(${225 + hud.powerTarget * 270}deg)` }} />}

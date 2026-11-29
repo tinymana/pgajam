@@ -260,6 +260,8 @@ export class Game {
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
   private golfer3d = true;
+  /** The previewed flight as x, y, z triplets; empty for putts. */
+  private previewPath: number[] = [];
   /** Rep points, earned for good play and kept between visits. */
   private rep = readRep();
   private popups: { id: number; text: string; why: string; until: number }[] = [];
@@ -831,6 +833,7 @@ export class Game {
     if (this.club.putter) {
       const reach = Math.min(30, Math.max(2, distance(this.ball, this.hole.pin) * 1.15));
       this.preview = { x: this.ball.x + fx * reach, z: this.ball.z + fz * reach };
+      this.previewPath = [];
       return;
     }
     // Where a full, centred swing lands in still air — a guide, not a promise.
@@ -851,6 +854,14 @@ export class Game {
     );
     const landing = result.events.find((e) => e.type === "land" || e.type === "water" || e.type === "ob");
     this.preview = landing ? { x: landing.x, z: landing.z } : { x: result.final.x, z: result.final.z };
+    // The flight itself, up to where it first comes down: the aim line follows it through the air,
+    // so a draw or fade shows as the curve it will fly.
+    const until = landing ? landing.t : Infinity;
+    const path: number[] = [];
+    const samples = result.samples;
+    for (let i = 0; i + 3 < samples.length && (samples[i] ?? 0) <= until; i += 4) path.push(samples[i + 1] ?? 0, samples[i + 2] ?? 0, samples[i + 3] ?? 0);
+    if (landing) path.push(landing.x, landing.y, landing.z);
+    this.previewPath = path;
   }
 
   private fireSwing(outcome: SwingOutcome): void {
@@ -1583,7 +1594,7 @@ export class Game {
     this.placeAtAddress();
     const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.power;
     this.view.setSwingPose(-back);
-    this.view.setAim(b.x, b.z, this.preview.x, this.preview.z, !this.club.putter, true);
+    this.view.setAim(b.x, b.z, this.preview.x, this.preview.z, !this.club.putter, true, this.previewPath);
     if (this.flyover && this.updateFlyover(dt)) {
       // The flyover owns the camera.
     } else if (this.topView) {
