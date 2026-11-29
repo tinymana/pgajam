@@ -3,6 +3,15 @@
  * The announcer uses the browser's built-in speech as a stand-in until the
  * voice production approach is decided (D-10).
  */
+/** The soundtrack, served beside the game from public/music. */
+const MUSIC = [
+  { file: "vinyl-break", title: "VINYL BREAK" },
+  { file: "halfway-to-midnight", title: "HALFWAY TO MIDNIGHT" },
+  { file: "ghost-in-the-pines", title: "GHOST IN THE PINES" },
+  { file: "back-nine", title: "BACK NINE" },
+  { file: "the-devils-approach", title: "THE DEVIL'S APPROACH" },
+];
+
 /** Recorded announcer takes, by file name without extension. Empty until the studio's recordings are added. */
 const VOICE_FILES = import.meta.glob<string>("../assets/vo/*.{mp3,ogg,wav,m4a}", { eager: true, import: "default" });
 const VOICE: Record<string, string> = {};
@@ -19,6 +28,33 @@ export function voiceFile(text: string): string {
 
 export class AudioKit {
   private voice: HTMLAudioElement | undefined;
+  private music: HTMLAudioElement | undefined;
+  private track = Math.floor(Math.random() * MUSIC.length);
+
+  /** The soundtrack: the studio's tracks, played one after another, quietly, under everything else. */
+  private startMusic(): void {
+    if (this.music) return;
+    const music = new Audio();
+    music.volume = 0.3;
+    music.addEventListener("ended", () => this.nextTrack());
+    this.music = music;
+    this.playTrack();
+  }
+
+  private playTrack(): void {
+    const music = this.music;
+    if (!music) return;
+    music.src = `${import.meta.env.BASE_URL}music/${MUSIC[this.track]!.file}.mp3`;
+    if (!this.muted) void music.play().catch(() => undefined);
+  }
+
+  /** Skips to the next track and returns its title. */
+  nextTrack(): string {
+    this.track = (this.track + 1) % MUSIC.length;
+    this.playTrack();
+    return MUSIC[this.track]!.title;
+  }
+
   muted = false;
   private ctx: AudioContext | undefined;
   private master: GainNode | undefined;
@@ -47,12 +83,16 @@ export class AudioKit {
     const channel = this.noiseBuffer.getChannelData(0);
     for (let i = 0; i < length; i++) channel[i] = Math.random() * 2 - 1;
     this.startCrowd();
+    this.startMusic();
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted;
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : 0.6, this.ctx.currentTime, 0.02);
-    if (muted && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    if (this.music) {
+      if (muted) this.music.pause();
+      else void this.music.play().catch(() => undefined);
+    }
   }
 
   private tone(freq: number, duration: number, type: OscillatorType, volume: number, slideTo?: number, delay = 0): void {

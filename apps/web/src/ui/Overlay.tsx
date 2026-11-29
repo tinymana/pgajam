@@ -341,6 +341,7 @@ const CONTROLS: [string, string][] = [
   ["G", "3D / SPRITE GOLFER"],
   ["C", "RE-AIM"],
   ["M", "SOUND"],
+  ["N", "NEXT TRACK"],
   ["H", "HIDE THIS"],
 ];
 

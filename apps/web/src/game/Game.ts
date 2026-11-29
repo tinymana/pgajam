@@ -1345,6 +1345,9 @@ export class Game {
           this.help = !this.help;
           this.audio.blip();
           this.dirty = true;
+        } else if (key === "n") {
+          this.say(`♪ ${this.audio.nextTrack()}`, "neutral", false);
+          this.dirty = true;
         } else if (key === "l") {
           this.leftHanded = !this.leftHanded;
           writeHanded(this.leftHanded);
