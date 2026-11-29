@@ -584,3 +584,4 @@
 .career__stat b { font: 900 italic clamp(14px, 1.6vw, 22px)/1 "Montserrat", system-ui, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
 .career__stat small { font: 800 clamp(7px, 0.7vw, 9.5px)/1.1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.1em; color: #b3a9d6; }
 @media (max-width: 640px) { .career { flex-direction: column; } .career__who { flex-direction: row; flex-wrap: wrap; justify-content: center; } }
+.career__go { all: unset; cursor: pointer; pointer-events: auto; margin-top: clamp(12px, 2vh, 22px); padding: 14px 34px; border-radius: 999px; font: 900 italic clamp(14px, 1.5vw, 20px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.03em; color: #241300; background: linear-gradient(180deg, #ffe26a, #ffcf1f 55%, #ff9a00); box-shadow: 0 0 0 2px rgba(255, 207, 31, 0.35), 0 8px 26px rgba(255, 170, 0, 0.4); }

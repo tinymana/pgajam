@@ -308,7 +308,9 @@ function Card({ hud, game }: { hud: HudState; game: Game }) {
           </div>
         </div>
       </div>
-      <div className="blink start">PRESS START</div>
+      <button type="button" className="career__go" onPointerDown={() => game.cardContinue()}>
+        CONTINUE ▶
+      </button>
     </div>
   );
 }

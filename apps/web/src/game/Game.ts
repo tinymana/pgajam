@@ -586,6 +586,11 @@ export class Game {
     this.publish();
   }
 
+  /** Leave the career card, as pressing Start does. */
+  cardContinue(): void {
+    if (this.phase === "card") this.afterCard();
+  }
+
   /** Sets (or, with null, removes) the golfer's own profile picture. Kept on this device only. */
   setPhoto(photo: string | null): void {
     if (photo !== null && !/^data:image\/(jpeg|png|webp);base64,/.test(photo)) return;
