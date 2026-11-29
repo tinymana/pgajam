@@ -895,6 +895,8 @@ export class Game {
     while (this.initials.length < 3) this.initials += "A";
     this.career = loadCareer(this.initials);
     this.photo = loadPhoto(this.initials);
+    // Heat carries from one round to the next, and from one visit to the next.
+    this.momentum = readMomentum(this.initials);
     this.applyTouch();
     this.audio.select();
     this.menu = null;
@@ -1256,6 +1258,7 @@ export class Game {
   private shotMomentum(perfect: boolean): void {
     const was = momentumLevel(this.momentum);
     this.momentum = momentumAfterShot(this.momentum, perfect);
+    writeMomentum(this.initials, this.momentum);
     this.announceMomentum(was);
   }
 
@@ -1517,6 +1520,7 @@ export class Game {
     const wasLevel = momentumLevel(this.momentum);
     const wasCold = isIceCold(this.momentum);
     this.momentum = momentumAfterHole(this.momentum, toPar);
+    writeMomentum(this.initials, this.momentum);
     this.announceMomentum(wasLevel);
     if (isIceCold(this.momentum) && !wasCold) this.say(pickLine("cold"), "ice");
 
@@ -2547,6 +2551,29 @@ function accountsOff(): boolean {
     return new URLSearchParams(window.location.search).get("accounts") === "off";
   } catch {
     return false;
+  }
+}
+
+const MOMENTUM_KEY = "teejam:momentum:";
+
+/** The heat a golfer left off with (On Fire, Heating Up, Ice Cold), so it is still there next round and next visit. */
+function readMomentum(initials: string): MomentumState {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(MOMENTUM_KEY + initials) ?? "null") as Partial<MomentumState> | null;
+    if (!saved) return NO_MOMENTUM;
+    const count = (value: unknown): number => Math.min(99, Math.max(0, Math.floor(Number(value)) || 0));
+    return { perfectStreak: count(saved.perfectStreak), fireShots: count(saved.fireShots), birdieStreak: count(saved.birdieStreak), coldStreak: count(saved.coldStreak) };
+  } catch {
+    return NO_MOMENTUM;
+  }
+}
+
+function writeMomentum(initials: string, momentum: MomentumState): void {
+  if (initials.length < 3) return;
+  try {
+    window.localStorage.setItem(MOMENTUM_KEY + initials, JSON.stringify(momentum));
+  } catch {
+    // Without storage the heat lasts for this visit only.
   }
 }
 

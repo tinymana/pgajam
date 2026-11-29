@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **On Fire carries over.** Heat (On Fire, Heating Up, Ice Cold) is kept for each set of initials between rounds and between visits, so a golfer who finished on fire starts the next round on fire.
+- **On Fire is steam, not red.** The golfer no longer turns red; steam rises off his head and shoulders instead. The ball still glows.
+
 - **Loading screen is solid.** The course being set up no longer shows for a moment before the title screen.
 - **Website on GitHub Pages:** the site is the front page and the game is at `/play/`.
 

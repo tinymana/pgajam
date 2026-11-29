@@ -30,6 +30,28 @@ const GEAR_SKINS: Record<string, string> = {
 /** A gear file's address, wherever it lives. */
 const gearFile = (files: Record<string, string>, key: string, extension: string): string | undefined => files[`../assets/gear/${key}.${extension}`] ?? files[`../assets/fanpack/${key}.${extension}`];
 
+const STEAM_PUFFS = 9;
+let steamTexture: THREE.Texture | null = null;
+/** A soft white puff, drawn once and shared. */
+function steamPuff(): THREE.Texture {
+  if (steamTexture) return steamTexture;
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const context = canvas.getContext("2d");
+  if (context) {
+    const fade = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fade.addColorStop(0, "rgba(255,255,255,1)");
+    fade.addColorStop(0.45, "rgba(255,255,255,0.5)");
+    fade.addColorStop(1, "rgba(255,255,255,0)");
+    context.fillStyle = fade;
+    context.fillRect(0, 0, 64, 64);
+  }
+  steamTexture = new THREE.CanvasTexture(canvas);
+  steamTexture.colorSpace = THREE.SRGBColorSpace;
+  return steamTexture;
+}
+
 /** How big one repeat of a pattern printed on a model is, in metres (the same as on the clothes). */
 const PRINT_SIZE = 0.26;
 const printTiles = new Map<number, THREE.Texture>();
@@ -408,10 +430,40 @@ export class GolferRig {
     this.placeClub();
   }
 
-  /** On Fire: the golfer glows. */
+  /** On Fire: the golfer steams. (He used to glow red; the creative director asked for steam instead.) */
   setFire(on: boolean): void {
-    this.material.color.setHex(on ? 0xffc890 : 0xffffff);
-    this.material.emissive.setHex(on ? 0x6a2400 : 0x101010);
+    this.steaming = on;
+    if (on && this.steam.length === 0) {
+      const map = steamPuff();
+      for (let i = 0; i < STEAM_PUFFS; i++) {
+        const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, opacity: 0 }));
+        puff.visible = false;
+        this.group.add(puff);
+        this.steam.push(puff);
+      }
+    }
+    if (!on) for (const puff of this.steam) puff.visible = false;
+  }
+  private steaming = false;
+  private readonly steam: THREE.Sprite[] = [];
+  private steamClock = 0;
+
+  /** Moves the steam along. Called once a frame. */
+  tick(dt: number): void {
+    if (!this.steaming) return;
+    this.steamClock += dt;
+    this.steam.forEach((puff, i) => {
+      // Each puff has its own place on the shoulders and head and its own beat; it rises, swells and thins out.
+      const seed = i * 2.399;
+      const life = (this.steamClock * 0.55 + i / STEAM_PUFFS) % 1;
+      const round = Math.floor(this.steamClock * 0.55 + i / STEAM_PUFFS);
+      const spot = seed + round * 1.7;
+      const drift = Math.sin(spot * 3.1 + life * 2.4) * 0.05;
+      puff.position.set(Math.sin(spot) * 0.2 + drift, 1.42 + Math.abs(Math.cos(spot * 1.3)) * 0.22 + life * 0.55, Math.cos(spot * 0.7) * 0.1 + drift * 0.5);
+      puff.scale.setScalar(0.12 + life * 0.3);
+      puff.material.opacity = Math.sin(Math.PI * Math.min(1, life * 1.15)) * 0.34;
+      puff.visible = true;
+    });
   }
 
   // --- Posing -----------------------------------------------------------------------

@@ -163,3 +163,8 @@ An engine change to ball behaviour. Plants are a trunk post and an upright ellip
 
 **Open:** the server trusts the game for rep and purchases, so someone who wants to can give themselves rep. That is fine among friends and has to change (rounds scored on the server) before ranked play or a public release. Whether tags stay three initials on screen or grow longer is his call.
 
+## D-35 — Heat carries between rounds and visits; On Fire shows as steam (29 Nov 2026)
+
+**Decided by:** creative director ("once your round is done the player when he plays again should still be on fire"; "not insanely in love with the player being this red, maybe make him steam a bit").
+
+Momentum was already kept between rounds within one visit but was lost when the page was reopened. It is now saved on the device per set of initials and restored when the golfer is chosen. The rules for gaining and losing heat are unchanged (engine untouched). The red tint on the golfer is gone; steam puffs rise from his head and shoulders while On Fire. **Open:** heat is not sent to the server with rep and wardrobe, so it does not follow a golfer to another device.

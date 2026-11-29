@@ -1352,6 +1352,7 @@ export class SceneView {
   }
 
   update(dt: number, glide: number): void {
+    this.golferModel?.tick(dt);
     const k = 1 - Math.exp(-glide * dt);
     this.camera.position.lerp(this.camTarget, k);
     this.look.lerp(this.lookTarget, 1 - Math.exp(-glide * 1.6 * dt));
