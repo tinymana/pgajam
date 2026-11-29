@@ -1,4 +1,4 @@
-import { SERVER, reconcile, save, signIn, type Save, type Server } from "./account";
+import { SERVER, board, postScore, reconcile, save, signIn, type BoardRow, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -58,7 +58,7 @@ import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patte
 import { touchLevel, touchMeterSpeed, touchSweet, visionLevel, visionShare, type TraitLevel } from "./traits";
 export type Phase = "loading" | "title" | "initials" | "pin" | "card" | "menu" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
 
-export type MenuId = "title" | "lobby" | "biome" | "course" | "vault";
+export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board";
 export interface MenuItem {
   label: string;
   /** A line about the item, shown on the lobby's panels. */
@@ -103,6 +103,15 @@ export interface Callout {
   tone: Tone;
 }
 
+/** An online leaderboard as the screens show it. `rows` is null until it arrives; `offline` when it could not be had. */
+export interface Leaders {
+  course: string;
+  name: string;
+  week: boolean;
+  rows: BoardRow[] | null;
+  offline: boolean;
+}
+
 export interface HudState {
   phase: Phase;
   backend: string;
@@ -113,6 +122,8 @@ export interface HudState {
   pin: { digits: number; busy: boolean; message: string; offline: boolean } | null;
   /** The tag the golfer is signed in as, or null when playing on this device only. */
   account: string | null;
+  /** The online board for the course just played (or being looked at). Null when there is no server. */
+  leaders: Leaders | null;
   nickname: string;
   /** The edge the golfer's leading strength gives them, as text. Empty for a rookie. */
   buff: string;
@@ -280,6 +291,7 @@ export class Game {
   private pinOffline = false;
   private saving = false;
   private unsaved = false;
+  private leaders: Leaders | null = null;
   private career: CareerStats = { ...EMPTY_CAREER, holeScores: [] };
   private roundNumber = 0;
   private roundRng = Rng.fromString("round");
@@ -480,7 +492,7 @@ export class Game {
 
   // --- Menus ----------------------------------------------------------------------
 
-  private openMenu(id: MenuId): void {
+  private openMenu(id: MenuId, at = 0): void {
     this.menuOpenedAt = this.clock;
     const course = this.course;
     let menu: MenuState;
@@ -497,6 +509,22 @@ export class Game {
           { label: "MYSTERY COURSE", detail: "GENERATE A BRAND NEW NINE", about: "A nine nobody has played before, built while you watch. Pick the country or let fate decide." },
           { label: "COURSE VAULT", detail: `${this.vault.length} SAVED`, about: "The courses you kept. Go back and settle the score." },
           { label: "LOCKER ROOM", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP`, about: "Spend your rep. Clothes, hats, chains, patterns, and this week's drop." },
+          { label: "LEADERBOARD", detail: this.server ? "QUICK PLAY · THIS WEEK AND ALL TIME" : "NOT AVAILABLE HERE", about: "Who is top on Mana Springs. Sign in with your initials and PIN and every round you finish counts." },
+          { label: "BACK" },
+        ],
+      };
+    } else if (id === "board") {
+      const leaders = this.leaders;
+      const rows = leaders?.rows ?? [];
+      const sign = (n: number): string => (n === 0 ? "E" : n > 0 ? `+${n}` : String(n));
+      menu = {
+        id,
+        title: "LEADERBOARD",
+        subtitle: !leaders ? "NO SERVER HERE" : leaders.offline ? "CAN'T REACH THE SERVER" : leaders.rows === null ? "LOADING" : rows.length === 0 ? "NOBODY YET · BE THE FIRST" : this.session ? `SIGNED IN AS ${this.session.tag}` : "SIGN IN TO GET ON THE BOARD",
+        index: at,
+        items: [
+          { label: leaders?.week ? "THIS WEEK" : "ALL TIME", detail: `${(leaders?.name ?? "").toUpperCase()} · ENTER TO SWITCH` },
+          ...rows.map((row, n) => ({ label: `${n + 1}. ${row.tag}${row.tag === this.session?.tag ? " ◀" : ""}`, detail: `${sign(row.toPar)} · ${row.strokes} STROKES` })),
           { label: "BACK" },
         ],
       };
@@ -547,6 +575,7 @@ export class Game {
         ],
       };
     }
+    menu.index = Math.min(menu.index, menu.items.length - 1);
     this.menu = menu;
     this.phase = id === "title" ? "title" : "menu";
     this.view.setBall(0, 0, 0, false);
@@ -597,7 +626,17 @@ export class Game {
         else if (i === 1) this.openMenu("biome");
         else if (i === 2) this.openMenu("vault");
         else if (i === 3) this.openLocker();
-        else this.openMenu("title");
+        else if (i === 4) {
+          this.showBoard(QUICK_PLAY_BOARD, "MANA SPRINGS", true);
+          this.openMenu("board");
+        } else this.openMenu("title");
+        break;
+      case "board":
+        if (last) this.openMenu("lobby");
+        else if (i === 0 && this.leaders) {
+          this.showBoard(this.leaders.course, this.leaders.name, !this.leaders.week);
+          this.openMenu("board");
+        }
         break;
       case "biome":
         if (last) this.openMenu("lobby");
@@ -785,7 +824,7 @@ export class Game {
   private menuBack(): void {
     const id = this.menu?.id;
     if (id === "lobby") this.openMenu("title");
-    else if (id === "biome" || id === "vault" || id === "course") this.openMenu("lobby");
+    else if (id === "biome" || id === "vault" || id === "course" || id === "board") this.openMenu("lobby");
   }
 
   private wakeTitle(): void {
@@ -882,6 +921,43 @@ export class Game {
       if (result.created) this.say(`WELCOME, ${result.tag} · THAT PIN IS YOURS NOW`, "good", false);
       this.toCard();
     });
+  }
+
+  /** The board's name for what is being played: the built-in course, or a generated one and the loops chosen. */
+  private boardCourse(): { course: string; name: string } {
+    const course = this.course;
+    if (!course) return { course: QUICK_PLAY_BOARD, name: this.terrain?.course.name ?? "MANA SPRINGS" };
+    const loops = [...new Set(this.roundHoles.map((entry) => entry.loop))].join("");
+    return { course: `g${GENERATOR_VERSION}:${course.biome}:${course.seed}:${loops}`.slice(0, 80), name: course.name };
+  }
+
+  /** Fetches a course's online board and shows it when it arrives. */
+  private showBoard(course: string, name: string, week: boolean): void {
+    const server = this.server;
+    if (!server) {
+      this.leaders = null;
+      return;
+    }
+    const asked: Leaders = { course, name, week, rows: null, offline: false };
+    this.leaders = asked;
+    void board(server, course, week).then((rows) => {
+      // Something else has been asked for since.
+      if (this.leaders !== asked) return;
+      this.leaders = { ...asked, rows, offline: rows === null };
+      if (this.menu?.id === "board") this.openMenu("board", this.menu.index);
+      this.publish();
+    });
+  }
+
+  /** A finished round goes on the course's board (when signed in), and the board is then shown. */
+  private postRound(strokes: number, toPar: number): void {
+    const server = this.server;
+    if (!server) return;
+    const { course, name } = this.boardCourse();
+    const session = this.session;
+    if (!session) return this.showBoard(course, name, false);
+    this.leaders = { course, name, week: false, rows: null, offline: false };
+    void postScore(server, session.token, course, this.roundHoles.length, strokes, toPar).then(() => this.showBoard(course, name, false));
   }
 
   /** Sends rep and wardrobe to the server when signed in. A change made while one save is in flight goes in the next. */
@@ -1558,6 +1634,7 @@ export class Game {
     c.differentials = [...c.differentials, roundDifferential(total, this.roundHoles.length, this.course?.difficulty ?? 2)].slice(-20);
     saveCareer(this.initials, c);
     this.phase = "summary";
+    this.postRound(this.scores.reduce<number>((sum, score) => sum + (score ?? 0), 0), total);
     this.calloutQueue.length = 0;
     this.callout = null;
     if (this.course) {
@@ -2334,6 +2411,7 @@ export class Game {
       initials: this.initials,
       pin: this.phase === "pin" ? { digits: this.pin.length, busy: this.pinBusy, message: this.pinMessage, offline: this.pinOffline } : null,
       account: this.session?.tag ?? null,
+      leaders: this.leaders,
       nickname: this.who.nickname,
       buff: this.who.buff,
       attributes: attributes(this.career),
@@ -2567,6 +2645,9 @@ function accountsOff(): boolean {
     return false;
   }
 }
+
+/** The built-in course's name on the online boards. */
+const QUICK_PLAY_BOARD = "mana-springs";
 
 const MOMENTUM_KEY = "teejam:momentum:";
 

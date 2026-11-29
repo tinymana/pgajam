@@ -168,3 +168,12 @@ An engine change to ball behaviour. Plants are a trunk post and an upright ellip
 **Decided by:** creative director ("once your round is done the player when he plays again should still be on fire"; "not insanely in love with the player being this red, maybe make him steam a bit").
 
 Momentum was already kept between rounds within one visit but was lost when the page was reopened. It is now saved on the device per set of initials and restored when the golfer is chosen. The rules for gaining and losing heat are unchanged (engine untouched). The red tint on the golfer is gone; steam puffs rise from his head and shoulders while On Fire. **Open:** heat is not sent to the server with rep and wardrobe, so it does not follow a golfer to another device.
+
+## D-36 — Online leaderboards (29 Nov 2026)
+
+**Chosen by the creative director** as the next feature after accounts.
+
+- A board is per course: the built-in course is `mana-springs`; a generated course is its generator version, biome, seed and the loops played, so only golfers who played the same course over the same holes share a board.
+- A board lists each golfer's best round (lowest to par, then fewest strokes, then earliest), of all time or since Monday. Boards can be read by anyone; only a signed-in golfer's rounds are added.
+- The server checks a score is possible for the number of holes and takes at most one round per golfer every twenty seconds. It does **not** check the round was really played: like rep (D-34), scores are trusted from the game, which is fine among friends and must change before anything public or ranked.
+- Database side in `supabase/migrations/0002_leaderboards.sql`, exercised on a local Postgres; the creative director runs it on the project.

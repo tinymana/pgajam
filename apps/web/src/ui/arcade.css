@@ -647,3 +647,11 @@
   .lobby__art { inset: 0; }
   .lobby__name { writing-mode: horizontal-tb; rotate: none; translate: none; left: 5%; bottom: auto; top: 50%; translate: 0 -50%; }
 }
+
+/* The online board on the final screen. */
+.leaders { min-width: min(80vw, 260px); padding: clamp(8px, 1.4vh, 16px) clamp(10px, 1.4vw, 20px); background: var(--glass, rgba(12, 10, 40, 0.8)); border: 2px solid rgba(255, 210, 26, 0.75); border-radius: 16px; text-align: left; }
+.leaders__title { margin-bottom: 0.5em; font-size: clamp(9px, 1.1vw, 14px); font-weight: 900; font-style: italic; color: var(--gold); white-space: nowrap; }
+.leaders__row { display: grid; grid-template-columns: 1.6em 1fr 2.6em 2em; gap: 0.6em; padding: 0.22em 0.4em; font-size: clamp(10px, 1.2vw, 16px); font-weight: 800; border-radius: 6px; }
+.leaders__row span:nth-child(n + 3) { text-align: right; }
+.leaders__row--you { color: #1a0b33; background: linear-gradient(180deg, #ffe66a, #ffb400); }
+.leaders__note { padding: 0.3em 0.4em; font-size: clamp(8px, 0.95vw, 12px); font-weight: 700; opacity: 0.75; }

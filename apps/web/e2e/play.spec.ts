@@ -353,6 +353,9 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
     if (name === "teejam_sign_in") {
       const right = body["p_tag"] === "TMS" && body["p_pin"] === "1234";
       await route.fulfill({ json: right ? { ok: true, token: "t-1", tag: "TMS", created: false, rep: 777, rep_earned: 900, locker: {} } : { ok: false, reason: "wrong-pin" } });
+    } else if (name === "teejam_board") {
+      const rows = [{ tag: "ABC", to_par: -3, strokes: 9 }, { tag: "TMS", to_par: -2, strokes: 10 }, { tag: "ZED", to_par: 1, strokes: 13 }];
+      await route.fulfill({ json: { ok: true, rows: body["p_week"] ? rows.slice(0, 2) : rows } });
     } else {
       if (name === "teejam_save") saves.push(body);
       await route.fulfill({ json: { ok: true } });
@@ -384,4 +387,18 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await waitPhase(page, ["locker"]);
   expect((await state(page)).locker?.rep).toBe(777);
   expect(saves.length).toBeGreaterThan(0);
+
+  // The leaderboard, from the lobby: this week first, Enter on the top row switches to all time.
+  await page.keyboard.press("Escape");
+  await waitPhase(page, ["menu"]);
+  for (let i = 0; i < 4; i++) await page.keyboard.press("d");
+  expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("LEADERBOARD");
+  await shot(page, "03l-lobby-leaderboard", 800);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "board" && window.__arcadeGolf!.state().menu?.items.length === 4);
+  expect((await state(page)).menu?.items[2]?.label).toContain("TMS");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.items.length === 5);
+  expect((await state(page)).menu?.items[0]?.label).toBe("ALL TIME");
+  await shot(page, "03m-leaderboard", 500);
 });

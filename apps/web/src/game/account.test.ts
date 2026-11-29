@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanTag, load, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+import { board, cleanTag, load, postScore, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
 
 const SERVER = { url: "https://example.test", key: "public-key" };
 const answer = (body: unknown, ok = true) => {
@@ -54,6 +54,19 @@ describe("accounts", () => {
     // Lifetime rep can never be sent lower than the balance.
     expect(calls[0]!.body).toMatchObject({ p_token: "t-1", p_rep: 40, p_rep_earned: 40 });
     expect(await save(SERVER, "t-1", { rep: 1, repEarned: 1, locker: {} }, answer({ ok: false, reason: "session" }).fetcher)).toBe(false);
+  });
+
+  it("a round is posted with the session, and a board comes back best first as the server sent it", async () => {
+    const posted = answer({ ok: true });
+    expect(await postScore(SERVER, "t-1", "mana-springs", 3, 10, -2, posted.fetcher)).toBe(true);
+    expect(posted.calls[0]!.body).toEqual({ p_token: "t-1", p_course: "mana-springs", p_holes: 3, p_strokes: 10, p_to_par: -2 });
+    expect(await postScore(SERVER, "t-1", "mana-springs", 3, 10, -2, answer({ ok: false, reason: "too-soon" }).fetcher)).toBe(false);
+    const rows = [{ tag: "ABC", to_par: -2, strokes: 10, at: "x" }, { tag: "TMS", to_par: -1, strokes: 11, at: "y" }];
+    const asked = answer({ ok: true, rows });
+    expect(await board(SERVER, "mana-springs", true, asked.fetcher)).toEqual([{ tag: "ABC", toPar: -2, strokes: 10 }, { tag: "TMS", toPar: -1, strokes: 11 }]);
+    expect(asked.calls[0]!.body).toEqual({ p_course: "mana-springs", p_week: true, p_limit: 10 });
+    expect(await board(SERVER, "mana-springs", false, answer({}, false).fetcher)).toBeNull();
+    expect(await board(SERVER, "mana-springs", false, answer({ ok: true, rows: [] }).fetcher)).toEqual([]);
   });
 
   it("on sign-in a copy is kept whole, and nobody is handed someone else's progress", () => {

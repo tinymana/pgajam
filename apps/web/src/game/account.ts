@@ -92,6 +92,28 @@ export async function save(server: Server, token: string, data: Save, fetcher: F
   return body !== null && body["ok"] === true;
 }
 
+export interface BoardRow {
+  tag: string;
+  toPar: number;
+  strokes: number;
+}
+
+/** Records a finished round on the course's board. False when it did not take (not signed in, no server, refused). */
+export async function postScore(server: Server, token: string, course: string, holes: number, strokes: number, toPar: number, fetcher: Fetch = defaultFetch): Promise<boolean> {
+  const body = await call(server, "teejam_post_score", { p_token: token, p_course: course, p_holes: holes, p_strokes: strokes, p_to_par: toPar }, fetcher);
+  return body !== null && body["ok"] === true;
+}
+
+/** A course's board, best first: each golfer's best round, of all time or since Monday. Null when it cannot be had. */
+export async function board(server: Server, course: string, week: boolean, fetcher: Fetch = defaultFetch): Promise<BoardRow[] | null> {
+  const body = await call(server, "teejam_board", { p_course: course, p_week: week, p_limit: 10 }, fetcher);
+  const rows = body?.["rows"];
+  if (!body || body["ok"] !== true || !Array.isArray(rows)) return null;
+  return rows
+    .filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null)
+    .map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), toPar: Math.round(Number(row["to_par"])) || 0, strokes: count(row["strokes"]) }));
+}
+
 /**
  * Which copy to keep when a golfer signs in. `owner` is the tag the progress on this device
  * belongs to, or null when it was made before anyone signed in here.

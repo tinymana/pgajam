@@ -8,6 +8,7 @@ import lobbyQuick from "../assets/menu/quick.jpg";
 import lobbyMystery from "../assets/menu/mystery.jpg";
 import lobbyVault from "../assets/menu/vault.jpg";
 import lobbyLocker from "../assets/menu/locker.jpg";
+import lobbyBoard from "../assets/menu/board.jpg";
 import portraitsUrl from "../assets/portraits.png";
 import windArrow from "../assets/ui2/arrow.webp";
 import gaugeBlank from "../assets/ui2/circle_blank.webp";
@@ -150,7 +151,7 @@ function CourseScreen({ hud, game }: { hud: HudState; game: Game }) {
   );
 }
 
-const LOBBY_ART = [lobbyQuick, lobbyMystery, lobbyVault, lobbyLocker];
+const LOBBY_ART = [lobbyQuick, lobbyMystery, lobbyVault, lobbyLocker, lobbyBoard];
 
 /**
  * The lobby: tall panels standing side by side, each a picture of where it leads. The one in
@@ -443,6 +444,32 @@ function Card({ hud, game }: { hud: HudState; game: Game }) {
   );
 }
 
+/** The online board for the course just played, on the final screen. Nothing when there is no server. */
+function Leaderboard({ hud }: { hud: HudState }) {
+  const leaders = hud.leaders;
+  if (!leaders) return null;
+  return (
+    <div className="leaders">
+      <div className="leaders__title">LEADERBOARD · {leaders.week ? "THIS WEEK" : "ALL TIME"}</div>
+      {leaders.rows === null ? (
+        <div className="leaders__note">{leaders.offline ? "CAN'T REACH THE SERVER" : "LOADING"}</div>
+      ) : leaders.rows.length === 0 ? (
+        <div className="leaders__note">NOBODY YET</div>
+      ) : (
+        leaders.rows.slice(0, 8).map((row, n) => (
+          <div key={row.tag} className={`leaders__row${row.tag === hud.account ? " leaders__row--you" : ""}`}>
+            <span>{n + 1}</span>
+            <span>{row.tag}</span>
+            <span>{toPar(row.toPar)}</span>
+            <span>{row.strokes}</span>
+          </div>
+        ))
+      )}
+      {!hud.account && <div className="leaders__note">SIGN IN WITH A PIN TO GET ON IT</div>}
+    </div>
+  );
+}
+
 function Summary({ hud }: { hud: HudState }) {
   const strokes = hud.scores.reduce<number>((a, s) => a + (s ?? 0), 0);
   return (
@@ -482,6 +509,7 @@ function Summary({ hud }: { hud: HudState }) {
           </table>
           <div className={`bigscore ${hud.totalToPar < 0 ? "bigscore--good" : hud.totalToPar > 0 ? "bigscore--bad" : ""}`}>{toPar(hud.totalToPar)}</div>
         </div>
+        <Leaderboard hud={hud} />
         <div className="card card--compact">
           <Portrait face={hud.totalToPar < 0 ? "triumphant" : hud.totalToPar === 0 ? "smug" : hud.totalToPar > 3 ? "defeated" : "idle"} small />
           <div className="card__right">
