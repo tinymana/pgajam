@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Ponds have natural shapes.** Every pond's bank now wanders in and out instead of tracing an ellipse. The shape is part of the engine, so the hazard, the ground and the drawn water all share one bank; the ground meets the water's surface exactly there, and a low bank holds the water in on the downhill side. Generator version is now 3 and golden hashes were regenerated: courses made from an old seed keep their routing but their ponds change shape.
+- **Water look:** the surface is the studio's water texture in two drifting layers, deeper in the middle and paler in the shallows, with a modest sky reflection and sun glints. The wide white foam ring is gone.
+
 - **Putter:** the mallet head was turned back to front; its face now looks at the target.
 - **Sound:** the ball dropping into the cup is a hollow knock and rattle instead of the old beeps.
 

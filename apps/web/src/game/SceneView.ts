@@ -1,4 +1,4 @@
-import { SURFACE, type Terrain } from "@pgajam/engine";
+import { SURFACE, pondReach, type Terrain } from "@pgajam/engine";
 import { cameraPosition, clamp, color as colorNode, dot, float, length, mix, normalize, positionWorld, pow, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4 } from "three/tsl";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
@@ -593,10 +593,10 @@ export class SceneView {
   }
 
   /**
-   * Ponds. The water is shaded here rather than lit like the ground: two layers of ripples drift
-   * across each other, the surface shows more sky the flatter it is seen (so far water is bright
-   * and near water is deep), the sun glints off the ripples, and the edge lightens into shallows
-   * and a thin line of foam before fading into the bank.
+   * Ponds. Each sheet of water follows its pond's own irregular bank (the engine's pondReach) and
+   * runs a little past it, so the ground itself cuts the shoreline. The surface is the studio's
+   * water texture in two layers drifting across each other, deeper in the middle and paler in the
+   * shallows, with more sky showing at a distance and the sun glinting off the ripples.
    */
   private buildWater(look: BiomeLook, group: THREE.Group): void {
     if (this.terrain.course.ponds.length === 0) return;
@@ -605,38 +605,51 @@ export class SceneView {
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
 
     const at = positionWorld.xz;
-    const drift1 = vec2(time.mul(0.011), time.mul(0.007));
-    const drift2 = vec2(time.mul(-0.009), time.mul(0.013));
-    const a = textureNode(map, at.mul(0.055).add(drift1)).rgb;
-    const b = textureNode(map, at.mul(0.097).add(drift2)).rgb;
-    const c = textureNode(map, at.mul(0.23).add(drift1.mul(2.3))).rgb;
-    // The ripples' slope, from how the layers differ.
-    const tilt = vec2(a.r.sub(b.g).add(c.b.sub(0.5).mul(0.5)), a.g.sub(b.r).add(c.r.sub(0.5).mul(0.5))).mul(0.55);
+    const drift1 = vec2(time.mul(0.012), time.mul(0.007));
+    const drift2 = vec2(time.mul(-0.008), time.mul(0.011));
+    const a = textureNode(map, at.mul(0.06).add(drift1)).rgb;
+    const b = textureNode(map, at.mul(0.041).add(drift2).add(vec2(0.37, 0.61))).rgb;
+    // Where both layers are bright their ripple lines cross, which is what makes water shimmer.
+    const surface = mix(a, b, 0.5).add(a.g.mul(b.g).sub(0.2).mul(0.5));
+    const tilt = vec2(a.g.sub(b.g), a.b.sub(b.b)).mul(1.4);
     const normal = normalize(vec3(tilt.x, float(1), tilt.y));
     const view = normalize(cameraPosition.sub(positionWorld));
-    const facing = clamp(dot(view, normal), 0, 1);
-    const fresnel = pow(float(1).sub(facing), 5).mul(0.7).add(0.05);
+    const fresnel = pow(float(1).sub(clamp(dot(view, normal), 0, 1)), 5).mul(0.45);
 
-    const tint = new THREE.Color(look.water);
-    const deep = colorNode(tint.clone().multiplyScalar(0.34));
-    const shallow = colorNode(tint.clone().lerp(new THREE.Color(0x5fd8d0), 0.4));
-    const sky = colorNode(new THREE.Color(look.skyLight).lerp(new THREE.Color(look.skyTop), 0.35));
-    // How far out from the middle of the pond: 0 at the centre, 1 at the bank.
+    const tint = colorNode(new THREE.Color(look.water).lerp(new THREE.Color(0xffffff), 0.55));
+    const sky = colorNode(new THREE.Color(look.skyLight).lerp(new THREE.Color(look.skyTop), 0.4));
+    // How far out from the middle of the pond: 0 at the centre, about 0.95 where the water meets the bank.
     const out = length(uvNode().sub(0.5)).mul(2);
-    const wobble = a.r.sub(0.5).mul(0.05);
-    const body = mix(deep, shallow, smoothstep(0.62, 0.98, out.add(wobble)));
+    const depth = mix(float(0.62), float(1.12), smoothstep(0.3, 0.95, out));
+    const shallows = smoothstep(0.82, 0.96, out).mul(0.22);
+    const body = mix(surface.mul(tint).mul(depth), vec3(0.62, 0.93, 0.9), shallows);
     const sun = normalize(vec3(-0.5, 1, 0.35));
-    const glint = pow(clamp(dot(normal, normalize(sun.add(view))), 0, 1), 220).mul(1.6);
-    const sparkle = smoothstep(0.62, 0.78, a.r.mul(b.g).add(c.r.mul(0.25))).mul(0.16);
-    const foam = smoothstep(0.955, 0.99, out.add(wobble.mul(0.6))).mul(0.4);
-    const colour = mix(body, sky, fresnel).add(glint).add(sparkle);
+    const glint = pow(clamp(dot(normal, normalize(sun.add(view))), 0, 1), 160).mul(0.9);
 
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-    material.colorNode = vec4(mix(colour, vec3(1, 1, 1), foam), 1);
-    material.opacityNode = float(1).sub(smoothstep(0.985, 1, out)).mul(0.96);
+    material.colorNode = vec4(mix(body, sky, fresnel).add(glint), 1);
+    material.opacityNode = float(0.97);
+    const SPOKES = 96;
+    const OVER = 1.06;
     for (const pond of this.terrain.course.ponds) {
-      const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), material);
-      mesh.scale.set(pond.rx * 1.1, 1, pond.rz * 1.1);
+      const positions = new Float32Array((SPOKES + 1) * 3);
+      const uvs = new Float32Array((SPOKES + 1) * 2);
+      const indices: number[] = [];
+      uvs.set([0.5, 0.5], 0);
+      for (let i = 0; i < SPOKES; i++) {
+        const angle = (i / SPOKES) * Math.PI * 2;
+        const ux = Math.cos(angle);
+        const uz = Math.sin(angle);
+        const reach = pondReach(pond, ux, uz) * OVER;
+        positions.set([ux * pond.rx * reach, 0, uz * pond.rz * reach], (i + 1) * 3);
+        uvs.set([0.5 + ux * 0.5, 0.5 + uz * 0.5], (i + 1) * 2);
+        indices.push(0, 1 + ((i + 1) % SPOKES), 1 + i);
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+      geometry.setIndex(indices);
+      const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(pond.x, pond.level, pond.z);
       group.add(mesh);
     }

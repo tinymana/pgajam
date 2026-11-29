@@ -69,3 +69,9 @@ These were needed to build the Phase 1 demo. Each is easy to change and none is 
 - Rep is spent from the same balance it is earned into. Locker and rep are stored on the device; they can be edited there, so they move to the server with accounts before they matter between players.
 - A golfer who has never opened the locker looks exactly like the studio's model.
 - Open: ball "camos" are plain colours for now (patterns need a ball texture pass); the shoe is painted on a bare foot, so toes still show in close-up until a shoe model exists.
+
+## D-23 — Irregular pond banks (28 Nov 2026)
+
+**Asked for by:** creative director ("maybe it's the shapes of it always being a circle").
+
+Ponds were ellipses in the engine, so drawing them any other shape would have put visible water where the ball is not in a hazard. The shape was changed in the engine instead (`pondReach`, `pondNorm`): arithmetic only, seeded per pond, never larger than the ellipse the generator placed. This changes generated courses, so `GENERATOR_VERSION` went from 2 to 3 and the golden hashes were regenerated. Ball flight and shot physics are untouched.

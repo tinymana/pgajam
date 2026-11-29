@@ -1,4 +1,4 @@
-import { SURFACE, Terrain, distance, segmentDistance, type CourseData, type HoleData, type Point2, type Pond, type Tree } from "./course";
+import { SURFACE, Terrain, distance, pondNorm, segmentDistance, type CourseData, type HoleData, type Point2, type Pond, type Tree } from "./course";
 import { Rng } from "./rng";
 
 /**
@@ -163,7 +163,21 @@ export function buildCourse(spec: CourseSpec): CourseData {
     const near = (x: number, z: number): boolean => x > minX - reach && x < maxX + reach && z > minZ - reach && z < maxZ + reach;
     return { hole, tee, greenCenter, length, near, greenBase: smoothBase(greenCenter.x, greenCenter.z), teeBase: smoothBase(tee.x, tee.z) };
   });
-  const ponds: Pond[] = spec.ponds.map((p) => ({ ...p, level: smoothBase(p.x, p.z) - 0.5 }));
+  const ponds: Pond[] = spec.ponds.map((p, i) => {
+    // Each pond's bank wanders in and out of its ellipse: a two-lobed wave of up to 0.12 and a
+    // three-lobed wave of up to 0.08, so together they stay within the 0.2 that pondReach allows.
+    const rng = root.stream(`pond-${i}`);
+    const wave = (most: number): [number, number] => {
+      const a = rng.range(-1, 1);
+      const b = rng.range(-1, 1);
+      const size = Math.sqrt(a * a + b * b) || 1;
+      const strength = most * rng.range(0.55, 1);
+      return [(a / size) * strength, (b / size) * strength];
+    };
+    const [p2, q2] = wave(0.12);
+    const [p3, q3] = wave(0.08);
+    return { ...p, level: smoothBase(p.x, p.z) - 0.5, shape: [p2, q2, p3, q3] };
+  });
 
   /** How strongly a point belongs to some fairway, 0–1. */
   const fairwayWeight = (p: Point2): number => {
@@ -207,10 +221,15 @@ export function buildCourse(spec: CourseSpec): CourseData {
       }
     }
     for (const pond of ponds) {
-      const norm = ellipseNorm(x, z, pond.x, pond.z, pond.rx, pond.rz);
+      if (ellipseNorm(x, z, pond.x, pond.z, pond.rx, pond.rz) > 1.7) continue;
+      const norm = pondNorm(x, z, pond);
       if (norm < 1.6) {
-        const bed = pond.level - 0.2 - 1.0 * (1 - (norm < 1 ? norm * norm : 1));
+        // The bed meets the water's surface right at the bank, so where the water ends is where the hazard ends.
+        const bed = pond.level + 0.06 - 1.3 * (1 - (norm < 1 ? norm * norm : 1));
         h = bed + (h - bed) * smoothstep(1, 1.6, norm);
+        // On the downhill side the land would otherwise sit below the water. A low bank holds it in.
+        const rim = pond.level + 0.06;
+        if (norm >= 1 && h < rim) h += (rim - h) * (1 - smoothstep(1.25, 1.6, norm));
       }
     }
     return h;
@@ -236,7 +255,7 @@ export function buildCourse(spec: CourseSpec): CourseData {
       return SURFACE.OB;
     if (spec.uniformSurface !== undefined) return spec.uniformSurface;
     const p = { x, z };
-    for (const pond of ponds) if (ellipseNorm(x, z, pond.x, pond.z, pond.rx, pond.rz) < 1) return SURFACE.WATER;
+    for (const pond of ponds) if (pondNorm(x, z, pond) < 1) return SURFACE.WATER;
     for (const m of holesMeta) if (m.near(x, z)) for (const b of m.hole.bunkers) if (distance(p, b) < b.r) return SURFACE.SAND;
     let fringe = false;
     for (const m of holesMeta) {

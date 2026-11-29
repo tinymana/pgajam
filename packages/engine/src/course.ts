@@ -45,6 +45,35 @@ export interface Pond {
   readonly rz: number;
   /** Water surface height. */
   readonly level: number;
+  /**
+   * What makes the bank irregular rather than an ellipse: the strength of a two-lobed and a
+   * three-lobed wave around the pond, each as a pair of coefficients. See pondReach.
+   */
+  readonly shape: readonly [number, number, number, number];
+}
+
+/**
+ * How far the pond reaches in the direction (ux, uz) from its centre, as a share of its
+ * rx/rz ellipse: between 0.6 and 1, so a pond never spills outside the ellipse it was placed with.
+ * (ux, uz) must be a unit vector, measured in the ellipse's own proportions. Arithmetic only, so
+ * the bank is the same on every machine.
+ */
+export function pondReach(pond: Pond, ux: number, uz: number): number {
+  const [p2, q2, p3, q3] = pond.shape;
+  const c2 = ux * ux - uz * uz;
+  const s2 = 2 * ux * uz;
+  const c3 = ux * (4 * ux * ux - 3);
+  const s3 = uz * (3 - 4 * uz * uz);
+  return 0.8 + p2 * c2 + q2 * s2 + p3 * c3 + q3 * s3;
+}
+
+/** Where (x, z) is against the pond's bank: 0 at the centre, 1 on the bank, more outside. */
+export function pondNorm(x: number, z: number, pond: Pond): number {
+  const dx = (x - pond.x) / pond.rx;
+  const dz = (z - pond.z) / pond.rz;
+  const d = Math.sqrt(dx * dx + dz * dz);
+  if (d < 1e-9) return 0;
+  return d / pondReach(pond, dx / d, dz / d);
 }
 
 export interface Tree {

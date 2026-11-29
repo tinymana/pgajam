@@ -17,6 +17,8 @@ export {
   type HoleData,
   type Point2,
   type Pond,
+  pondNorm,
+  pondReach,
   type SurfaceId,
   type Tree,
 } from "./course";
