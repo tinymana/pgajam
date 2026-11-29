@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Golf bags:** a BAGS section in the locker with the studio's stand bag and tour staff bag. The bag stands on the ground behind the golfer, on the side away from the target.
+
 - **Trees stop the ball (engine, D-33).** Trees, shrubs, cacti and rocks were scenery only. Now:
   - A ball that flies into a **crown** (or rolls into a shrub) loses most of its speed and drops. How much depends on the plant: a dense cypress takes about three quarters, a palm about a third.
   - A ball that meets a **trunk, cactus or rock** comes back off it.

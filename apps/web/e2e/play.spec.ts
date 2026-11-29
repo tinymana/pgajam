@@ -80,6 +80,12 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   }
   const locker = (await state(page)).locker;
   expect(locker?.slot).toBe("chain");
+  // A bag beside him.
+  await page.keyboard.press("d");
+  expect((await state(page)).locker?.slot).toBe("bag");
+  await page.keyboard.press("s");
+  await shot(page, "03i-locker-bag", 3000);
+  await page.keyboard.press("a");
   // Studio models: a chain, a hat and a pair of shoes tried on.
   for (let i = 0; i < 3; i++) await page.keyboard.press("s");
   await shot(page, "03h-locker-chain", 3000);

@@ -12,7 +12,7 @@
 import patternList from "../assets/patterns/patterns.json";
 import { GEAR } from "./gear";
 
-export type Slot = "skin" | "hair" | "top" | "bottom" | "shoes" | "glove" | "ball" | "line" | "hat" | "eyewear" | "chain";
+export type Slot = "skin" | "hair" | "top" | "bottom" | "shoes" | "glove" | "ball" | "line" | "hat" | "eyewear" | "chain" | "bag";
 export const SLOTS: { id: Slot; label: string }[] = [
   { id: "top", label: "TOPS" },
   { id: "bottom", label: "BOTTOMS" },
@@ -20,6 +20,7 @@ export const SLOTS: { id: Slot; label: string }[] = [
   { id: "hat", label: "HATS" },
   { id: "eyewear", label: "SHADES" },
   { id: "chain", label: "CHAINS" },
+  { id: "bag", label: "BAGS" },
   { id: "glove", label: "GLOVE" },
   { id: "hair", label: "HAIR" },
   { id: "skin", label: "SKIN" },
@@ -168,6 +169,7 @@ ITEMS.push(
   { id: "hat-none", slot: "hat", name: "No hat", price: 0, swatch: ["#e69a77"] },
   { id: "eyewear-none", slot: "eyewear", name: "No shades", price: 0, swatch: ["#e69a77"] },
   { id: "chain-none", slot: "chain", name: "No chain", price: 0, swatch: ["#e69a77"] },
+  { id: "bag-none", slot: "bag", name: "No bag", price: 0, swatch: ["#3a7a2a"] },
   ...GEAR.map((gear): Item => ({ id: `${gear.slot}-${gear.key}`, slot: gear.slot, name: gear.name, price: gear.price, rarity: gear.rarity, swatch: [GEAR_SWATCH[gear.rarity]], gear: gear.key })),
 );
 
@@ -383,6 +385,7 @@ export const STARTER: Loadout = {
   hat: "hat-none",
   eyewear: "eyewear-none",
   chain: "chain-none",
+  bag: "bag-none",
 };
 
 export interface Locker {
@@ -441,7 +444,7 @@ export const ballColor = (loadout: Loadout): string => (BY_ID.get(loadout.ball)?
 /** The studio models a loadout wears, as keys into gear.ts. */
 export function wornGear(loadout: Loadout): string[] {
   const keys: string[] = [];
-  for (const slot of ["hat", "eyewear", "chain", "shoes"] as const) {
+  for (const slot of ["hat", "eyewear", "chain", "shoes", "bag"] as const) {
     const key = BY_ID.get(loadout[slot])?.gear;
     if (key) keys.push(key);
   }

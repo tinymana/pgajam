@@ -7,7 +7,7 @@
  */
 import type { Rarity } from "./locker";
 
-export type GearSlot = "hat" | "eyewear" | "chain" | "shoes";
+export type GearSlot = "hat" | "eyewear" | "chain" | "shoes" | "bag";
 
 export interface Gear {
   /** File name in assets/gear, without its extension. Also the item's id after the slot. */
@@ -76,6 +76,10 @@ const ALL: Gear[] = [
   chain("chaingolf", "Golf Pendant", "epic", 2000, 0.17),
   chain("chainteejam", "Tee Jam Pendant", "legendary", 3000, 0.16),
 
+  // Bags stand on the ground behind the golfer, on the side away from the target.
+  { key: "bagstand", slot: "bag", name: "Stand Bag", rarity: "common", price: 400, width: 0.86, at: [-0.55, 0, -1.25], yaw: 200 },
+  { key: "bagcart", slot: "bag", name: "Tour Staff Bag", rarity: "uncommon", price: 700, width: 0.51, at: [-0.55, 0, -1.25], yaw: 200 },
+
   shoe("shoegolf", "Tour Golf Shoes", "common", 300),
   shoe("shoeclassic", "Saddle Golf Shoes", "uncommon", 500),
   shoe("shoeadidas", "Shell-Toe Sneakers", "rare", 800, { fan: true }),
@@ -89,8 +93,8 @@ const ALL: Gear[] = [
 export const GEAR: Gear[] = ALL.filter((gear) => FAN_PACK || !gear.fan);
 const BY_KEY = new Map(GEAR.map((gear) => [gear.key, gear]));
 export const gearByKey = (key: string): Gear | undefined => BY_KEY.get(key);
-/** The bone each kind of gear rides on. Shoes ride on both feet. */
-export const GEAR_BONE: Record<GearSlot, string> = { hat: "Head", eyewear: "Head", chain: "Spine", shoes: "LeftFoot" };
+/** The bone each kind of gear rides on. Shoes ride on both feet; a bag rides on nothing and stands on the ground. */
+export const GEAR_BONE: Record<Exclude<GearSlot, "bag">, string> = { hat: "Head", eyewear: "Head", chain: "Spine", shoes: "LeftFoot" };
 
 /**
  * Hangs a chain on the body: the model is a flat loop standing upright, and its height is laid

@@ -218,6 +218,17 @@ export class GolferRig {
       // Shoes come as one model, worn on the left foot and mirrored onto the right.
       const sides = gear.slot === "shoes" ? [1, -1] : [1];
       const meshes = sides.map((side) => {
+        if (gear.slot === "bag") {
+          // A bag stands on the ground beside the golfer and does not move with the swing.
+          const mesh = new THREE.Mesh(geometry, material);
+          mesh.position.set(gear.at[0], gear.at[1], gear.at[2]);
+          mesh.rotation.set(0, (gear.yaw ?? 0) * DEG, 0);
+          mesh.scale.setScalar(gear.width);
+          mesh.visible = false;
+          mesh.frustumCulled = false;
+          this.group.add(mesh);
+          return mesh;
+        }
         const boneName = gear.slot === "shoes" ? (side === 1 ? "LeftFoot" : "RightFoot") : GEAR_BONE[gear.slot];
         const bone = this.bones[INDEX[boneName]!]!;
         const rest = REST[INDEX[boneName]!]!;

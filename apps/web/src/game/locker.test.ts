@@ -158,7 +158,7 @@ describe("patterns", () => {
 
 describe("gear", () => {
   it("every model has a locker item in its slot, and the three new slots can be emptied", () => {
-    for (const slot of ["hat", "eyewear", "chain"] as const) {
+    for (const slot of ["hat", "eyewear", "chain", "bag"] as const) {
       expect(itemById(`${slot}-none`)?.price).toBe(0);
       expect(itemsIn(slot).length).toBeGreaterThan(1);
     }
