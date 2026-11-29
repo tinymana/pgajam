@@ -979,8 +979,11 @@ export class Game {
     this.neededStale = false;
     this.neededAt = this.clock;
     const club = this.club;
-    const want = distance(this.ball, this.hole.pin);
-    const ctx: ShotContext = { ball: this.ball, pin: this.hole.pin, env: { airDensity: this.env.airDensity, windX: 0, windZ: 0 }, carryBonus: 0, seed: 0 };
+    // A putt is judged to finish a foot past the hole, the pace that holds its line and still drops.
+    // The trial putts are rolled with the cup out of the way, so they show how far the ball would go.
+    const want = distance(this.ball, this.hole.pin) + (club.putter ? FIRM_PUTT : 0);
+    const pin = club.putter ? { x: this.hole.pin.x + 1e6, z: this.hole.pin.z } : this.hole.pin;
+    const ctx: ShotContext = { ball: this.ball, pin, env: { airDensity: this.env.airDensity, windX: 0, windZ: 0 }, carryBonus: 0, seed: 0 };
     const reach = (power: number): number => {
       const input: ShotInput = { clubId: club.id, aimCdeg: this.aimCdeg, powerMil: Math.round(power * 1000), pathCdeg: 0, faceCdeg: 0, strikeMil: 1000, shotType: club.putter ? "putt" : "full" };
       const end = simulateShot(this.terrain, ctx, input).final;
@@ -1671,6 +1674,7 @@ export class Game {
     this.clock += dt;
     let glide = 4;
     this.view.cutWhenFar = (this.phase === "aim" && !this.flyover) || this.phase === "holeOut";
+    this.view.pinsShrinkOnly = this.phase === "flight";
 
     switch (this.phase) {
       case "intro":
@@ -2239,6 +2243,9 @@ export function pickFlightCam(result: ShotResult, putter: boolean, seed: number)
   if (onGreen && result.stats.toPin < 18) return "green";
   return roll % 2 === 0 ? "landing" : "side";
 }
+
+/** How far past the hole, in metres, the gauge's target pace would roll a putt that missed. */
+const FIRM_PUTT = 0.3;
 
 const LOCKER_KEY = "teejam:locker";
 

@@ -158,7 +158,8 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
   if (club.putter) {
     const power = input.powerMil < 0 ? 0 : input.powerMil > 1000 ? 1 : input.powerMil / 1000;
     const miss = 1 - input.strikeMil / 1000;
-    const heading = aim + (input.pathCdeg + tuning.impact.faceShare * input.faceCdeg) * CENTIDEGREE;
+    // A putting stroke is short and slow, so a swing error turns the ball far less than it would a full shot.
+    const heading = aim + (input.pathCdeg + tuning.impact.faceShare * input.faceCdeg) * tuning.impact.puttErrorShare * CENTIDEGREE;
     // Putting from off the green loses pace to the longer grass via rolling resistance, not here.
     const speed = g.putterMaxSpeed * power * (1 - 0.1 * miss * miss);
     rvx = speed * sin(heading);
@@ -350,7 +351,7 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
         if (f < 0) f = 0;
         else if (f > 1) f = 1;
         const miss = holeDistance(px + sx * f, pz + sz * f);
-        if (miss < g.cupRadius && nSpeed < g.cupMaxSpeed * (1 - 0.7 * (miss / g.cupRadius))) {
+        if (miss < g.cupRadius && nSpeed < g.cupMaxSpeed * (1 - 0.55 * (miss / g.cupRadius))) {
           t += dt;
           px = ctx.pin.x;
           pz = ctx.pin.z;

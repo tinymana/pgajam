@@ -75,3 +75,9 @@ These were needed to build the Phase 1 demo. Each is easy to change and none is 
 **Asked for by:** creative director ("maybe it's the shapes of it always being a circle").
 
 Ponds were ellipses in the engine, so drawing them any other shape would have put visible water where the ball is not in a hazard. The shape was changed in the engine instead (`pondReach`, `pondNorm`): arithmetic only, seeded per pond, never larger than the ellipse the generator placed. This changes generated courses, so `GENERATOR_VERSION` went from 2 to 3 and the golden hashes were regenerated. Ball flight and shot physics are untouched.
+
+## D-24 — Putting forgiveness (28 Nov 2026)
+
+**Asked for by:** creative director ("close putts are really tough to make, how can we fix?").
+
+Cause: a putt took the full path and face error of the swing, as a full shot does, so two degrees of wobble missed from four feet; the cup was close to true size; and the gauge's target was dying pace, so anything a touch under came up short. Changes, all visible tuning values in `tuning.ts`, none hidden or random: `puttErrorShare` 0.35, `cupRadius` 0.085 m, a gentler edge-speed rule, and a firm-pace target on the gauge. Full-shot physics are unchanged.

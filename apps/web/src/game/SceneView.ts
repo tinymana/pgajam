@@ -99,6 +99,8 @@ export class SceneView {
   private crowdClock = 0;
   /** When set, a camera move of more than 45 m cuts instead of gliding. */
   cutWhenFar = false;
+  /** Set while a shot is in flight: pins are not drawn any larger than they already are. */
+  pinsShrinkOnly = false;
 
   private readonly camTarget = new THREE.Vector3(300, 160, 700);
   private readonly lookTarget = new THREE.Vector3(300, 0, 350);
@@ -1254,7 +1256,10 @@ export class SceneView {
     // A true-size pin is a hair's width from the fairway. Up close it is life size; further off it
     // is drawn larger, the way the ball is, so the target can always be seen.
     for (const pin of this.pins) {
-      const scale = Math.min(5, Math.max(1, this.camera.position.distanceTo(pin.mesh.position) / 28));
+      let scale = Math.min(5, Math.max(1, this.camera.position.distanceTo(pin.mesh.position) / 28));
+      // While a shot is in the air the camera climbs and falls back with the ball. The pin must not
+      // grow because of that, so in flight it may only settle toward life size.
+      if (this.pinsShrinkOnly) scale = Math.min(scale, pin.mesh.scale.y / PIN_HEIGHT);
       pin.mesh.scale.setScalar(PIN_HEIGHT * scale);
       pin.mesh.position.y = pin.ground - PIN_HEIGHT * scale * 0.055;
     }

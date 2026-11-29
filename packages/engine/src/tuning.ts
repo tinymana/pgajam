@@ -25,6 +25,8 @@ export interface AeroTuning {
 export interface ImpactTuning {
   /** Share of the start direction set by the face (the rest by the path). */
   readonly faceShare: number;
+  /** How much of a swing's path and face error reaches a putt's starting line, 0 to 1. */
+  readonly puttErrorShare: number;
   /** Fraction of ball speed lost on the worst possible strike. */
   readonly mishitSpeedLoss: number;
   /**
@@ -119,14 +121,14 @@ export const TUNING: Tuning = {
     clMax: 0.2718,
     spinDecayTime: 49.4003,
   },
-  impact: { faceShare: 0.85, mishitSpeedLoss: 0.18, arcadeBallSpeedScale: 1, spinBiasSpin: 0.4, spinBiasLaunch: 0.14 },
+  impact: { puttErrorShare: 0.35, faceShare: 0.85, mishitSpeedLoss: 0.18, arcadeBallSpeedScale: 1, spinBiasSpin: 0.4, spinBiasLaunch: 0.14 },
   ground: {
     softness: 12,
     minBounceSpeed: 0.6,
     maxBounces: 10,
     stopSpeed: 0.04,
     maxRollTime: 45,
-    cupRadius: 0.06,
+    cupRadius: 0.085,
     cupMaxSpeed: 2.2,
     putterMaxSpeed: 7,
     landingRoll: 0.9,

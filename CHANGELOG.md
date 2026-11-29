@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Short putts are fairer (engine tuning, D-24).** A swing's path and face error now reaches a putt at 35% strength (it was 100%, the same as a full shot, so a slightly crooked stroke missed a four-footer). The cup captures from 8.5 cm (was 6 cm) and takes a firmer ball at its edge. The gauge's gold notch for putts now marks the pace that would finish a foot past the hole, not the pace that dies at the front lip. Golden hashes regenerated.
+- **Pin size in flight:** the pin no longer grows as the camera climbs with the ball; while a shot is in the air it can only settle toward life size.
+
 - **Pond plants:** the studio's cattails, reeds and water lilies. Cattails and reeds stand in clumps on each bank; lily pads float a little way out.
 
 - **Flight cameras:** a little under half of full shots now cut to a fixed camera instead of the chase view: one waiting down the hole looking back, one beside the pin on approaches that find the green, or a side-on pan. Putts and short shots are always chased. Presentation only.
