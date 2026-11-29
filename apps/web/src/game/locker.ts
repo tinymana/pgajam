@@ -634,7 +634,7 @@ export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8C
       // The base model's own grey layer reaches a little past where these garments end. Where a
       // top is worn, what is left of it becomes collar at the neck and bare skin on the arms.
       if (!paint && topColor && topTrim && !isSkin && r + g + b > 200) {
-        if (part === Part.Head && y < 1.56) paint = topItem?.tile !== undefined ? (printed(topItem.tile, Math.atan2(z + 0.028, x), y) ?? topColor) : topItem?.collar ? topTrim : topColor;
+        if (part === Part.Head && y < 1.56) paint = topItem?.tile !== undefined ? (printed(topItem.tile, Math.atan2(z + 0.028, x), y) ?? topColor) : topColor;
         else if (arm || part === Part.HandL || part === Part.HandR) {
           const bare = tone ?? BASE_SKIN;
           paint = [bare[0] * 1.02, bare[1] * 1.02, bare[2] * 1.02];

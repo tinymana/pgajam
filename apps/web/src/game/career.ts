@@ -152,19 +152,68 @@ export function attributes(c: CareerStats): Attributes {
   };
 }
 
-export function nickname(c: CareerStats): string {
-  if (c.holes < 3) return "THE ROOKIE";
+/** What a golfer is best at, which names them and gives them a small edge. */
+export type Strength = "power" | "accuracy" | "ballControl" | "recovery" | "putting" | "consistency" | "touch" | "vision";
+
+export interface Identity {
+  /** Null for a rookie, who has not played enough to have a strength. */
+  strength: Strength | null;
+  nickname: string;
+  /** The edge their strength gives them, as written on the card. Empty for a rookie. */
+  buff: string;
+}
+
+/**
+ * The edges, as numbers, so the game and the card cannot disagree. See DECISIONS D-32: unlike the
+ * attribute dots themselves, a golfer's leading strength does change play, by a small fixed amount.
+ */
+export const BUFF = {
+  /** The Bomber: extra carry on full shots, yards. */
+  powerYards: 5,
+  /** The Surgeon and Silk Hands: sweet spot this many times wider. */
+  sweet: 1.1,
+  /** The Flag Hunter: roll and spin put on in the air count for this much more. */
+  spin: 1.15,
+  /** The Escape Artist: sweet spot this many times wider from rough and sand. */
+  recoverySweet: 1.25,
+  /** The Closer and The Owl: the putting line reaches this much further (as a share of the way to the hole). */
+  line: 0.15,
+  /** The Metronome: the click meter's accuracy sweep runs at this share of its speed. */
+  meter: 0.9,
+};
+
+const IDENTITIES: Record<Strength, { nickname: string; buff: string }> = {
+  power: { nickname: "THE BOMBER", buff: `+${BUFF.powerYards} YDS CARRY` },
+  accuracy: { nickname: "THE SURGEON", buff: "+10% SWEET SPOT" },
+  ballControl: { nickname: "THE FLAG HUNTER", buff: "+15% ROLL AND SPIN" },
+  recovery: { nickname: "THE ESCAPE ARTIST", buff: "+25% SWEET SPOT FROM ROUGH AND SAND" },
+  putting: { nickname: "THE CLOSER", buff: "LONGER PUTTING LINE" },
+  consistency: { nickname: "THE METRONOME", buff: "10% SLOWER CLICK METER" },
+  touch: { nickname: "SILK HANDS", buff: "+10% SWEET SPOT" },
+  vision: { nickname: "THE OWL", buff: "LONGER PUTTING LINE" },
+};
+
+/**
+ * Who a golfer is: their best rating names them and gives them its edge. The six attribute dots
+ * are out of ten; Touch is out of ten and Vision out of five (counted double), so all eight can
+ * be compared. A tie goes to the one listed first. Needs three holes played.
+ */
+export function identity(c: CareerStats, touch: number, vision: number): Identity {
+  if (c.holes < 3) return { strength: null, nickname: "THE ROOKIE", buff: "" };
   const a = attributes(c);
-  const ranked: [string, number][] = [
-    ["THE BOMBER", a.power],
-    ["THE SURGEON", a.accuracy],
-    ["THE FLAG HUNTER", a.ballControl],
-    ["THE ESCAPE ARTIST", a.recovery],
-    ["THE CLOSER", a.putting],
-    ["THE METRONOME", a.consistency],
+  const ranked: [Strength, number][] = [
+    ["power", a.power],
+    ["accuracy", a.accuracy],
+    ["ballControl", a.ballControl],
+    ["recovery", a.recovery],
+    ["putting", a.putting],
+    ["consistency", a.consistency],
+    ["touch", touch],
+    ["vision", vision * 2],
   ];
-  ranked.sort((x, y) => y[1] - x[1]);
-  return ranked[0]?.[0] ?? "THE ROOKIE";
+  let best = ranked[0]!;
+  for (const entry of ranked) if (entry[1] > best[1]) best = entry;
+  return { strength: best[0], ...IDENTITIES[best[0]] };
 }
 
 const KEY = "arcade-golf-career-v1";

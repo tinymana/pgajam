@@ -321,6 +321,7 @@ function Card({ hud, game }: { hud: HudState; game: Game }) {
           {hud.photo ? <img className="career__photo" src={hud.photo} alt="" /> : <Portrait face={c.rounds === 0 ? "wink" : "smug"} />}
           <div className="career__name">{hud.initials}</div>
           <div className="career__nick">{hud.nickname}</div>
+          {hud.buff && <div className="career__buff">{hud.buff}</div>}
           <label className="career__upload">
             {hud.photo ? "CHANGE PHOTO" : "ADD YOUR PHOTO"}
             <input

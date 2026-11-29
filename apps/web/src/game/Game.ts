@@ -45,7 +45,7 @@ import {
   type Terrain,
 } from "@pgajam/engine";
 import { AudioKit } from "./audio";
-import { EMPTY_CAREER, attributes, formatIndex, handicapIndex, loadBoard, loadCareer, loadPhoto, nickname, roundDifferential, saveBoard, saveCareer, savePhoto, type Attributes, type BoardEntry, type CareerStats } from "./career";
+import { BUFF, EMPTY_CAREER, attributes, formatIndex, handicapIndex, identity, loadBoard, loadCareer, loadPhoto, roundDifferential, type Identity, saveBoard, saveCareer, savePhoto, type Attributes, type BoardEntry, type CareerStats } from "./career";
 import { pickLine, type LineKind } from "./lines";
 import { SceneView } from "./SceneView";
 import { Store } from "./store";
@@ -107,6 +107,8 @@ export interface HudState {
   error: string | null;
   initials: string;
   nickname: string;
+  /** The edge the golfer's leading strength gives them, as text. Empty for a rookie. */
+  buff: string;
   attributes: Attributes;
   career: CareerStats;
   /** Earned traits: Touch (sweet spot) and Vision (putting line). */
@@ -471,7 +473,7 @@ export class Game {
       menu = {
         id,
         title: "ARCADE PLAY",
-        subtitle: `${this.initials} · ${nickname(this.career)}`,
+        subtitle: `${this.initials} · ${this.who.nickname}`,
         index: 0,
         items: [
           { label: "QUICK PLAY", detail: "MANA SPRINGS · 3 HOLES" },
@@ -991,7 +993,9 @@ export class Game {
     const taps = Math.max(-3, Math.min(3, shot.airSpin + direction));
     if (taps === shot.airSpin) return;
     shot.airSpin = taps;
-    shot.input = { ...shot.input, landingSpinMil: Math.round((taps * 1000) / 3) };
+    // The Flag Hunter's roll and spin count for more.
+    const grip = this.who.strength === "ballControl" ? BUFF.spin : 1;
+    shot.input = { ...shot.input, landingSpinMil: Math.max(-1000, Math.min(1000, Math.round(((taps * 1000) / 3) * grip))) };
     shot.result = simulateShot(this.terrain, shot.ctx, shot.input);
     this.audio.spinTap(taps);
     this.dirty = true;
@@ -1038,7 +1042,7 @@ export class Game {
     // The trial putts are rolled with the cup out of the way, so they show how far the ball would go.
     const want = distance(this.ball, this.hole.pin) + (club.putter ? FIRM_PUTT : 0);
     const pin = club.putter ? { x: this.hole.pin.x + 1e6, z: this.hole.pin.z } : this.hole.pin;
-    const ctx: ShotContext = { ball: this.ball, pin, env: { airDensity: this.env.airDensity, windX: 0, windZ: 0 }, carryBonus: 0, seed: 0 };
+    const ctx: ShotContext = { ball: this.ball, pin, env: { airDensity: this.env.airDensity, windX: 0, windZ: 0 }, carryBonus: club.putter ? 0 : this.carryBonus, seed: 0 };
     const reach = (power: number): number => {
       const input: ShotInput = { clubId: club.id, aimCdeg: this.aimCdeg, powerMil: Math.round(power * 1000), pathCdeg: 0, faceCdeg: 0, strikeMil: 1000, shotType: club.putter ? "putt" : "full" };
       const end = simulateShot(this.terrain, ctx, input).final;
@@ -1067,7 +1071,7 @@ export class Game {
     const fz = -Math.cos(a);
     if (this.club.putter) {
       // How far the line reaches toward the hole is the golfer's Vision: all the way, and a little past, at the top level.
-      const reach = Math.min(30, Math.max(1.2, distance(this.ball, this.hole.pin) * 1.15 * visionShare(visionLevel(this.career.holes).level)));
+      const reach = Math.min(30, Math.max(1.2, distance(this.ball, this.hole.pin) * 1.15 * (visionShare(visionLevel(this.career.holes).level) + (this.who.strength === "putting" || this.who.strength === "vision" ? BUFF.line : 0))));
       this.preview = { x: this.ball.x + fx * reach, z: this.ball.z + fz * reach };
       this.previewPath = [];
       return;
@@ -1085,7 +1089,7 @@ export class Game {
     };
     const result = simulateShot(
       this.terrain,
-      { ball: this.ball, pin: this.hole.pin, env: { airDensity: this.env.airDensity, windX: 0, windZ: 0 }, carryBonus: this.fireActive ? momentumCarryBonus(this.momentum) : 0, seed: 0 },
+      { ball: this.ball, pin: this.hole.pin, env: { airDensity: this.env.airDensity, windX: 0, windZ: 0 }, carryBonus: this.carryBonus, seed: 0 },
       input,
     );
     const landing = result.events.find((e) => e.type === "land" || e.type === "water" || e.type === "ob");
@@ -1153,13 +1157,29 @@ export class Game {
     this.applyTouch();
   }
 
-  /** Sets how forgiving the swing is: the golfer's earned Touch, widened further while On Fire. */
+  /** Who the golfer is right now: their leading strength, nickname and edge. */
+  private get who(): Identity {
+    return identity(this.career, touchLevel(this.career.perfects).level, visionLevel(this.career.holes).level);
+  }
+
+  /** Extra carry on a full shot, in metres: On Fire, plus The Bomber's edge. */
+  private get carryBonus(): number {
+    return (this.fireActive ? momentumCarryBonus(this.momentum) : 0) + (this.who.strength === "power" ? BUFF.powerYards * 0.9144 : 0);
+  }
+
+  /** Sets how forgiving the swing is: the golfer's earned Touch, their leading strength's edge, and On Fire on top. */
   private applyTouch(): void {
     const touch = touchLevel(this.career.perfects).level;
-    const scale = momentumSweetScale(this.momentum) * touchSweet(touch);
+    const strength = this.who.strength;
+    let scale = momentumSweetScale(this.momentum) * touchSweet(touch);
+    if (strength === "accuracy" || strength === "touch") scale *= BUFF.sweet;
+    if (strength === "recovery" && this.terrain && this.hole) {
+      const lie = this.terrain.surface(this.ball.x, this.ball.z);
+      if (lie === SURFACE.ROUGH || lie === SURFACE.SAND) scale *= BUFF.recoverySweet;
+    }
     this.tracker.sweetScale = scale;
     this.meter.sweetScale = scale;
-    this.meter.speed = touchMeterSpeed(touch);
+    this.meter.speed = touchMeterSpeed(touch) * (strength === "consistency" ? BUFF.meter : 1);
   }
 
   /** Sand or water thrown across the screen when the ball finds a bunker or a pond. */
@@ -1188,7 +1208,7 @@ export class Game {
     this.clubIndex = CLUBS.indexOf(club);
     this.aimDeg = input.aimCdeg / 100;
     const seed = hashString(`${this.initials}:${this.roundNumber}:${this.holeIndex}:${this.holeState.strokes}`);
-    const carryBonus = this.fireActive ? momentumCarryBonus(this.momentum) : 0;
+    const carryBonus = this.carryBonus;
     // This shot uses the momentum it was struck with; the swing then moves momentum for the next one.
     if (!club.putter) this.shotMomentum(this.pendingMomentum);
     this.pendingMomentum = false;
@@ -1948,6 +1968,8 @@ export class Game {
   }
 
   private updateAim(dt: number): void {
+    // The lie can change what the golfer's edge is worth, so the swing's forgiveness is set afresh while aiming.
+    this.applyTouch();
     // A and D aim. The arrow keys aim too on the green, where there is no shot shape to set.
     const left = this.keys.has("a") || (this.club.putter && this.keys.has("ArrowLeft"));
     const right = this.keys.has("d") || (this.club.putter && this.keys.has("ArrowRight"));
@@ -2161,7 +2183,8 @@ export class Game {
       engineVersion: ENGINE_VERSION,
       error: this.error,
       initials: this.initials,
-      nickname: nickname(this.career),
+      nickname: this.who.nickname,
+      buff: this.who.buff,
       attributes: attributes(this.career),
       career: { ...this.career },
       touch: touchLevel(this.career.perfects),

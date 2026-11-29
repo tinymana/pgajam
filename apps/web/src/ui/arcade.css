@@ -614,3 +614,5 @@
 .locker__grid { padding: 8px 8px 8px 4px; }
 @media (prefers-reduced-motion: reduce) { .tile, .tile__bg { transition: none; } .tile:hover { transform: none; } }
 .tile__swatch { height: 64px; }
+.locker__grid { grid-auto-rows: max-content; }
+.career__buff { padding: 5px 12px; border-radius: 999px; background: rgba(125, 255, 176, 0.12); border: 1px solid rgba(125, 255, 176, 0.5); font: 800 clamp(8px, 0.8vw, 10.5px)/1.2 "Montserrat", system-ui, sans-serif; letter-spacing: 0.08em; color: #7dffb0; text-align: center; }

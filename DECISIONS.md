@@ -129,3 +129,11 @@ The models in question: seven team caps, six shoes, one pair of sunglasses and t
 How it is contained: every such model is flagged `fan: true` in `apps/web/src/game/gear.ts` and named neutrally in the game; building with `VITE_FAN_PACK=0` leaves all of them out; they are not used on the website or in its screenshots.
 
 **Must happen before any public release, paid or free:** build without the fan pack (or delete the flagged entries and their files in `assets/gear`), and take legal advice if any are to stay. Note that the GitHub Pages build and the repository are already reachable by anyone with the address.
+
+## D-32 — A golfer's leading strength changes play (29 Nov 2026)
+
+**Asked for by:** creative director ("players' leading attribute should give them a nickname and a buff… like Derby Owners Club").
+
+This departs from the brief's rule that attribute dots only describe and never change the physics, so it is recorded as his decision. The edges are small, fixed and listed in `career.ts` (`BUFF`), unit-tested, and shown to the player on the card. One of them, The Bomber's +5 yards, changes ball flight, through the same carry-bonus input On Fire uses; the engine itself is unchanged and shots remain replayable from their recorded inputs. The rest change input forgiveness or what is shown.
+
+**Open:** balance has not been play-tested (The Bomber's edge is the only one that moves the ball); and, as with traits (D-28), whether edges apply in ranked play.

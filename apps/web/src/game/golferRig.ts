@@ -14,12 +14,12 @@ import wedgeSkin from "../assets/golfer/club_wedge.jpg";
 import poseData from "../assets/golfer/poses.json";
 import skeletonData from "../assets/golfer/skeleton.json";
 import { PATTERN_COLUMNS, paintBody, wornGear, type Loadout, type PatternPixels } from "./locker";
-import { GEAR_BONE, gearByKey } from "./gear";
+import { GEAR_BONE, drapeChain, gearByKey } from "./gear";
 
 const GEAR_MESHES = import.meta.glob<string>("../assets/gear/*.bin", { eager: true, query: "?url", import: "default" });
 const GEAR_SKINS = import.meta.glob<string>("../assets/gear/*.jpg", { eager: true, import: "default" });
 /** With model shoes on, the bare feet are drawn this much smaller, about the ankle, so they sit inside the shoes. */
-const FOOT_IN_SHOE = 0.6;
+const FOOT_IN_SHOE = 0.72;
 
 /**
  * The studio's rigged golfer and clubs.
@@ -224,9 +224,14 @@ export class GolferRig {
         const mesh = new THREE.Mesh(geometry, material);
         // The foot bones are shrunk while shoes are on; the shoe rides on one, so it is sized back up to match.
         const undo = gear.slot === "shoes" ? 1 / FOOT_IN_SHOE : 1;
-        mesh.position.set((gear.at[0] * side - rest.x) * undo, (gear.at[1] - rest.y) * undo, (gear.at[2] - rest.z) * undo);
-        mesh.rotation.set((gear.pitch ?? 0) * DEG, (gear.yaw ?? 0) * DEG * side, 0, "XYZ");
-        mesh.scale.set(gear.width * side * undo, gear.width * undo, gear.width * undo);
+        if (gear.drape) {
+          // A draped chain's points are already in the body's rest space; it only needs carrying by its bone.
+          mesh.position.set(-rest.x, -rest.y, -rest.z);
+        } else {
+          mesh.position.set((gear.at[0] * side - rest.x) * undo, (gear.at[1] - rest.y) * undo, (gear.at[2] - rest.z) * undo);
+          mesh.rotation.set((gear.pitch ?? 0) * DEG, (gear.yaw ?? 0) * DEG * side, 0, "XYZ");
+          mesh.scale.set(gear.width * side * undo, gear.width * undo, gear.width * undo);
+        }
         mesh.visible = false;
         mesh.frustumCulled = false;
         bone.add(mesh);
@@ -235,6 +240,11 @@ export class GolferRig {
       this.gear.set(key, meshes);
       void loadStatic(url).then((loaded) => {
         geometry.copy(loaded);
+        if (gear.drape) {
+          const position = geometry.getAttribute("position");
+          geometry.setAttribute("position", new THREE.BufferAttribute(drapeChain(position.array, gear.width), 3));
+          geometry.computeVertexNormals();
+        }
         for (const mesh of meshes) mesh.visible = this.worn.includes(key);
       });
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_CAREER, formatIndex, handicapIndex, roundDifferential, type CareerStats } from "./career";
+import { BUFF, EMPTY_CAREER, formatIndex, handicapIndex, identity, roundDifferential, type CareerStats } from "./career";
 
 const withRounds = (differentials: number[]): CareerStats => ({ ...EMPTY_CAREER, holeScores: [], differentials });
 
@@ -36,5 +36,34 @@ describe("handicap index", () => {
     expect(formatIndex(-2.4)).toBe("+2.4");
     expect(formatIndex(0)).toBe("0.0");
     expect(formatIndex(null)).toBe("—");
+  });
+});
+
+describe("identity", () => {
+  const played = (extra: Partial<CareerStats>): CareerStats => ({ ...EMPTY_CAREER, holeScores: [0, 0, 0, 0, 0, 0], differentials: [], holes: 12, putts: 26, ...extra });
+
+  it("a golfer with fewer than three holes is a rookie with no edge", () => {
+    expect(identity({ ...EMPTY_CAREER, holes: 2 }, 10, 5)).toEqual({ strength: null, nickname: "THE ROOKIE", buff: "" });
+  });
+
+  it("a long hitter is The Bomber, with carry as the edge", () => {
+    const who = identity(played({ driveCount: 12, driveTotal: 12 * 300, longestDrive: 320 }), 1, 1);
+    expect(who.strength).toBe("power");
+    expect(who.nickname).toBe("THE BOMBER");
+    expect(who.buff).toContain(String(BUFF.powerYards));
+  });
+
+  it("training Vision past everything else makes The Owl", () => {
+    const flat = played({});
+    expect(identity(flat, 1, 5).nickname).toBe("THE OWL");
+    expect(identity(flat, 10, 1).nickname).toBe("SILK HANDS");
+  });
+
+  it("the name follows the leading strength as it changes", () => {
+    const hitter = played({ driveCount: 12, driveTotal: 12 * 300, longestDrive: 320 });
+    expect(identity(hitter, 1, 1).nickname).toBe("THE BOMBER");
+    // Vision at its top level (worth ten) ties the best a dot can be; a tie goes to the earlier strength.
+    expect(identity(hitter, 1, 5).nickname).toBe("THE BOMBER");
+    expect(identity(played({}), 1, 5).nickname).toBe("THE OWL");
   });
 });

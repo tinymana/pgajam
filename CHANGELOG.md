@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Your best rating names you and gives you an edge (D-32).** After three holes, the highest of a golfer's eight ratings sets their nickname and a small fixed edge, shown on the career card:
+  - Power: THE BOMBER, +5 yards carry on full shots.
+  - Accuracy: THE SURGEON, sweet spot 10% wider.
+  - Ball control: THE FLAG HUNTER, in-air roll and spin count 15% more.
+  - Recovery: THE ESCAPE ARTIST, sweet spot 25% wider from rough and sand.
+  - Putting: THE CLOSER, putting line reaches 15% further.
+  - Consistency: THE METRONOME, click meter sweep 10% slower.
+  - Touch: SILK HANDS, sweet spot 10% wider.
+  - Vision: THE OWL, putting line reaches 15% further.
+  The name and edge move when a different rating takes the lead. The gauge's target notch now also accounts for carry bonuses.
+- **Chains hang properly:** a chain is bent to run up the chest to the collar and back over the shoulders to the nape, instead of standing as a flat loop that sank into the chest.
+- **Shoes refitted:** slightly smaller, set a touch lower and turned to the foot's own angle; the foot inside is shrunk less, so the ankle is not thin.
+- **Locker:** the item grid scrolls instead of squashing its tiles when a section is full. Polo collars are back to a neat band.
+
 - **Hats, shades, chains and shoes as real models.** 37 of the studio's models are in the locker room in three new sections (HATS, SHADES, CHAINS) and in SHOES, priced by rarity. Each is fitted to the body and rides on a bone (head, chest, feet), so it moves with the swing. With model shoes on, the bare feet are drawn smaller so they sit inside the shoes. Each tile shows a picture of its model, and the camera comes in close on the part being dressed. `gear.ts` holds the fits; `tools/simplify_model.py` made the game-weight models (5,000 triangles each).
 - **Fan pack.** Fifteen of those models are likenesses of real teams' caps and real makers' shoes and sunglasses. They are in at the creative director's instruction for private play, under neutral names, flagged `fan` in `gear.ts`, and left out of any build made with `VITE_FAN_PACK=0`. See D-31.
 
