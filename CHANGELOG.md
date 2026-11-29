@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Putter:** the mallet head was turned back to front; its face now looks at the target.
+- **Sound:** the ball dropping into the cup is a hollow knock and rattle instead of the old beeps.
+
 - **Putting:** the distance tag now sits just above the cup instead of up where the flag would be.
 
 - **Water:** ponds are now shaded water: drifting ripples, more sky reflected at a distance and deeper colour up close, sun glints, lighter shallows and a foam line at the bank.

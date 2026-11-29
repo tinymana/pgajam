@@ -186,10 +186,16 @@ export class AudioKit {
     this.noise(0.7, 1800, 0.6, 0.45, 300);
     this.tone(240, 0.3, "sine", 0.2, 60);
   }
+  /** The ball dropping into the cup: a hollow knock on the liner, then a short rattle as it settles at the bottom. */
   cup(): void {
-    this.tone(420, 0.05, "square", 0.15);
-    this.tone(300, 0.05, "square", 0.15, undefined, 0.07);
-    this.tone(660, 0.18, "triangle", 0.2, undefined, 0.15);
+    const knocks = [0, 0.1, 0.17, 0.22, 0.255, 0.28];
+    knocks.forEach((delay, i) => {
+      const level = 0.5 * Math.pow(0.62, i);
+      // The click of ball on plastic, and the cup ringing underneath it.
+      this.noise(0.035, 2300 - i * 120, 2.5, level, 1500, delay, 0.002);
+      this.tone(640 - i * 28, 0.07, "sine", level * 0.7, 420, delay);
+      this.tone(205, 0.11, "sine", level * 0.55, 150, delay);
+    });
   }
   cheer(level: number): void {
     this.noise(1.6 + level, 1100, 0.5, 0.12 + 0.16 * level, 2000, 0, 0.25);

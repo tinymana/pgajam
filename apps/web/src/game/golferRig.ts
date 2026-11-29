@@ -452,22 +452,31 @@ function setLie(geometry: THREE.BufferGeometry, headAtTop: boolean, angle: numbe
   const inHead = (y: number): boolean => (headAtTop ? y > hosel : y < hosel);
   let shaftX = 0;
   let shaftCount = 0;
+  let shaftZ = 0;
   let headX = 0;
+  let headZ = 0;
   let headCount = 0;
   for (let i = 0; i < position.count; i++) {
     const y = position.getY(i);
     if (Math.abs(y - hosel) < 0.03) {
       shaftX += position.getX(i);
+      shaftZ += position.getZ(i);
       shaftCount += 1;
     }
     if (inHead(y)) {
       headX += position.getX(i);
+      headZ += position.getZ(i);
       headCount += 1;
     }
   }
   if (shaftCount === 0 || headCount === 0) return 1;
   shaftX /= shaftCount;
-  const toe = headX / headCount >= shaftX ? 1 : -1;
+  shaftZ /= shaftCount;
+  // A head that sits out to one side of the shaft (an iron) has an obvious toe. A centre-shafted
+  // head (a mallet putter) does not, so it is turned by its depth instead: its bulk trails behind
+  // the face, and the face must look at the target.
+  const offset = headX / headCount - shaftX;
+  const toe = Math.abs(offset) > 0.008 ? (offset >= 0 ? 1 : -1) : headZ / headCount >= shaftZ ? 1 : -1;
   // Tip the toe side further along the shaft (past its end), which is "down and flat" once the shaft leans.
   const turn = angle * toe * (headAtTop ? 1 : -1);
   const cos = Math.cos(turn);
