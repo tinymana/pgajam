@@ -308,7 +308,7 @@ describe("hazards and rules", () => {
 });
 
 describe("momentum", () => {
-  it("two perfect swings heat up, three catch fire for the next three swings", () => {
+  it("two perfect swings heat up, three catch fire, and the first miss puts it out", () => {
     let m = momentumAfterShot(NO_MOMENTUM, true);
     expect(momentumLevel(m)).toBe("none");
     m = momentumAfterShot(m, true);
@@ -317,8 +317,7 @@ describe("momentum", () => {
     expect(momentumLevel(m)).toBe("fire");
     expect(momentumCarryBonus(m)).toBeCloseTo(5 * YARD, 12);
     expect(momentumSweetScale(m)).toBeGreaterThan(1);
-    m = momentumAfterShot(m, false);
-    m = momentumAfterShot(m, false);
+    for (let i = 0; i < 5; i++) m = momentumAfterShot(m, true);
     expect(momentumLevel(m)).toBe("fire");
     m = momentumAfterShot(m, false);
     expect(momentumLevel(m)).toBe("none");
@@ -326,11 +325,11 @@ describe("momentum", () => {
     expect(momentumSweetScale(m)).toBe(1);
   });
 
-  it("a miss breaks the streak; three more perfects on fire re-light it", () => {
+  it("a miss breaks the streak, and a birdie-lit fire also ends on a miss", () => {
     let m = momentumAfterShot(momentumAfterShot(NO_MOMENTUM, true), false);
     expect(m.perfectStreak).toBe(0);
-    for (let i = 0; i < 6; i++) m = momentumAfterShot(m, true);
-    expect(m.fireShots).toBe(3);
+    m = momentumAfterShot(momentumAfterHole(NO_MOMENTUM, -2), false);
+    expect(momentumLevel(m)).not.toBe("fire");
   });
 
   it("a birdie heats up; two in a row or an eagle catch fire", () => {

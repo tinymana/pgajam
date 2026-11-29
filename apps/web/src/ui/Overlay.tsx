@@ -213,7 +213,7 @@ function Momentum({ hud }: { hud: HudState }) {
       <div className={`fire-badge${hud.boostOn ? "" : " fire-badge--off"}`}>
         <img src={fireBadge} alt="On fire" />
         <div className="fire-badge__note">
-          <span className="momentum__pips">{"●".repeat(hud.fireShots)}</span> BIG SWEET SPOT{hud.boostOn ? " · +5 YDS" : ""} · B
+          BIG SWEET SPOT{hud.boostOn ? " · +5 YDS" : ""} · MISS AND IT'S OUT
         </div>
       </div>
     );

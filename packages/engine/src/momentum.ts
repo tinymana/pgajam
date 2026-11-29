@@ -9,8 +9,8 @@ import { YARD } from "./units";
  *
  * - Two perfect full swings in a row: Heating Up. Three: On Fire.
  * - An eagle, or two birdies in a row, also lights the fire. One birdie heats up.
- * - On Fire lasts for the next FIRE_SHOTS full swings. Perfect swings while on
- *   fire keep counting, so three more re-light it.
+ * - On Fire lasts as long as every full swing is perfect. The first swing that
+ *   misses the sweet spot puts it out.
  * - Putts neither build nor use it up.
  *
  * On Fire has two effects, both passed into the shot explicitly and shown on
@@ -21,7 +21,7 @@ export type MomentumLevel = "none" | "heating" | "fire";
 export interface MomentumState {
   /** Perfect full swings in a row. */
   readonly perfectStreak: number;
-  /** Full swings left on fire. */
+  /** Above zero while On Fire. (Kept as a count for saved states; it no longer runs down.) */
   readonly fireShots: number;
   readonly birdieStreak: number;
   readonly coldStreak: number;
@@ -38,10 +38,10 @@ export const ON_FIRE_SWEET_SCALE = 2.4;
 
 /** Update after a full swing (not a putt). `perfect`: the swing landed in the accuracy sweet spot. */
 export function momentumAfterShot(state: MomentumState, perfect: boolean): MomentumState {
-  const perfectStreak = perfect ? state.perfectStreak + 1 : 0;
-  let fireShots = state.fireShots > 0 ? state.fireShots - 1 : 0;
-  if (perfect && perfectStreak % PERFECTS_TO_FIRE === 0) fireShots = FIRE_SHOTS;
-  return { ...state, perfectStreak, fireShots };
+  if (!perfect) return { ...state, perfectStreak: 0, fireShots: 0 };
+  const perfectStreak = state.perfectStreak + 1;
+  const lit = state.fireShots > 0 || perfectStreak >= PERFECTS_TO_FIRE;
+  return { ...state, perfectStreak, fireShots: lit ? FIRE_SHOTS : 0 };
 }
 
 /** Update after a hole. scoreToPar: −1 birdie, −2 eagle, +1 bogey… */
