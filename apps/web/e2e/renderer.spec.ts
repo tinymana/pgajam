@@ -9,7 +9,7 @@ for (const mode of ["default", "forceWebGL"] as const) {
   test(`game scene starts (${mode})`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto(mode === "forceWebGL" ? "/?debug=1&forceWebGL=1" : "/?debug=1");
+    await page.goto(mode === "forceWebGL" ? "/?debug=1&detail=low&forceWebGL=1" : "/?debug=1&detail=low");
     // If this machine's browser cannot create any graphics context at all, the
     // result says nothing about our renderer. Skip visibly rather than fail or pass.
     const hasGraphics = await page.evaluate(

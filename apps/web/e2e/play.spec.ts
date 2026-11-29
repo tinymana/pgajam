@@ -37,7 +37,7 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/");
+  await page.goto("/?detail=low");
   await waitPhase(page, ["title", "error"]);
   expect(await phase(page)).toBe("title");
   await shot(page, "01-title");
@@ -215,7 +215,7 @@ test("mystery courses generate and play in every biome", async ({ page, browserN
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/");
+  await page.goto("/?detail=low");
   await waitPhase(page, ["title"]);
 
   for (const biome of ["desert", "links", "parkland"] as const) {
@@ -260,4 +260,23 @@ test("mystery courses generate and play in every biome", async ({ page, browserN
     if (biome === "desert") await shot(page, "23-desert-green");
   }
   expect(errors).toEqual([]);
+});
+
+test("the first tee at full detail", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Runs once, in Chromium");
+  test.setTimeout(420_000);
+  mkdirSync(SHOTS, { recursive: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // Every other test runs with ?detail=low to keep software rendering quick. This one looks at what players get.
+  await page.goto("/");
+  await waitPhase(page, ["title"]);
+  await page.evaluate(() => window.__arcadeGolf!.generate("e2e-parkland", "parkland"));
+  await waitPhase(page, ["menu"]);
+  await page.evaluate(() => window.__arcadeGolf!.playCourse(9));
+  await waitPhase(page, ["intro", "aim"]);
+  await page.evaluate(() => window.__arcadeGolf!.settle());
+  await waitPhase(page, ["aim"]);
+  await shot(page, "30-full-detail-tee", 6000);
+  await page.keyboard.press("f");
+  await shot(page, "31-full-detail-flyover", 5000);
 });

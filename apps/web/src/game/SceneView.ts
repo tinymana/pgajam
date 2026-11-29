@@ -94,7 +94,7 @@ export class SceneView {
   /** Every pin on the course, with the height of the green under it. */
   private pins: { mesh: THREE.Mesh; ground: number; loaded: boolean }[] = [];
   /** One instanced mesh per kind of spectator. */
-  private crowdKinds: THREE.InstancedMesh[] = [];
+  private crowdKinds: { beat: number; meshes: THREE.InstancedMesh[]; places: { x: number; z: number; matrix: THREE.Matrix4 }[] }[] = [];
   private excitement = 0;
   private crowdClock = 0;
   /** When set, a camera move of more than 45 m cuts instead of gliding. */
@@ -208,6 +208,11 @@ export class SceneView {
     this.courseGroup = new THREE.Group();
     this.terrain = terrain;
     const c = terrain.course;
+    // Until a hole is being played, the first hole is where the detail goes.
+    const first = c.holes[0];
+    this.detailFocus = first ? [first.tee, ...first.centerline, first.pin] : [];
+    this.sceneryKinds = [];
+    this.crowdKinds = [];
     const width = (c.cols - 1) * c.cell;
     const depth = (c.rows - 1) * c.cell;
     this.center = { x: c.originX + width / 2, z: c.originZ + depth / 2 };
@@ -233,6 +238,7 @@ export class SceneView {
     this.buildScenery(look, g);
     this.buildClouds(look, g);
     this.buildCrowd(g);
+    this.setDetailFocus(this.detailFocus);
     this.buildPins(g);
     this.scene.add(g);
   }
@@ -382,22 +388,25 @@ export class SceneView {
       const texture = new THREE.TextureLoader().load(kind.skin);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.flipY = false;
-      const mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: texture }), mine.length);
-      mine.forEach((spot, i) => {
+      const material = new THREE.MeshLambertMaterial({ map: texture });
+      const meshes = kind.levels.map((url) => {
+        const mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), material, mine.length);
+        mesh.count = 0;
+        mesh.frustumCulled = false;
+        mesh.visible = false;
+        void loadPoseGeometry(url, 10000).then((geometry) => {
+          mesh.geometry = geometry;
+          mesh.visible = true;
+        });
+        group.add(mesh);
+        return mesh;
+      });
+      const places = mine.map((spot, i) => {
         const height = kind.height * (0.94 + ((i * 29) % 13) / 100);
         q.setFromAxisAngle(up, spot.turn + (((i * 17) % 11) - 5) * 0.03);
-        this.tmpMatrix.compose(new THREE.Vector3(spot.x, spot.y, spot.z), q, new THREE.Vector3(height, height, height));
-        mesh.setMatrixAt(i, this.tmpMatrix);
+        return { x: spot.x, z: spot.z, matrix: new THREE.Matrix4().compose(new THREE.Vector3(spot.x, spot.y, spot.z), q, new THREE.Vector3(height, height, height)) };
       });
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.frustumCulled = false;
-      mesh.visible = false;
-      void loadPoseGeometry(kind.mesh, 10000).then((geometry) => {
-        mesh.geometry = geometry;
-        mesh.visible = true;
-      });
-      this.crowdKinds.push(mesh);
-      group.add(mesh);
+      this.crowdKinds.push({ beat: v, meshes, places });
     });
   }
 
@@ -665,6 +674,59 @@ export class SceneView {
     }
   }
 
+  private sceneryKinds: { meshes: THREE.InstancedMesh[]; places: { x: number; z: number; matrices: THREE.Matrix4[]; tone: THREE.Color }[] }[] = [];
+  private detailFocus: { x: number; z: number }[] = [];
+
+  /**
+   * Says where the action is: the line of the hole being played. Scenery near that line is drawn
+   * from the studio's models at full detail, scenery further off from lighter copies of the same
+   * models, and the far distance from the lightest. One tree is always exactly one of the three.
+   */
+  setDetailFocus(line: { x: number; z: number }[]): void {
+    this.detailFocus = line;
+    const near = SceneView.detail === "low" ? -1 : 75;
+    const middle = SceneView.detail === "low" ? -1 : 230;
+    for (const kind of this.sceneryKinds) {
+      const counts = kind.meshes.map(() => 0);
+      for (const place of kind.places) {
+        let d = Infinity;
+        for (let i = 0; i + 1 < line.length; i++) d = Math.min(d, segmentGap(place.x, place.z, line[i]!, line[i + 1]!));
+        if (line.length === 1) d = Math.hypot(place.x - line[0]!.x, place.z - line[0]!.z);
+        const level = Math.min(kind.meshes.length - 1, d < near ? 0 : d < middle ? 1 : 2);
+        const mesh = kind.meshes[level]!;
+        for (const matrix of place.matrices) {
+          mesh.setMatrixAt(counts[level]!, matrix);
+          mesh.setColorAt(counts[level]!, place.tone);
+          counts[level]! += 1;
+        }
+      }
+      kind.meshes.forEach((mesh, level) => {
+        mesh.count = counts[level]!;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      });
+    }
+    // The gallery: the studio's models as supplied around the hole in play, lighter copies everywhere else.
+    const close = SceneView.detail === "low" ? -1 : 120;
+    for (const kind of this.crowdKinds) {
+      const counts = kind.meshes.map(() => 0);
+      for (const place of kind.places) {
+        let d = Infinity;
+        for (let i = 0; i + 1 < line.length; i++) d = Math.min(d, segmentGap(place.x, place.z, line[i]!, line[i + 1]!));
+        const level = Math.min(kind.meshes.length - 1, d < close ? 0 : 1);
+        kind.meshes[level]!.setMatrixAt(counts[level]!, place.matrix);
+        counts[level]! += 1;
+      }
+      kind.meshes.forEach((mesh, level) => {
+        mesh.count = counts[level]!;
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+    }
+  }
+
+  /** "high" draws nearby scenery at full detail; "low" uses the lightest models everywhere (for slow machines and tests). */
+  static detail: "high" | "low" = "high";
+
   /**
    * Life at the water's edge, from the studio's models: cattails and reeds stand in clumps along
    * each bank, and lily pads float a little way out. Where they go comes from the pond itself, so
@@ -745,51 +807,59 @@ export class SceneView {
       trees.length,
     );
     let shadowCount = 0;
+    this.sceneryKinds = [];
     look.scenery.forEach((kind, v) => {
       const mine = trees.filter((_, i) => i % look.scenery.length === v);
-      // Studio models (palm, sequoia) are loaded and textured; the rest are stand-ins built in code.
+      // Studio models are loaded and textured, at up to three levels of detail; the rest are stand-ins built in code.
       const model = SCENERY_MODELS[kind.shape];
-      let mesh: THREE.InstancedMesh;
+      const copies = model && kind.flat ? 2 : 1;
+      let meshes: THREE.InstancedMesh[];
       if (model) {
         const texture = new THREE.TextureLoader().load(model.skin);
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.flipY = false;
-        const made = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide }), mine.length * (kind.flat ? 2 : 1));
-        made.visible = false;
-        void loadPoseGeometry(model.mesh, 10000).then((geometry) => {
-          made.geometry = geometry;
-          made.visible = true;
+        texture.anisotropy = 4;
+        const material = new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide });
+        meshes = model.levels.map((url) => {
+          const made = new THREE.InstancedMesh(new THREE.BufferGeometry(), material, mine.length * copies);
+          made.visible = false;
+          made.count = 0;
+          void loadPoseGeometry(url, 10000).then((geometry) => {
+            made.geometry = geometry;
+            made.visible = true;
+          });
+          return made;
         });
-        mesh = made;
       } else {
-        mesh = new THREE.InstancedMesh(sceneryGeometry(kind.shape as SceneryShape), new THREE.MeshLambertMaterial({ vertexColors: true }), mine.length);
+        meshes = [new THREE.InstancedMesh(sceneryGeometry(kind.shape as SceneryShape), new THREE.MeshLambertMaterial({ vertexColors: true }), mine.length)];
+        meshes[0]!.count = 0;
       }
+      const places: { x: number; z: number; matrices: THREE.Matrix4[]; tone: THREE.Color }[] = [];
       mine.forEach((tree, i) => {
         const height = tree.height * kind.height;
         const ground = this.terrain.height(tree.x, tree.z);
         const wide = model ? height : height * (0.85 + ((i * 37) % 30) / 100);
         q.setFromAxisAngle(up, (i * 2.399) % (Math.PI * 2));
-        this.tmpMatrix.compose(new THREE.Vector3(tree.x, ground - 0.15, tree.z), q, new THREE.Vector3(wide, height, wide));
-        mesh.setMatrixAt(i, this.tmpMatrix);
+        const matrices = [new THREE.Matrix4().compose(new THREE.Vector3(tree.x, ground - 0.15, tree.z), q, new THREE.Vector3(wide, height, wide))];
         const tone = 0.82 + ((i * 53) % 36) / 100;
-        mesh.setColorAt(i, this.tmpColor.setRGB(tone, tone, tone * 0.96));
-        if (model && kind.flat) {
+        if (copies === 2) {
           // A second copy at right angles, so a thin model has body from every side.
           q.setFromAxisAngle(up, ((i * 2.399) % (Math.PI * 2)) + Math.PI / 2);
-          this.tmpMatrix.compose(new THREE.Vector3(tree.x, ground - 0.15, tree.z), q, new THREE.Vector3(wide, height, wide));
-          mesh.setMatrixAt(mine.length + i, this.tmpMatrix);
-          mesh.setColorAt(mine.length + i, this.tmpColor);
+          matrices.push(new THREE.Matrix4().compose(new THREE.Vector3(tree.x, ground - 0.15, tree.z), q, new THREE.Vector3(wide, height, wide)));
         }
+        places.push({ x: tree.x, z: tree.z, matrices, tone: new THREE.Color(tone, tone, tone * 0.96) });
         // The sun is to the west and a little south, so shadows fall east and north.
         const reach = wide * kind.shade;
         this.tmpMatrix.compose(new THREE.Vector3(tree.x + reach * 0.35, ground + 0.07, tree.z - reach * 0.2), q.identity(), new THREE.Vector3(reach, 1, reach * 0.8));
         shadows.setMatrixAt(shadowCount++, this.tmpMatrix);
       });
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.frustumCulled = false;
-      group.add(mesh);
+      for (const mesh of meshes) {
+        mesh.frustumCulled = false;
+        group.add(mesh);
+      }
+      this.sceneryKinds.push({ meshes, places });
     });
+    this.setDetailFocus(this.detailFocus);
     shadows.count = shadowCount;
     shadows.instanceMatrix.needsUpdate = true;
     shadows.frustumCulled = false;
@@ -1271,10 +1341,12 @@ export class SceneView {
       pin.mesh.position.y = pin.ground - PIN_HEIGHT * scale * 0.055;
     }
     // Excited fans jump, each kind on its own beat.
-    this.crowdKinds.forEach((mesh, i) => {
+    for (const kind of this.crowdKinds) {
+      const i = kind.beat;
       const hop = this.excitement > 0.05 ? Math.abs(Math.sin(this.crowdClock * (7 + (i % 4)) + i * 1.7)) : 0;
-      mesh.position.y = hop * 0.28 * Math.min(1, this.excitement);
-    });
+      for (const mesh of kind.meshes) mesh.position.y = hop * 0.28 * Math.min(1, this.excitement);
+    }
+
     if (this.splashAge < 1) {
       this.splashAge += dt * 1.4;
       const s = 0.5 + this.splashAge * 5;
@@ -1481,11 +1553,14 @@ const CROWD_SKINS = import.meta.glob<string>("../assets/crowd/*.jpg", { eager: t
 /** Height in metres of each kind of spectator; anyone not listed is an ordinary 1.76 m. */
 const CROWD_HEIGHTS: Record<string, number> = { sasquatch: 2.25, knight: 1.9, robot: 1.9, alien: 1.6, shrub: 1.5, furry: 1.8 };
 const ORDINARY = ["male", "athletic", "female", "heavy", "slim", "beach", "dj"];
+/** Each kind of spectator: name.bin is the studio's model as supplied, name.1.bin a much lighter copy for the distance. */
 const SPECTATORS = Object.keys(CROWD_MESHES)
   .sort()
+  .filter((path) => !path.endsWith(".1.bin"))
   .map((path) => {
     const name = path.slice(path.lastIndexOf("/") + 1, -4);
-    return { name, mesh: CROWD_MESHES[path]!, skin: CROWD_SKINS[path.replace(".bin", ".jpg")] ?? "", height: CROWD_HEIGHTS[name] ?? 1.76 };
+    const far = CROWD_MESHES[path.replace(".bin", ".1.bin")];
+    return { name, levels: far ? [CROWD_MESHES[path]!, far] : [CROWD_MESHES[path]!], skin: CROWD_SKINS[path.replace(".bin", ".jpg")] ?? "", height: CROWD_HEIGHTS[name] ?? 1.76 };
   });
 /** Who gets picked for each spot in the gallery: ordinary fans appear three times, the oddities once. */
 const CASTING = SPECTATORS.flatMap((kind, i) => (ORDINARY.includes(kind.name) ? [i, i, i] : [i]));
@@ -1501,9 +1576,27 @@ for (const path of Object.keys(BACKDROP_MESHES)) {
 const SCENERY_MESHES = import.meta.glob<string>("../assets/scenery/*.bin", { eager: true, query: "?url", import: "default" });
 const SCENERY_SKINS = import.meta.glob<string>("../assets/scenery/*.jpg", { eager: true, import: "default" });
 /** Studio scenery models by name (the file name in assets/scenery). */
-const SCENERY_MODELS: Record<string, { mesh: string; skin: string } | undefined> = {};
-for (const path of Object.keys(SCENERY_MESHES)) {
-  SCENERY_MODELS[path.slice(path.lastIndexOf("/") + 1, -4)] = { mesh: SCENERY_MESHES[path]!, skin: SCENERY_SKINS[path.replace(".bin", ".jpg")] ?? "" };
+/**
+ * `mesh` is the most detailed copy; `levels` lists every copy from most to least detailed
+ * (name.bin, name.1.bin, name.2.bin), all sharing one texture.
+ */
+const SCENERY_MODELS: Record<string, { mesh: string; skin: string; levels: string[] } | undefined> = {};
+for (const path of Object.keys(SCENERY_MESHES).sort()) {
+  const file = path.slice(path.lastIndexOf("/") + 1, -4);
+  const dot = file.indexOf(".");
+  const name = dot < 0 ? file : file.slice(0, dot);
+  const model = (SCENERY_MODELS[name] ??= { mesh: "", skin: SCENERY_SKINS[path.slice(0, path.lastIndexOf("/") + 1) + name + ".jpg"] ?? "", levels: [] });
+  model.levels[dot < 0 ? 0 : Number(file.slice(dot + 1))] = SCENERY_MESHES[path]!;
+  if (dot < 0) model.mesh = SCENERY_MESHES[path]!;
+}
+
+/** How far the point (x, z) is from the stretch of line between a and b. */
+function segmentGap(x: number, z: number, a: { x: number; z: number }, b: { x: number; z: number }): number {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len2 = dx * dx + dz * dz;
+  const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / len2)) : 0;
+  return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
 }
 
 type SceneryShape = "oak" | "pine" | "cactus" | "bush" | "rock";

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Sharper 3D models.** Trees, bushes and the gallery are no longer the blocky stand-ins of the studio's models.
+  - New tool `tools/simplify_model.py` reduces the studio's multi-million-triangle models by collapsing edges (meshoptimizer) and keeps their shape and texture; the old tool merged points by grid cell, which is what made foliage blocky and textures noisy. Textures are now 1024 px.
+  - Each tree and bush has three levels of detail (about 14,000 to 28,000 triangles for trees up close, 3,500 to 6,000 in the middle distance, the old light models far away). Each spectator has two: the studio's model as supplied (about 4,000 triangles) and the old 500-triangle copy.
+  - Which level is drawn depends on distance from the hole being played: scenery within 75 m of the hole's line is full detail, within 230 m middle detail; spectators within 120 m are full detail.
+  - `?detail=low` on the address draws the lightest models everywhere. The automated tests use it, with one test at full detail.
+
 - **Driver:** the head was turned back to front, like the putter was. Its face now looks at the target.
 
 - **Drop Sunday shop:** the locker room opens on this week's drop: twelve generated items (four tops, three bottoms, two pairs of shoes, a glove, a ball and an aim line) in one of twelve themes, with a legendary headline piece and a countdown. The drop is made from the week's number, so every player sees the same one; it changes every Sunday at 00:00 UTC. Drop items can only be bought during their week and stay in your wardrobe afterwards. Still cosmetic only, still saved on the device.

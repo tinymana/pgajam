@@ -357,6 +357,8 @@ export class Game {
   async init(): Promise<void> {
     try {
       this.terrain = demoCourse();
+      // ?detail=low draws the lightest models everywhere: for slow machines, and for the automated play-through.
+      if (new URLSearchParams(window.location.search).get("detail") === "low") SceneView.detail = "low";
       this.view = await SceneView.create(this.canvas, this.terrain, this.forceWebGL);
     } catch (error) {
       this.phase = "error";
@@ -838,6 +840,7 @@ export class Game {
     this.holeIndex = index;
     if (this.course) this.useTerrain(buildLoop(this.course, this.roundHoles[index]?.loop ?? 0));
     this.holeState = startHole(this.hole);
+    this.view.setDetailFocus([this.hole.tee, ...this.hole.centerline, this.hole.pin]);
     this.greenHitThisHole = false;
     this.holeRep = 0;
     const windRng = this.roundRng.stream(`wind-${index}`);
