@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Faster loading.** The build no longer packs every model and picture into the code as text. They are separate files that the browser fetches alongside and caches, so the code to download before the title screen drops from about 22 MB to 2.5 MB, and the whole game from about 19 MB to about 13 MB. Fonts and sound stay in the code. The hosted demo is now published as a set of files, which also lifts the size limit that had forced the tree textures down in quality; they are back up.
+
 - **Flagstick (engine).** The stick is now solid for every shot except a putt (when it is out). A ball that meets it, on the fly below its 2.1 m top or on the roll, comes off it with 30% of its speed straight back and 55% along, and is announced with a clank. A ball rolling into it usually drops. Values are in `tuning.ts` (`pinRadius`, `pinHeight`, `pinRestitution`, `pinKeep`). Golden hashes regenerated.
 - **Ball and tracer over water:** the water was drawn as a see-through surface, which is painted last and went over the ball and its tracer. It is now solid.
 
