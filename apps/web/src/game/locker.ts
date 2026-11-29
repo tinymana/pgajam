@@ -10,12 +10,16 @@
  */
 
 import patternList from "../assets/patterns/patterns.json";
+import { GEAR } from "./gear";
 
-export type Slot = "skin" | "hair" | "top" | "bottom" | "shoes" | "glove" | "ball" | "line";
+export type Slot = "skin" | "hair" | "top" | "bottom" | "shoes" | "glove" | "ball" | "line" | "hat" | "eyewear" | "chain";
 export const SLOTS: { id: Slot; label: string }[] = [
   { id: "top", label: "TOPS" },
   { id: "bottom", label: "BOTTOMS" },
   { id: "shoes", label: "SHOES" },
+  { id: "hat", label: "HATS" },
+  { id: "eyewear", label: "SHADES" },
+  { id: "chain", label: "CHAINS" },
   { id: "glove", label: "GLOVE" },
   { id: "hair", label: "HAIR" },
   { id: "skin", label: "SKIN" },
@@ -50,6 +54,8 @@ export interface Item {
   rarity?: Rarity;
   /** A studio pattern printed on the item: its place in the pattern atlas. */
   tile?: number;
+  /** A studio model worn on the body: its key in gear.ts. */
+  gear?: string;
 }
 export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
 
@@ -155,6 +161,15 @@ export const ITEMS: Item[] = [
   { id: "line-red", slot: "line", name: "Red Alert", price: 150, color: "#ff3a2e", swatch: ["#ff3a2e"] },
   { id: "line-custom", slot: "line", name: "Colour Wheel", price: 1000, custom: true, swatch: ["#ff3a2e", "#ffe14d", "#3af2ff", "#b44dff"] },
 ];
+
+// The studio's models: hats, shades, chains and shoes (gear.ts), each with a "nothing" to go back to.
+const GEAR_SWATCH: Record<Rarity, string> = { common: "#b9bfcc", uncommon: "#7dffb0", rare: "#5fb8ff", epic: "#c98bff", legendary: "#ffcf1f" };
+ITEMS.push(
+  { id: "hat-none", slot: "hat", name: "No hat", price: 0, swatch: ["#e69a77"] },
+  { id: "eyewear-none", slot: "eyewear", name: "No shades", price: 0, swatch: ["#e69a77"] },
+  { id: "chain-none", slot: "chain", name: "No chain", price: 0, swatch: ["#e69a77"] },
+  ...GEAR.map((gear): Item => ({ id: `${gear.slot}-${gear.key}`, slot: gear.slot, name: gear.name, price: gear.price, rarity: gear.rarity, swatch: [GEAR_SWATCH[gear.rarity]], gear: gear.key })),
+);
 
 const CATALOGUE = new Map(ITEMS.map((item) => [item.id, item]));
 
@@ -365,6 +380,9 @@ export const STARTER: Loadout = {
   glove: "glove-none",
   ball: "ball-white",
   line: "line-gold",
+  hat: "hat-none",
+  eyewear: "eyewear-none",
+  chain: "chain-none",
 };
 
 export interface Locker {
@@ -420,6 +438,16 @@ export function equip(locker: Locker, id: string): Locker {
 
 export const ballColor = (loadout: Loadout): string => (BY_ID.get(loadout.ball)?.tile === undefined ? (BY_ID.get(loadout.ball)?.color ?? "#ffffff") : "#ffffff");
 /** The pattern printed on the ball, as its place in the atlas, or null for a plain ball. */
+/** The studio models a loadout wears, as keys into gear.ts. */
+export function wornGear(loadout: Loadout): string[] {
+  const keys: string[] = [];
+  for (const slot of ["hat", "eyewear", "chain", "shoes"] as const) {
+    const key = BY_ID.get(loadout[slot])?.gear;
+    if (key) keys.push(key);
+  }
+  return keys;
+}
+
 export const ballTile = (loadout: Loadout): number | null => BY_ID.get(loadout.ball)?.tile ?? null;
 export function lineColor(loadout: Loadout, wheel: string): string {
   const item = BY_ID.get(loadout.line);

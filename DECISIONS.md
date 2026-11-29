@@ -119,3 +119,13 @@ An engine change to ball behaviour, so recorded here: the stick is a cylinder 5 
 ## D-30 — Patterns are bought once and worn anywhere (29 Nov 2026)
 
 The creative director supplied pattern packs "for the store for balls, camos, etc". Rather than list every pattern as a separate shirt, pair of shorts and ball (336 items), a pattern is one purchase that unlocks six ways to wear it. Prices by rarity: 250 / 500 / 900 / 1,600 / 3,000 rep. **Open:** whether the weekly drop should feature patterns (its generator is frozen for past weeks, see D-26, so that would start from a future week); pattern prices have not been play-tested against earn rates; "Graffiti" and "Toxic Waste" contain lettering and a hazard symbol, which is worth a second look before release.
+
+## D-31 — Fan pack: likenesses of real brands and teams (29 Nov 2026)
+
+**Decided by:** creative director, after I had left them out and said why. His reasons: the game is for him and his friends, nothing is being sold, and he will remove them if it goes public.
+
+The models in question: seven team caps, six shoes, one pair of sunglasses and the cheese wedge hat. They carry real logos and product designs. The master prompt asks for original assets only, so this is a recorded exception, not a change to that rule.
+
+How it is contained: every such model is flagged `fan: true` in `apps/web/src/game/gear.ts` and named neutrally in the game; building with `VITE_FAN_PACK=0` leaves all of them out; they are not used on the website or in its screenshots.
+
+**Must happen before any public release, paid or free:** build without the fan pack (or delete the flagged entries and their files in `assets/gear`), and take legal advice if any are to stay. Note that the GitHub Pages build and the repository are already reachable by anyone with the address.

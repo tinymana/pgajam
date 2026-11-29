@@ -13,7 +13,13 @@ import wedgeMesh from "../assets/golfer/club_wedge.bin?url";
 import wedgeSkin from "../assets/golfer/club_wedge.jpg";
 import poseData from "../assets/golfer/poses.json";
 import skeletonData from "../assets/golfer/skeleton.json";
-import { PATTERN_COLUMNS, paintBody, type Loadout, type PatternPixels } from "./locker";
+import { PATTERN_COLUMNS, paintBody, wornGear, type Loadout, type PatternPixels } from "./locker";
+import { GEAR_BONE, gearByKey } from "./gear";
+
+const GEAR_MESHES = import.meta.glob<string>("../assets/gear/*.bin", { eager: true, query: "?url", import: "default" });
+const GEAR_SKINS = import.meta.glob<string>("../assets/gear/*.jpg", { eager: true, import: "default" });
+/** With model shoes on, the bare feet are drawn this much smaller, about the ankle, so they sit inside the shoes. */
+const FOOT_IN_SHOE = 0.6;
 
 /**
  * The studio's rigged golfer and clubs.
@@ -191,8 +197,56 @@ export class GolferRig {
   private outfitKey = "";
   private paintSource: Promise<{ base: Uint8ClampedArray; regions: Uint8ClampedArray; size: number; half: number; patterns: PatternPixels }> | null = null;
 
-  /** Dresses the golfer: paints the loadout's clothes, hair and skin tone onto the body texture. */
+  private readonly gear = new Map<string, THREE.Mesh[]>();
+
+  /** Puts on the studio models the loadout calls for (hat, shades, chain, shoes) and takes off the rest. */
+  private wear(keys: string[]): void {
+    for (const [key, meshes] of this.gear) for (const mesh of meshes) mesh.visible = keys.includes(key);
+    let shod = false;
+    for (const key of keys) {
+      const gear = gearByKey(key);
+      if (!gear) continue;
+      if (gear.slot === "shoes") shod = true;
+      if (this.gear.has(key)) continue;
+      const url = GEAR_MESHES[`../assets/gear/${key}.bin`];
+      if (!url) continue;
+      const skin = new THREE.TextureLoader().load(GEAR_SKINS[`../assets/gear/${key}.jpg`] ?? "");
+      skin.colorSpace = THREE.SRGBColorSpace;
+      skin.flipY = false;
+      const material = new THREE.MeshLambertMaterial({ map: skin, side: THREE.DoubleSide });
+      const geometry = new THREE.BufferGeometry();
+      // Shoes come as one model, worn on the left foot and mirrored onto the right.
+      const sides = gear.slot === "shoes" ? [1, -1] : [1];
+      const meshes = sides.map((side) => {
+        const boneName = gear.slot === "shoes" ? (side === 1 ? "LeftFoot" : "RightFoot") : GEAR_BONE[gear.slot];
+        const bone = this.bones[INDEX[boneName]!]!;
+        const rest = REST[INDEX[boneName]!]!;
+        const mesh = new THREE.Mesh(geometry, material);
+        // The foot bones are shrunk while shoes are on; the shoe rides on one, so it is sized back up to match.
+        const undo = gear.slot === "shoes" ? 1 / FOOT_IN_SHOE : 1;
+        mesh.position.set((gear.at[0] * side - rest.x) * undo, (gear.at[1] - rest.y) * undo, (gear.at[2] - rest.z) * undo);
+        mesh.rotation.set((gear.pitch ?? 0) * DEG, (gear.yaw ?? 0) * DEG * side, 0, "XYZ");
+        mesh.scale.set(gear.width * side * undo, gear.width * undo, gear.width * undo);
+        mesh.visible = false;
+        mesh.frustumCulled = false;
+        bone.add(mesh);
+        return mesh;
+      });
+      this.gear.set(key, meshes);
+      void loadStatic(url).then((loaded) => {
+        geometry.copy(loaded);
+        for (const mesh of meshes) mesh.visible = this.worn.includes(key);
+      });
+    }
+    this.worn = keys;
+    const size = shod ? FOOT_IN_SHOE : 1;
+    for (const name of ["LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase"]) this.bones[INDEX[name]!]!.scale.setScalar(size);
+  }
+  private worn: string[] = [];
+
+  /** Dresses the golfer: paints the loadout's clothes, hair and skin tone onto the body texture, and puts on its models. */
   setOutfit(loadout: Loadout): void {
+    this.wear(wornGear(loadout));
     const key = [loadout.skin, loadout.hair, loadout.top, loadout.bottom, loadout.shoes, loadout.glove].join("|");
     if (key === this.outfitKey) return;
     this.outfitKey = key;

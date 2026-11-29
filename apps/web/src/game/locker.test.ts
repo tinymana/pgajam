@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DROP_SIZE, ITEMS, PATTERNS, PATTERN_COLUMNS, PATTERN_PRICE, SLOTS, STARTER, ballColor, ballTile, buy, dropFor, equip, itemById, itemsIn, newLocker, owns, paintBody, patternShop, repairLocker, wardrobe, weekEnds, weekOf } from "./locker";
+import { DROP_SIZE, ITEMS, PATTERNS, PATTERN_COLUMNS, PATTERN_PRICE, SLOTS, STARTER, ballColor, ballTile, buy, dropFor, equip, itemById, itemsIn, newLocker, owns, paintBody, patternShop, repairLocker, wardrobe, weekEnds, weekOf, wornGear } from "./locker";
 
 describe("locker", () => {
   it("has a free item in every slot, and unique ids", () => {
@@ -153,5 +153,30 @@ describe("patterns", () => {
     const painted = paintBody(base, 2, regions, 1, { ...STARTER, top: "pat-1-top" }, { data, width, tile });
     expect(painted[1]).toBeGreaterThan(painted[0]! + 100);
     expect(painted[1]).toBeGreaterThan(painted[2]! + 100);
+  });
+});
+
+describe("gear", () => {
+  it("every model has a locker item in its slot, and the three new slots can be emptied", () => {
+    for (const slot of ["hat", "eyewear", "chain"] as const) {
+      expect(itemById(`${slot}-none`)?.price).toBe(0);
+      expect(itemsIn(slot).length).toBeGreaterThan(1);
+    }
+    expect(itemsIn("shoes").some((item) => item.gear !== undefined)).toBe(true);
+    expect(newLocker().equipped.hat).toBe("hat-none");
+  });
+
+  it("an older save without the new slots is given empty ones", () => {
+    const old = { owned: [], equipped: { top: "top-white-polo" }, lineColor: "#b44dff" };
+    const locker = repairLocker(old);
+    expect(locker.equipped.hat).toBe("hat-none");
+    expect(locker.equipped.chain).toBe("chain-none");
+    expect(locker.equipped.top).toBe("top-white-polo");
+  });
+
+  it("what is worn is reported as model keys, one per slot at most", () => {
+    const locker = equip(equip({ ...newLocker(), owned: [...newLocker().owned, "hat-cap", "shoes-shoegolf"] }, "hat-cap"), "shoes-shoegolf");
+    expect(wornGear(locker.equipped).sort()).toEqual(["cap", "shoegolf"]);
+    expect(wornGear(STARTER)).toEqual([]);
   });
 });

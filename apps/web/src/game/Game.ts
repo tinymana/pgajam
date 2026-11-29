@@ -67,7 +67,7 @@ export type LockerTab = Slot | "drop" | "patterns";
 export interface LockerHud {
   slot: LockerTab;
   slots: { id: LockerTab; label: string }[];
-  items: { id: string; name: string; price: number; owned: boolean; equipped: boolean; swatch: string[]; rarity: Rarity | null; kind: string; tile: number | null }[];
+  items: { id: string; name: string; price: number; owned: boolean; equipped: boolean; swatch: string[]; rarity: Rarity | null; kind: string; tile: number | null; gear: string | null }[];
   /** This week's drop: its name and how long it has left. Shown on the drop's tab. */
   drop: { name: string; left: string } | null;
   index: number;
@@ -738,6 +738,7 @@ export class Game {
         equipped: !shop && this.locker.equipped[entry.slot] === entry.id,
         swatch: entry.swatch,
         tile: entry.tile ?? null,
+        gear: entry.gear ?? null,
         rarity: entry.rarity ?? null,
         kind: shop ? "" : (SLOTS.find((slot) => slot.id === entry.slot)?.label ?? ""),
       })),
@@ -1785,7 +1786,12 @@ export class Game {
           const rx = dz;
           const rz = -dx;
           const tee = this.terrain.course.holes[0]?.tee;
-          if (this.lockerSlot === "ball" && tee) {
+          const part = this.lockerSlot === "hat" || this.lockerSlot === "eyewear" ? 1.62 : this.lockerSlot === "chain" ? 1.3 : this.lockerSlot === "shoes" ? 0.12 : null;
+          if (part !== null) {
+            // Hats, shades, chains and shoes: come in close on the part of him that wears them.
+            const near = this.lockerSlot === "shoes" ? 1.5 : 1.7;
+            this.view.setCamera(focus.x + dx * near + rx * 0.42, focus.y + part + 0.12, focus.z + dz * near + rz * 0.42, focus.x + rx * 0.42, focus.y + part, focus.z + rz * 0.42, true);
+          } else if (this.lockerSlot === "ball" && tee) {
             // Choosing a ball: come right down to it on the tee.
             const ground = this.terrain.height(tee.x, tee.z);
             this.view.setCamera(tee.x + dx * 0.55 + rx * 0.16, ground + 0.2, tee.z + dz * 0.55 + rz * 0.16, tee.x + rx * 0.16, ground + 0.03, tee.z + rz * 0.16, true);

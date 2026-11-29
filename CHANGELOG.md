@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Hats, shades, chains and shoes as real models.** 37 of the studio's models are in the locker room in three new sections (HATS, SHADES, CHAINS) and in SHOES, priced by rarity. Each is fitted to the body and rides on a bone (head, chest, feet), so it moves with the swing. With model shoes on, the bare feet are drawn smaller so they sit inside the shoes. Each tile shows a picture of its model, and the camera comes in close on the part being dressed. `gear.ts` holds the fits; `tools/simplify_model.py` made the game-weight models (5,000 triangles each).
+- **Fan pack.** Fifteen of those models are likenesses of real teams' caps and real makers' shoes and sunglasses. They are in at the creative director's instruction for private play, under neutral names, flagged `fan` in `gear.ts`, and left out of any build made with `VITE_FAN_PACK=0`. See D-31.
+
 - **Grip:** the right hand now takes the club a hand's width below the left, down the shaft. Both hands used to be placed side by side at the same spot, which read as crossed wrists.
 - **Ball size:** the ball still draws larger in the air so it can be followed, but it now eases down to size over the last eight metres of height instead of shrinking as it lands, and the difference is smaller.
 - **Ice Cold badge:** two holes over par in a row now shows a proper badge where the On Fire badge sits, and it takes priority over the perfect-swing counter that used to hide it.

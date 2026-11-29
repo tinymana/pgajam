@@ -79,8 +79,22 @@ test("a full round can be played, start to finish", async ({ page, browserName }
     await page.keyboard.press("d");
   }
   const locker = (await state(page)).locker;
-  expect(locker?.slot).toBe("skin");
+  expect(locker?.slot).toBe("chain");
+  // Studio models: a chain, a hat and a pair of shoes tried on.
+  for (let i = 0; i < 3; i++) await page.keyboard.press("s");
+  await shot(page, "03h-locker-chain", 3000);
   await page.keyboard.press("a");
+  await page.keyboard.press("a");
+  expect((await state(page)).locker?.slot).toBe("hat");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("s");
+  await shot(page, "03f-locker-hat", 3000);
+  await page.keyboard.press("a");
+  expect((await state(page)).locker?.slot).toBe("shoes");
+  for (let i = 0; i < 7; i++) await page.keyboard.press("s");
+  await shot(page, "03g-locker-shoes", 3000);
+  await page.keyboard.press("a");
+  await page.keyboard.press("a");
+  expect((await state(page)).locker?.slot).toBe("top");
   await shot(page, "03d-locker-dressed", 2500);
   await page.keyboard.press("Escape");
   await waitPhase(page, ["menu"]);
