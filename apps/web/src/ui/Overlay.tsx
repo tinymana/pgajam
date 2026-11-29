@@ -342,6 +342,7 @@ const CONTROLS: [string, string][] = [
   ["C", "RE-AIM"],
   ["M", "SOUND"],
   ["N", "NEXT TRACK"],
+  ["Z ON THE GREEN", "ZOOM TO THE HOLE"],
   ["H", "HIDE THIS"],
 ];
 

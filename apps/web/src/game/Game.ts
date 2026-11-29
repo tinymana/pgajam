@@ -265,6 +265,8 @@ export class Game {
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
   private golfer3d = true;
+  /** Putting: the camera is at the hole, looking back along the putt (Z switches). */
+  private holeZoom = false;
   /** How long an aim key has been held, for easing the turn rate. */
   private aimHeld = 0;
   private screenFx: "sand" | "water" | null = null;
@@ -1347,6 +1349,10 @@ export class Game {
           this.help = !this.help;
           this.audio.blip();
           this.dirty = true;
+        } else if (key === "z" && this.club.putter) {
+          this.holeZoom = !this.holeZoom;
+          this.audio.blip();
+          this.dirty = true;
         } else if (key === "n") {
           this.say(`♪ ${this.audio.nextTrack()}`, "neutral", false);
           this.dirty = true;
@@ -1568,6 +1574,18 @@ export class Game {
     const fx = Math.sin(a);
     const fz = -Math.cos(a);
     // The camera sits on the open side of the ball: the golfer's back is never to it, whichever hand he plays.
+    if (this.holeZoom && this.club.putter) {
+      // From just past the hole, low, looking back down the line: the last few feet and their break.
+      const pin = this.hole.pin;
+      const ball = this.ball;
+      const d = Math.hypot(pin.x - ball.x, pin.z - ball.z) || 1;
+      const ux = (pin.x - ball.x) / d;
+      const uz = (pin.z - ball.z) / d;
+      const ground = this.terrain.height(pin.x, pin.z);
+      this.view.setCamera(pin.x + ux * 3.2, ground + 1.7, pin.z + uz * 3.2, pin.x - ux * Math.min(4, d * 0.5), ground, pin.z - uz * Math.min(4, d * 0.5), snap);
+      return;
+    }
+    if (!this.club.putter) this.holeZoom = false;
     const open = this.leftHanded ? -1 : 1;
     const rx = Math.cos(a) * open;
     const rz = Math.sin(a) * open;

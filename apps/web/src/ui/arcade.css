@@ -499,3 +499,18 @@
 @keyframes fx-fling { 0% { opacity: 0; transform: translate(0, 0) scale(0.4); } 12% { opacity: 1; } 55% { opacity: 1; transform: translate(calc(var(--x) * 1vw), calc(var(--y) * -1vh)) scale(1.2); } 100% { opacity: 0; transform: translate(calc(var(--x) * 1.15vw), calc(var(--y) * -0.55vh)) scale(1); } }
 @keyframes fx-wash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .screenfx i { animation-duration: 0.01s; } }
+
+/* Course screen spacing: the photograph keeps its own shape and there is room between it and the buttons. */
+.course { align-items: center; gap: clamp(18px, 2.6vw, 40px); width: min(92vw, 1240px); grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.course__photo { width: 100%; height: auto; }
+.course__plays { gap: clamp(8px, 1.5vh, 14px); }
+.course__play { padding: clamp(9px, 1.5vh, 15px) 18px; }
+.screen--menu .smallprint { margin-top: clamp(14px, 3vh, 30px); }
+
+/* Other menus: roomier pills with a gold marker on the chosen one, on a soft glass plinth. */
+.menu { padding: clamp(14px, 2.4vh, 26px) clamp(16px, 2.2vw, 30px); border-radius: 26px; background: rgba(10, 12, 34, 0.55); border: 1px solid rgba(255, 210, 26, 0.35); box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); }
+.menu__item { position: relative; padding-left: 46px; text-align: left; }
+.menu__item::before { content: "▶"; position: absolute; left: 20px; top: 50%; transform: translateY(-50%) scale(0.7); opacity: 0.25; font-size: 0.8em; transition: opacity 0.12s, transform 0.12s; }
+.menu__item--on::before { opacity: 1; transform: translateY(-50%) scale(1); color: var(--gold); }
+.screen--menu .headline { margin-bottom: 0.1em; text-shadow: none; filter: var(--cut) drop-shadow(0 0 26px rgba(255, 170, 0, 0.45)); }
+.menu__subtitle { margin-bottom: clamp(10px, 2vh, 20px); letter-spacing: 0.08em; }

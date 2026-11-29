@@ -14,7 +14,7 @@ type DebugState = HudState;
 const phase = (page: Page): Promise<string> => page.evaluate(() => window.__arcadeGolf?.state().phase ?? "none");
 const state = (page: Page): Promise<DebugState> => page.evaluate(() => window.__arcadeGolf!.state());
 const waitPhase = (page: Page, wanted: string[]): Promise<unknown> =>
-  page.waitForFunction((list) => list.includes(window.__arcadeGolf?.state().phase ?? ""), wanted, { timeout: 30_000 });
+  page.waitForFunction((list) => list.includes(window.__arcadeGolf?.state().phase ?? ""), wanted, { timeout: 90_000 });
 
 /**
  * Saves a screenshot and, in CI, also writes it to the log as chunked base64

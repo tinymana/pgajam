@@ -20,7 +20,7 @@ import { DEGREE, YARD } from "./units";
  * Generation is deterministic: the same seed, biome and generator version
  * always produce the same course, on any machine.
  */
-export const GENERATOR_VERSION = "1";
+export const GENERATOR_VERSION = "2";
 
 export type BiomeId = "parkland" | "links" | "desert";
 
@@ -267,13 +267,15 @@ function designHole(rng: Rng, biome: Biome, path: Point2[], par: number): HoleSp
   const rz = rng.range(biome.greenRadius[0], biome.greenRadius[1]);
   const pinAngle = rng.range(0, 360) * DEGREE;
   const pinRadius = rng.range(0.15, 0.5) * Math.min(rx, rz);
-  const tiered = rng.next() < 0.35;
+  const tiered = rng.next() < 0.5;
+  // Every green tilts: between about 1% and 3% overall, never dead flat, so there is always a break to read.
+  const tilt = (): number => (rng.next() < 0.5 ? -1 : 1) * rng.range(0.007, 0.02);
   const tierBearing = rng.range(0, 360) * DEGREE;
   const green: GreenSpec = {
     rx,
     rz,
-    slopeX: rng.range(-0.02, 0.02),
-    slopeZ: rng.range(-0.02, 0.02),
+    slopeX: tilt(),
+    slopeZ: tilt(),
     pinDX: sin(pinAngle) * pinRadius,
     pinDZ: -cos(pinAngle) * pinRadius,
     ...(tiered ? { tierHeight: rng.range(0.18, 0.3), tierDirX: sin(tierBearing), tierDirZ: -cos(tierBearing) } : {}),

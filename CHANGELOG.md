@@ -56,6 +56,9 @@
 - **GitHub Pages:** a hand-run workflow (`.github/workflows/pages.yml`) publishes the built game, music included.
 - **Aiming:** a tap nudges the line a fraction of a degree; holding eases up to a sweep; Shift stays slow.
 - **First cut:** a four-metre band of the studio's semi-rough texture wherever rough borders fairway, so the fairway no longer meets the rough at a hard edge. Looks only; it plays as rough.
+- **Generated greens always break:** every generated green tilts between about 1% and 3% (none are flat now) and half are tiered. Generator version 2: saved courses from version 1 produce new layouts.
+- **Zoom to the hole:** Z while putting moves the camera to the hole, looking back down the line.
+- **Menus:** course screen spacing fixed; the other menus sit on a glass plinth with a marker on the chosen item.
 - **Tee Jam:** the game is renamed; new title art from the studio.
 - **Momentum (D-20):** three perfect full swings in a row ignite On Fire for the next three full swings; two heat up. On Fire widens the accuracy sweet spot on both swing methods and keeps the +5 yd carry. One birdie heats up; two in a row or an eagle ignite.
 - **Gold UI pack:** the studio's frames for the score, hole, wind, club and distance plates, the shot result banner and the power meter; PERFECT! and WHOOPS! stamps after a swing.
