@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Earned traits: Touch and Vision (D-28).** Approved by the creative director as a change to how the swing feels for a new golfer; shot physics are unchanged.
+  - **Touch** is earned by perfect swings (levels at 0, 10, 25, 45, 70, 100, 140, 190, 250, 320). It sets the sweet spot's width: 70% of standard at level 1, standard at level 6, 115% at level 10. At low levels the click meter's accuracy sweep also runs faster: 20% at level 1, easing to standard at level 6. On Fire still multiplies on top.
+  - **Vision** is earned by holes played (levels at 0, 5, 12, 24, 40). It sets how far the putting aim line reaches toward the hole: 40% at level 1, all the way at level 5.
+  - Both show on the career card with progress to the next level. A level-up is announced and pays 50 rep.
+  - Golfers saved before this have no perfect-swing count, so they start at Touch 1; Vision uses holes already played.
+
 - **Career card and profile.** The player card is now a career card: handicap index, attribute dots and fifteen stats (rounds, best round, holes in one, albatrosses, eagles, birdies, pars, bogeys, doubles or worse, greens in regulation, fairways, putts per hole, long drive, long putt, rep).
   - **Handicap index:** each finished round gives a differential (strokes over par scaled to eighteen holes, eased by 1.5 strokes per step of course difficulty above 3). The index is the average of the best two in every five of the last twenty rounds, at 96%. It needs three rounds. Better than scratch shows as "+".
   - **Profile photo:** a player can add their own picture. It is cropped square, shrunk to 256 px and kept on the device only; nothing is uploaded anywhere.

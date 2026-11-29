@@ -297,6 +297,29 @@ function Card({ hud, game }: { hud: HudState; game: Game }) {
             <b>{hud.handicap}</b>
             {hud.handicap === "—" && <i>PLAY {Math.max(1, 3 - c.rounds)} MORE ROUND{3 - c.rounds === 1 ? "" : "S"} TO GET ONE</i>}
           </div>
+          <div className="career__traits">
+            {(
+              [
+                ["TOUCH", hud.touch, "PERFECT SWINGS", "Sweet spot size"],
+                ["VISION", hud.vision, "HOLES PLAYED", "Putting line length"],
+              ] as const
+            ).map(([name, trait, unit, gives]) => (
+              <div key={name} className="trait">
+                <div className="trait__head">
+                  <b>{name}</b>
+                  <span>
+                    LEVEL {trait.level} <i>/ {trait.max}</i>
+                  </span>
+                </div>
+                <div className="trait__bar">
+                  <div style={{ width: `${(trait.level / trait.max) * 100}%` }} />
+                </div>
+                <small>
+                  {gives.toUpperCase()} · {trait.next === null ? "MAXED OUT" : `${trait.have} / ${trait.next} ${unit} TO LEVEL ${trait.level + 1}`}
+                </small>
+              </div>
+            ))}
+          </div>
           <Dots attributes={hud.attributes} />
           <div className="career__stats">
             {stats.map(([label, value]) => (

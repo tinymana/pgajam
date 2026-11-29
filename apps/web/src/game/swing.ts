@@ -148,6 +148,8 @@ const SWEET = 0.07;
 export class ClickMeter {
   /** Widens the sweet spot; above 1 while On Fire. */
   sweetScale = 1;
+  /** How fast the accuracy sweep runs against the standard; above 1 for a golfer still earning their Touch. */
+  speed = 1;
   stage: "idle" | "power" | "accuracy" = "idle";
   power = 0;
   accuracy = 0;
@@ -193,7 +195,7 @@ export class ClickMeter {
       const phase = (this.t / 1.25) % 2;
       this.power = phase < 1 ? phase : 2 - phase;
     } else {
-      const phase = (this.t / 0.85) % 2;
+      const phase = ((this.t * this.speed) / 0.85) % 2;
       this.accuracy = (phase < 1 ? phase : 2 - phase) * 2 - 1;
     }
   }

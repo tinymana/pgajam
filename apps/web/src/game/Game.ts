@@ -54,6 +54,7 @@ import { loadVault, saveVault, type VaultEntry } from "./vault";
 
 import { SLOTS, ballColor, buy, dropFor, equip, lineColor, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
 
+import { touchLevel, touchMeterSpeed, touchSweet, visionLevel, visionShare, type TraitLevel } from "./traits";
 export type Phase = "loading" | "title" | "initials" | "card" | "menu" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
 
 export type MenuId = "title" | "lobby" | "biome" | "course" | "vault";
@@ -108,6 +109,9 @@ export interface HudState {
   nickname: string;
   attributes: Attributes;
   career: CareerStats;
+  /** Earned traits: Touch (sweet spot) and Vision (putting line). */
+  touch: TraitLevel;
+  vision: TraitLevel;
   /** The golfer's handicap index as written on the card, or a dash before it is established. */
   handicap: string;
   /** The golfer's own profile picture (a data address), if they have added one. */
@@ -761,6 +765,7 @@ export class Game {
     while (this.initials.length < 3) this.initials += "A";
     this.career = loadCareer(this.initials);
     this.photo = loadPhoto(this.initials);
+    this.applyTouch();
     this.audio.select();
     this.menu = null;
     this.phase = "card";
@@ -1049,7 +1054,8 @@ export class Game {
     const fx = Math.sin(a);
     const fz = -Math.cos(a);
     if (this.club.putter) {
-      const reach = Math.min(30, Math.max(2, distance(this.ball, this.hole.pin) * 1.15));
+      // How far the line reaches toward the hole is the golfer's Vision: all the way, and a little past, at the top level.
+      const reach = Math.min(30, Math.max(1.2, distance(this.ball, this.hole.pin) * 1.15 * visionShare(visionLevel(this.career.holes).level)));
       this.preview = { x: this.ball.x + fx * reach, z: this.ball.z + fz * reach };
       this.previewPath = [];
       return;
@@ -1088,7 +1094,18 @@ export class Game {
       this.stamp = perfect ? "perfect" : outcome.strikeMil < 700 || Math.abs(outcome.faceCdeg) > 450 ? "whoops" : null;
       this.stampUntil = this.clock + 1.3;
       this.pendingMomentum = perfect;
-      if (perfect) this.award(5, "PERFECT");
+      if (perfect) {
+        this.award(5, "PERFECT");
+        const before = touchLevel(this.career.perfects).level;
+        this.career.perfects += 1;
+        const now = touchLevel(this.career.perfects).level;
+        if (now > before) {
+          this.say(`TOUCH LEVEL ${now}! BIGGER SWEET SPOT`, "good", false);
+          this.audio.fanfare(1);
+          this.award(50, `TOUCH ${now}`);
+        }
+        saveCareer(this.initials, this.career);
+      }
     }
     this.fireInput({
       clubId: this.club.id,
@@ -1121,9 +1138,16 @@ export class Game {
     } else if (level === "none" && was === "fire") {
       this.say(pickLine("extinguished"), "ice");
     }
-    const scale = momentumSweetScale(this.momentum);
+    this.applyTouch();
+  }
+
+  /** Sets how forgiving the swing is: the golfer's earned Touch, widened further while On Fire. */
+  private applyTouch(): void {
+    const touch = touchLevel(this.career.perfects).level;
+    const scale = momentumSweetScale(this.momentum) * touchSweet(touch);
     this.tracker.sweetScale = scale;
     this.meter.sweetScale = scale;
+    this.meter.speed = touchMeterSpeed(touch);
   }
 
   /** Sand or water thrown across the screen when the ball finds a bunker or a pond. */
@@ -1283,7 +1307,12 @@ export class Game {
     const toPar = strokes - hole.par;
     const c = this.career;
     this.scores[this.holeIndex] = strokes;
+    const visionBefore = visionLevel(c.holes).level;
     c.holes += 1;
+    if (visionLevel(c.holes).level > visionBefore) {
+      this.say(`VISION LEVEL ${visionLevel(c.holes).level}! LONGER PUTTING LINE`, "good", false);
+      this.award(50, `VISION ${visionLevel(c.holes).level}`);
+    }
     c.totalToPar += toPar;
     if (strokes === 1) c.holesInOne += 1;
     if (toPar <= -3) c.albatrosses += 1;
@@ -2105,6 +2134,8 @@ export class Game {
       nickname: nickname(this.career),
       attributes: attributes(this.career),
       career: { ...this.career },
+      touch: touchLevel(this.career.perfects),
+      vision: visionLevel(this.career.holes),
       handicap: formatIndex(handicapIndex(this.career)),
       photo: this.photo,
       courseName: this.course?.name ?? this.terrain?.course.name ?? "",
@@ -2210,6 +2241,7 @@ export class Game {
       if (this.initials.length < 3) this.initials = "TMS";
       this.career = loadCareer(this.initials);
     this.photo = loadPhoto(this.initials);
+    this.applyTouch();
       const steps = generateCourseSteps(seed, biome);
       for (;;) {
         const next = steps.next();
@@ -2257,7 +2289,7 @@ export class Game {
     },
     setMomentum: (birdies: number): void => {
       this.momentum = { perfectStreak: birdies, fireShots: birdies >= 3 ? 3 : 0, birdieStreak: 0, coldStreak: 0 };
-      this.tracker.sweetScale = this.meter.sweetScale = momentumSweetScale(this.momentum);
+      this.applyTouch();
       this.view.setFire(this.fireActive);
       this.previewDirty = true;
       this.publish();

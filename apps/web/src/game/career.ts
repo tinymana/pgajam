@@ -30,6 +30,8 @@ export interface CareerStats {
   doubles: number;
   /** Longest putt holed, in feet. */
   longestPutt: number;
+  /** Perfect swings, ever. They earn the Touch trait (traits.ts). */
+  perfects: number;
   holeScores: number[]; // score to par per hole, most recent last
   /** One number per finished round, most recent last, at most twenty: see roundDifferential. */
   differentials: number[];
@@ -57,6 +59,7 @@ export const EMPTY_CAREER: CareerStats = {
   bogeys: 0,
   doubles: 0,
   longestPutt: 0,
+  perfects: 0,
   holeScores: [],
   differentials: [],
 };

@@ -101,3 +101,11 @@ Follows D-21 (handicap index is the overall ranking; golf stats sit beside it; p
 
 - **Index formula** (in `career.ts`, unit-tested): differential = strokes over par × 18 ÷ holes played − 1.5 × (course difficulty − 3); index = mean of the best 40% of the last 20 differentials × 0.96; three rounds needed. This borrows the shape of the World Handicap System but is not it: there are no course or slope ratings, and three-hole rounds are scaled up, which makes short rounds swingy. **Open:** whether short rounds should count less, and a proper course rating from the generator's test golfers.
 - **Photo:** stored as a 256 px JPEG in the browser's storage, per set of initials. It never leaves the device in this version. When accounts arrive, uploaded pictures of people will need moderation and a way to report and remove them before they are shown to other players.
+
+## D-28 — Earned traits change input forgiveness, not physics (29 Nov 2026)
+
+**Approved by:** creative director (chose "Earned touch + vision" from three options, with the numbers shown).
+
+The brief says attribute dots describe play and never change the physics. That still holds: the same swing input always produces the same shot. What traits change is the input side (how wide the sweet spot is, how fast the click meter sweeps) and what the game shows (putting line length), the same kind of lever On Fire already pulls. Values are in `apps/web/src/game/traits.ts` and unit-tested.
+
+**For multiplayer:** two players with different Touch are not on equal terms at the controls. Decide before ranked play whether traits apply there, or whether ranked uses the standard (level 6) feel for everyone.
