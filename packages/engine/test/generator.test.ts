@@ -80,7 +80,8 @@ describe("course generation", () => {
     expect(JSON.stringify(again)).toBe(JSON.stringify(courses.parkland));
     const other = generateCourse("test-parkland-2", "parkland");
     expect(JSON.stringify(other.loops[0]!.spec.holes)).not.toBe(JSON.stringify(courses.parkland.loops[0]!.spec.holes));
-  });
+    // Two whole courses are generated here, which takes several seconds on a slow machine.
+  }, 30_000);
 
   it("biomes play differently", () => {
     const parkland = buildLoop(courses.parkland, 0);

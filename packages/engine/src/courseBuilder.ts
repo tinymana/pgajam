@@ -221,7 +221,7 @@ export function buildCourse(spec: CourseSpec): CourseData {
       }
     }
     for (const pond of ponds) {
-      if (ellipseNorm(x, z, pond.x, pond.z, pond.rx, pond.rz) > 1.7) continue;
+      if (Math.abs(x - pond.x) > pond.rx * 1.7 || Math.abs(z - pond.z) > pond.rz * 1.7) continue;
       const norm = pondNorm(x, z, pond);
       if (norm < 1.6) {
         // The bed meets the water's surface right at the bank, so where the water ends is where the hazard ends.
@@ -255,7 +255,11 @@ export function buildCourse(spec: CourseSpec): CourseData {
       return SURFACE.OB;
     if (spec.uniformSurface !== undefined) return spec.uniformSurface;
     const p = { x, z };
-    for (const pond of ponds) if (pondNorm(x, z, pond) < 1) return SURFACE.WATER;
+    for (const pond of ponds) {
+      // A pond never reaches outside its ellipse's box, so most points skip the exact test.
+      if (Math.abs(x - pond.x) > pond.rx || Math.abs(z - pond.z) > pond.rz) continue;
+      if (pondNorm(x, z, pond) < 1) return SURFACE.WATER;
+    }
     for (const m of holesMeta) if (m.near(x, z)) for (const b of m.hole.bunkers) if (distance(p, b) < b.r) return SURFACE.SAND;
     let fringe = false;
     for (const m of holesMeta) {
