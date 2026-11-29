@@ -684,7 +684,8 @@ export class Game {
     if (!owns(this.locker.owned, item.id)) {
       const result = buy(this.locker, this.rep, item.id, weekOf(Date.now()));
       if (!result.ok) {
-        this.say(`NEED ${(result.short ?? 0).toLocaleString()} MORE REP`, "bad", false);
+        // The button already says how much is missing; a banner across the locker only gets in the way.
+        this.audio.blip();
         return;
       }
       this.locker = result.locker;

@@ -598,7 +598,8 @@ export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8C
             if (onSleeve && along > sleeve - 0.12 - 0.04 * Math.sin(around * 11)) paint = topSecond;
           }
           if (topItem.tile !== undefined) paint = printed(topItem.tile, around, y) ?? topColor;
-          if (topItem.collar && onTorso && y > NECKLINE - 0.008 && Math.abs(x) < 0.1) paint = topTrim;
+          // The collar is a band close round the neck, not the whole top of the chest.
+          if (topItem.collar && onTorso && y > NECKLINE - 0.008 && x * x + (z + 0.02) * (z + 0.02) < 0.085 * 0.085) paint = topTrim;
           if (onSleeve && sleeve > 0 && along > sleeve - 0.035) paint = topTrim;
         }
       }
