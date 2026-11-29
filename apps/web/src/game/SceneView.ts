@@ -452,15 +452,22 @@ export class SceneView {
       textureNode(groundTile(ground.tile), uvNode().mul(width / ground.metres)).rgb.mul(colorNode(new THREE.Color(ground.tint)));
     const weights = textureNode(map, uvNode());
     const semiWeight = textureNode(firstCut, uvNode()).r;
-    const sandWeight = weights.r.add(weights.g).add(weights.b).add(semiWeight).oneMinus().clamp();
+    const sandSoft = weights.r.add(weights.g).add(weights.b).add(semiWeight).oneMinus().clamp();
+    // The map blends every surface into the next across a metre. That suits grass growing into
+    // longer grass, but a green and a bunker are cut: their edges are drawn crisp, along the line
+    // where the map is half one and half the other, and the grasses share what is left.
+    const greenWeight = smoothstep(0.42, 0.58, weights.b);
+    const sandWeight = smoothstep(0.42, 0.58, sandSoft).mul(greenWeight.oneMinus());
+    const grass = weights.r.add(weights.g).add(semiWeight).max(0.001);
+    const share = greenWeight.add(sandWeight).oneMinus().clamp().div(grass);
     const mottle = textureNode(grainTexture(), uvNode().mul(width / 47)).g.mul(0.24).add(0.88);
     const material = new THREE.MeshLambertNodeMaterial();
     material.colorNode = vec4(
       layer(look.ground.rough)
-        .mul(weights.r)
-        .add(layer(look.ground.fairway).mul(weights.g))
-        .add(layer(look.ground.green).mul(weights.b))
-        .add(layer(look.ground.semi).mul(semiWeight))
+        .mul(weights.r.mul(share))
+        .add(layer(look.ground.fairway).mul(weights.g.mul(share)))
+        .add(layer(look.ground.green).mul(greenWeight))
+        .add(layer(look.ground.semi).mul(semiWeight.mul(share)))
         .add(layer(look.ground.sand).mul(sandWeight))
         .mul(weights.a.mul(2))
         .mul(mottle),
