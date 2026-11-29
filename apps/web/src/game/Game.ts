@@ -1735,7 +1735,7 @@ export class Game {
     this.view.update(dt, glide);
     this.view.render();
     // The distance tag rides above the flag, so it has to follow the pin across the screen.
-    const tag = this.phase === "aim" && !this.flyover && this.hole ? this.view.pinScreen(this.hole.pin.x, this.hole.pin.z) : null;
+    const tag = this.phase === "aim" && !this.flyover && this.hole ? this.view.pinScreen(this.hole.pin.x, this.hole.pin.z, this.club.putter) : null;
     const tagX = tag ? Math.round(Math.min(94, Math.max(6, tag.x * 100)) * 5) / 5 : -1;
     const tagY = tag ? Math.round(Math.min(90, Math.max(15, tag.y * 100)) * 5) / 5 : -1;
     if (tagX !== this.pinTagX || tagY !== this.pinTagY) {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Putting:** the distance tag now sits just above the cup instead of up where the flag would be.
+
 - **Water:** ponds are now shaded water: drifting ripples, more sky reflected at a distance and deeper colour up close, sun glints, lighter shallows and a foam line at the bank.
 
 - **Locker room (create-a-golfer, first version):** reached from Arcade Play. Tops, bottoms, shoes, glove, hair, skin tone, ball colour and aim-line colour, 66 items in all. Free starter items in every section; the rest are bought with rep. The highlighted item is tried on the golfer live. The aim line's Colour Wheel item unlocks any colour. Saved on the device. Cosmetic only.

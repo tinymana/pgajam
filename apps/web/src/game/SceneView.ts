@@ -879,10 +879,10 @@ export class SceneView {
   }
 
   /**
-   * Where the top of the pin at (x, z) appears on screen, as fractions of the width and height
+   * Where the top of the pin at (x, z) (or, with `atCup`, a point just above its cup) appears on screen, as fractions of the width and height
    * from the top-left corner; null when it is behind the camera.
    */
-  pinScreen(x: number, z: number): { x: number; y: number } | null {
+  pinScreen(x: number, z: number, atCup = false): { x: number; y: number } | null {
     let best: { mesh: THREE.Mesh; ground: number; loaded: boolean } | undefined;
     let bestDistance = Infinity;
     for (const pin of this.pins) {
@@ -893,7 +893,8 @@ export class SceneView {
       }
     }
     if (!best) return null;
-    const p = this.tmpVec.set(best.mesh.position.x, best.mesh.position.y + best.mesh.scale.y, best.mesh.position.z).project(this.camera);
+    // With the flag out for a putt there is nothing to clear, so the tag sits just above the cup.
+    const p = this.tmpVec.set(best.mesh.position.x, best.mesh.position.y + (atCup ? 0.3 : best.mesh.scale.y), best.mesh.position.z).project(this.camera);
     if (p.z > 1 || p.z < -1) return null;
     return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
   }
