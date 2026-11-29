@@ -1923,6 +1923,8 @@ export class Game {
       } else if (event.type === "holed") {
         this.audio.cup();
         shot.ballHidden = true;
+        // The ball's trail goes with it, or its last bead is left sitting on the lip like a ball that never dropped.
+        this.view.clearTrail();
       }
     }
     if (shot.pendingLaunchLine && shot.time > 0.7) {

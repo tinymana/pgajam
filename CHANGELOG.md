@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Holing out:** the ball now vanishes into the cup. The last bead of its trail used to be left on the lip, looking like a ball that had not dropped.
+
 - **Heartbeat moments:** the music fades to a tenth of its usual level while the heartbeat plays, and fades back afterwards.
 
 - **Crisp green and bunker edges:** greens and bunkers are now drawn with a sharp cut edge instead of blending into the fringe across a metre. Fairway into first cut into rough stays soft.
