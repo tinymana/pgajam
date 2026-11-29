@@ -1,4 +1,5 @@
 import * as THREE from "three/webgpu";
+import { clamp, dot, float, texture as textureNode, triplanarTexture, vec3 } from "three/tsl";
 import bodyMeshUrl from "../assets/golfer/body.bin?url";
 import bodySkin from "../assets/golfer/body.jpg";
 import bodyRegions from "../assets/golfer/body_regions.png";
@@ -28,6 +29,43 @@ const GEAR_SKINS: Record<string, string> = {
 };
 /** A gear file's address, wherever it lives. */
 const gearFile = (files: Record<string, string>, key: string, extension: string): string | undefined => files[`../assets/gear/${key}.${extension}`] ?? files[`../assets/fanpack/${key}.${extension}`];
+
+/** How big one repeat of a pattern printed on a model is, in metres (the same as on the clothes). */
+const PRINT_SIZE = 0.26;
+const printTiles = new Map<number, THREE.Texture>();
+/** One pattern cut out of the atlas as a texture that repeats. */
+function printTile(tile: number): THREE.Texture {
+  const known = printTiles.get(tile);
+  if (known) return known;
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.MirroredRepeatWrapping;
+  texture.wrapT = THREE.MirroredRepeatWrapping;
+  const image = new Image();
+  image.onload = () => {
+    const side = image.naturalWidth / PATTERN_COLUMNS;
+    canvas.getContext("2d")?.drawImage(image, (tile % PATTERN_COLUMNS) * side, Math.floor(tile / PATTERN_COLUMNS) * side, side, side, 0, 0, 256, 256);
+    texture.needsUpdate = true;
+  };
+  image.src = patternAtlas;
+  printTiles.set(tile, texture);
+  return texture;
+}
+
+/**
+ * A model printed with a pattern. The pattern is laid on from three sides, so it runs evenly over
+ * the model whatever its own unwrapping; the model's own texture is kept only as light and dark,
+ * so panels, seams and soles still read.
+ */
+function printedMaterial(skin: THREE.Texture, tile: number, width: number): THREE.Material {
+  const material = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
+  const shade = clamp(dot(textureNode(skin).rgb, vec3(0.2126, 0.7152, 0.0722)).mul(0.5).add(0.6), 0.6, 1.1);
+  material.colorNode = triplanarTexture(textureNode(printTile(tile)), null, null, float(width / PRINT_SIZE)).rgb.mul(shade);
+  return material;
+}
 /** With model shoes on, the bare feet are drawn this much smaller, about the ankle, so they sit inside the shoes. */
 const FOOT_IN_SHOE = 0.72;
 
@@ -213,17 +251,19 @@ export class GolferRig {
   private wear(keys: string[]): void {
     for (const [key, meshes] of this.gear) for (const mesh of meshes) mesh.visible = keys.includes(key);
     let shod = false;
-    for (const key of keys) {
+    for (const worn of keys) {
+      // A printed model is `<key>#<pattern>`; it is its own entry, with its own material.
+      const [key = "", print] = worn.split("#");
       const gear = gearByKey(key);
       if (!gear) continue;
       if (gear.slot === "shoes") shod = true;
-      if (this.gear.has(key)) continue;
+      if (this.gear.has(worn)) continue;
       const url = gearFile(GEAR_MESHES, key, "bin");
       if (!url) continue;
       const skin = new THREE.TextureLoader().load(gearFile(GEAR_SKINS, key, "jpg") ?? "");
       skin.colorSpace = THREE.SRGBColorSpace;
       skin.flipY = false;
-      const material = new THREE.MeshLambertMaterial({ map: skin, side: THREE.DoubleSide });
+      const material = print === undefined ? new THREE.MeshLambertMaterial({ map: skin, side: THREE.DoubleSide }) : printedMaterial(skin, Number(print), gear.width);
       const geometry = new THREE.BufferGeometry();
       // Shoes come as one model, worn on the left foot and mirrored onto the right.
       const sides = gear.slot === "shoes" ? [1, -1] : [1];
@@ -258,7 +298,7 @@ export class GolferRig {
         bone.add(mesh);
         return mesh;
       });
-      this.gear.set(key, meshes);
+      this.gear.set(worn, meshes);
       void loadStatic(url).then((loaded) => {
         geometry.copy(loaded);
         if (gear.drape) {
@@ -266,7 +306,7 @@ export class GolferRig {
           geometry.setAttribute("position", new THREE.BufferAttribute(drapeChain(position.array, gear.width), 3));
           geometry.computeVertexNormals();
         }
-        for (const mesh of meshes) mesh.visible = this.worn.includes(key);
+        for (const mesh of meshes) mesh.visible = this.worn.includes(worn);
       });
     }
     this.worn = keys;

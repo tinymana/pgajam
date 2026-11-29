@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Patterns on hats and shoes:** a bought pattern can now also be printed on the golf cap, bucket hat, visor, beret and tour golf shoes (they appear in HATS and SHOES once the pattern is owned). The pattern is laid over the model from three sides so it runs evenly; the model's own texture is kept only as light and dark, so panels and soles still show. Bags are left out for now because the bag models include their clubs.
+- **Fan pack** moved into one module (`fanpack.ts`) and its own folder (`assets/fanpack`); `VITE_FAN_PACK=0` leaves all of it out of a build. The claude.ai demo is built that way.
+
 - **Golf bags:** a BAGS section in the locker with the studio's stand bag and tour staff bag. The bag stands on the ground behind the golfer, on the side away from the target.
 
 - **Trees stop the ball (engine, D-33).** Trees, shrubs, cacti and rocks were scenery only. Now:

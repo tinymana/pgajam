@@ -209,14 +209,14 @@ function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
         {locker.items.map((entry, i) => (
           <button key={entry.id} type="button" className={`tile${i === locker.index ? " tile--on" : ""}${entry.owned ? "" : " tile--locked"}${entry.rarity ? ` tile--${entry.rarity}` : ""}`} onPointerDown={() => game.lockerSelect(i)}>
 <span className="tile__bg" style={
-                entry.gear !== null ? { backgroundImage: `url(${gearThumb(entry.gear)})`, backgroundSize: "cover", backgroundPosition: "center" } : entry.tile !== null
+                entry.gear !== null && entry.tile === null ? { backgroundImage: `url(${gearThumb(entry.gear)})`, backgroundSize: "cover", backgroundPosition: "center" } : entry.tile !== null
                   ? { backgroundImage: `url(${patternAtlasUrl})`, backgroundSize: `${PATTERN_COLUMNS * 100}% ${PATTERN_ROWS * 100}%`, backgroundPosition: `${((entry.tile % PATTERN_COLUMNS) / (PATTERN_COLUMNS - 1)) * 100}% ${(Math.floor(entry.tile / PATTERN_COLUMNS) / (PATTERN_ROWS - 1)) * 100}%` }
                   : { background: entry.swatch.length > 1 ? `linear-gradient(135deg, ${entry.swatch.map((c, n) => `${c} ${(n * 100) / entry.swatch.length}% ${((n + 1) * 100) / entry.swatch.length}%`).join(", ")})` : entry.swatch[0] }
               } />
             <span
               className="tile__swatch"
               style={
-                entry.gear !== null ? { backgroundImage: `url(${gearThumb(entry.gear)})`, backgroundSize: "cover", backgroundPosition: "center" } : entry.tile !== null
+                entry.gear !== null && entry.tile === null ? { backgroundImage: `url(${gearThumb(entry.gear)})`, backgroundSize: "cover", backgroundPosition: "center" } : entry.tile !== null
                   ? { backgroundImage: `url(${patternAtlasUrl})`, backgroundSize: `${PATTERN_COLUMNS * 100}% ${PATTERN_ROWS * 100}%`, backgroundPosition: `${((entry.tile % PATTERN_COLUMNS) / (PATTERN_COLUMNS - 1)) * 100}% ${(Math.floor(entry.tile / PATTERN_COLUMNS) / (PATTERN_ROWS - 1)) * 100}%` }
                   : { background: entry.swatch.length > 1 ? `linear-gradient(135deg, ${entry.swatch.map((c, n) => `${c} ${(n * 100) / entry.swatch.length}% ${((n + 1) * 100) / entry.swatch.length}%`).join(", ")})` : entry.swatch[0] }
               }

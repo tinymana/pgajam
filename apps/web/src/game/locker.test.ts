@@ -121,7 +121,7 @@ describe("patterns", () => {
     expect(wardrobe("top", locker.owned).map((item) => item.id)).toEqual(expect.arrayContaining(["pat-7-top", "pat-7-long"]));
     expect(wardrobe("bottom", locker.owned).map((item) => item.id)).toEqual(expect.arrayContaining(["pat-7-shorts", "pat-7-trousers"]));
     expect(wardrobe("ball", locker.owned).map((item) => item.id)).toContain("pat-7-ball");
-    expect(wardrobe("shoes", locker.owned).some((item) => item.id.startsWith("pat-"))).toBe(false);
+    expect(wardrobe("chain", locker.owned).some((item) => item.id.startsWith("pat-"))).toBe(false);
     const worn = equip(equip(locker, "pat-7-ball"), "pat-7-shorts");
     expect(worn.equipped.ball).toBe("pat-7-ball");
     expect(ballTile(worn.equipped)).toBe(7);
@@ -178,5 +178,15 @@ describe("gear", () => {
     const locker = equip(equip({ ...newLocker(), owned: [...newLocker().owned, "hat-cap", "shoes-shoegolf"] }, "hat-cap"), "shoes-shoegolf");
     expect(wornGear(locker.equipped).sort()).toEqual(["cap", "shoegolf"]);
     expect(wornGear(STARTER)).toEqual([]);
+  });
+
+  it("a bought pattern can be printed on a cap, hats and golf shoes", () => {
+    const owned = [...newLocker().owned, "pat-7"];
+    expect(wardrobe("hat", owned).map((item) => item.id)).toEqual(expect.arrayContaining(["pat-7-cap", "pat-7-bucket", "pat-7-visor", "pat-7-beret"]));
+    expect(wardrobe("shoes", owned).map((item) => item.id)).toContain("pat-7-kicks");
+    expect(owns(owned, "pat-7-cap")).toBe(true);
+    expect(owns(newLocker().owned, "pat-7-cap")).toBe(false);
+    const locker = equip(equip({ ...newLocker(), owned }, "pat-7-cap"), "pat-7-kicks");
+    expect(wornGear(locker.equipped).sort()).toEqual(["cap#7", "shoegolf#7"]);
   });
 });

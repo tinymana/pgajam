@@ -118,7 +118,7 @@ An engine change to ball behaviour, so recorded here: the stick is a cylinder 5 
 
 ## D-30 — Patterns are bought once and worn anywhere (29 Nov 2026)
 
-The creative director supplied pattern packs "for the store for balls, camos, etc". Rather than list every pattern as a separate shirt, pair of shorts and ball (336 items), a pattern is one purchase that unlocks six ways to wear it. Prices by rarity: 250 / 500 / 900 / 1,600 / 3,000 rep. **Open:** whether the weekly drop should feature patterns (its generator is frozen for past weeks, see D-26, so that would start from a future week); pattern prices have not been play-tested against earn rates; "Graffiti" and "Toxic Waste" contain lettering and a hazard symbol, which is worth a second look before release.
+The creative director supplied pattern packs "for the store for balls, camos, etc". Rather than list every pattern as a separate shirt, pair of shorts and ball (336 items), a pattern is one purchase that unlocks six ways to wear it. (Later the same day, at his say-so, five more: printed on the cap, bucket hat, visor, beret and golf shoes. The base model comes with the pattern rather than having to be bought separately.) Prices by rarity: 250 / 500 / 900 / 1,600 / 3,000 rep. **Open:** whether the weekly drop should feature patterns (its generator is frozen for past weeks, see D-26, so that would start from a future week); pattern prices have not been play-tested against earn rates; "Graffiti" and "Toxic Waste" contain lettering and a hazard symbol, which is worth a second look before release.
 
 ## D-31 — Fan pack: likenesses of real brands and teams (29 Nov 2026)
 

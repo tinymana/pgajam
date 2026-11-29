@@ -306,3 +306,32 @@ test("the first tee at full detail", async ({ page, browserName }) => {
   await page.keyboard.press("f");
   await shot(page, "31-full-detail-flyover", 5000);
 });
+
+test("patterns printed on a cap and shoes", async ({ page }) => {
+  // A locker that already owns two patterns and wears them on a cap and on golf shoes.
+  await page.addInitScript(() => {
+    const equipped = { hat: "pat-5-cap", shoes: "pat-40-kicks", top: "pat-5-top" };
+    window.localStorage.setItem("teejam:locker", JSON.stringify({ owned: ["pat-5", "pat-40"], equipped, lineColor: "#ffe14d" }));
+  });
+  await page.goto("/?detail=low");
+  await waitPhase(page, ["title", "error"]);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["initials"]);
+  await page.keyboard.type("TMS");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["card"]);
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["menu"]);
+  for (let i = 0; i < 3; i++) await page.keyboard.press("s");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["locker"]);
+  for (let i = 0; i < 14 && (await state(page)).locker?.slot !== "hat"; i++) await page.keyboard.press("d");
+  const hats = (await state(page)).locker;
+  expect(hats?.slot).toBe("hat");
+  expect(hats?.items.some((item) => item.id === "pat-5-cap" && item.equipped)).toBe(true);
+  await shot(page, "03j-locker-printed-cap", 3000);
+  for (let i = 0; i < 14 && (await state(page)).locker?.slot !== "shoes"; i++) await page.keyboard.press("a");
+  expect((await state(page)).locker?.slot).toBe("shoes");
+  await shot(page, "03k-locker-printed-shoes", 3000);
+});

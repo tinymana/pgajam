@@ -297,7 +297,7 @@ export function dropFor(week: number): { name: string; items: Item[] } {
 // --- Patterns ------------------------------------------------------------------------
 //
 // The studio's pattern packs. A pattern is bought once and can then be worn as a top, as shorts
-// or trousers, on the glove, and on the ball. A pattern's id is its place in the atlas
+// or trousers, on the glove, on the ball, and printed on a cap, bucket hat, visor, beret or golf shoes. A pattern's id is its place in the atlas
 // (tools/build_patterns.py), which is why patterns are only ever added at the end.
 
 export const PATTERNS: { name: string; rarity: Rarity; color: string }[] = patternList as { name: string; rarity: Rarity; color: string }[];
@@ -319,13 +319,19 @@ function patternEntry(n: number): Item | undefined {
 }
 
 /** The things a pattern can be worn as. Each is owned when its pattern is. */
-const PATTERN_WEAR: { key: string; slot: Slot; label: string; reach?: number }[] = [
+const PATTERN_WEAR: { key: string; slot: Slot; label: string; reach?: number; gear?: string }[] = [
   { key: "top", slot: "top", label: "Shirt", reach: 0.36 },
   { key: "long", slot: "top", label: "Long Sleeve", reach: 0.97 },
   { key: "shorts", slot: "bottom", label: "Shorts", reach: SHORTS },
   { key: "trousers", slot: "bottom", label: "Trousers", reach: TROUSERS },
   { key: "glove", slot: "glove", label: "Glove" },
   { key: "ball", slot: "ball", label: "Ball" },
+  // Printed on a studio model: the model keeps its shape and shading and takes the pattern's colours.
+  { key: "cap", slot: "hat", label: "Cap", gear: "cap" },
+  { key: "bucket", slot: "hat", label: "Bucket Hat", gear: "bucket" },
+  { key: "visor", slot: "hat", label: "Visor", gear: "visor" },
+  { key: "beret", slot: "hat", label: "Beret", gear: "beret" },
+  { key: "kicks", slot: "shoes", label: "Golf Shoes", gear: "shoegolf" },
 ];
 
 function patternItem(n: number, key: string): Item | undefined {
@@ -334,6 +340,7 @@ function patternItem(n: number, key: string): Item | undefined {
   if (!pattern || !wear) return undefined;
   const item: Item = { id: `pat-${n}-${key}`, slot: wear.slot, name: `${pattern.name} ${wear.label}`, price: 0, rarity: pattern.rarity, swatch: [pattern.color], tile: n, color: pattern.color, trim: pattern.color, collar: false };
   if (wear.reach !== undefined) item.reach = wear.reach;
+  if (wear.gear !== undefined) item.gear = wear.gear;
   return item;
 }
 
@@ -441,12 +448,15 @@ export function equip(locker: Locker, id: string): Locker {
 
 export const ballColor = (loadout: Loadout): string => (BY_ID.get(loadout.ball)?.tile === undefined ? (BY_ID.get(loadout.ball)?.color ?? "#ffffff") : "#ffffff");
 /** The pattern printed on the ball, as its place in the atlas, or null for a plain ball. */
-/** The studio models a loadout wears, as keys into gear.ts. */
+/**
+ * The studio models a loadout wears, as keys into gear.ts. One printed with a pattern is
+ * `<key>#<the pattern's place in the atlas>`.
+ */
 export function wornGear(loadout: Loadout): string[] {
   const keys: string[] = [];
   for (const slot of ["hat", "eyewear", "chain", "shoes", "bag"] as const) {
-    const key = BY_ID.get(loadout[slot])?.gear;
-    if (key) keys.push(key);
+    const item = BY_ID.get(loadout[slot]);
+    if (item?.gear) keys.push(item.tile === undefined ? item.gear : `${item.gear}#${item.tile}`);
   }
   return keys;
 }
@@ -512,7 +522,7 @@ export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8C
   const topTrim = topItem?.trim ? hex(topItem.trim) : topColor;
   const bottomColor = bottomItem?.color ? hex(bottomItem.color) : null;
   const bottomSecond = bottomItem?.second ? hex(bottomItem.second) : bottomColor;
-  const shoeColor = shoes?.color ? hex(shoes.color) : null;
+  const shoeColor = shoes?.color && !shoes.gear ? hex(shoes.color) : null;
   const shoeSole = shoes?.second ? hex(shoes.second) : shoeColor;
   const sock = shoes?.sock ? hex(shoes.sock) : null;
   const gloveColor = glove?.color ? hex(glove.color) : null;
