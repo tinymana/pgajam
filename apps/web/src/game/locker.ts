@@ -331,7 +331,7 @@ export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8C
             if (onTorso && y < lick) paint = y < lick - 0.07 ? [255, 207, 31] : topSecond;
             if (onSleeve && along > sleeve - 0.12 - 0.04 * Math.sin(around * 11)) paint = topSecond;
           }
-          if (topItem.collar && onTorso && y > NECKLINE - 0.03 && Math.abs(x) < 0.1) paint = topTrim;
+          if (topItem.collar && onTorso && y > NECKLINE - 0.008 && Math.abs(x) < 0.1) paint = topTrim;
           if (onSleeve && sleeve > 0 && along > sleeve - 0.035) paint = topTrim;
         }
       }

@@ -615,25 +615,25 @@ export class SceneView {
     const normal = normalize(vec3(tilt.x, float(1), tilt.y));
     const view = normalize(cameraPosition.sub(positionWorld));
     const facing = clamp(dot(view, normal), 0, 1);
-    const fresnel = pow(float(1).sub(facing), 4).mul(0.9).add(0.06);
+    const fresnel = pow(float(1).sub(facing), 5).mul(0.7).add(0.05);
 
     const tint = new THREE.Color(look.water);
-    const deep = colorNode(tint.clone().multiplyScalar(0.42));
-    const shallow = colorNode(tint.clone().lerp(new THREE.Color(0x7fe8e0), 0.5));
+    const deep = colorNode(tint.clone().multiplyScalar(0.34));
+    const shallow = colorNode(tint.clone().lerp(new THREE.Color(0x5fd8d0), 0.4));
     const sky = colorNode(new THREE.Color(look.skyLight).lerp(new THREE.Color(look.skyTop), 0.35));
-    // How far out from the middle of the pond: 0 at the centre, about 0.9 where the water meets the bank.
+    // How far out from the middle of the pond: 0 at the centre, 1 at the bank.
     const out = length(uvNode().sub(0.5)).mul(2);
     const wobble = a.r.sub(0.5).mul(0.05);
-    const body = mix(deep, shallow, smoothstep(0.45, 0.9, out.add(wobble)));
+    const body = mix(deep, shallow, smoothstep(0.62, 0.98, out.add(wobble)));
     const sun = normalize(vec3(-0.5, 1, 0.35));
     const glint = pow(clamp(dot(normal, normalize(sun.add(view))), 0, 1), 220).mul(1.6);
     const sparkle = smoothstep(0.62, 0.78, a.r.mul(b.g).add(c.r.mul(0.25))).mul(0.16);
-    const foam = smoothstep(0.85, 0.905, out.add(wobble.mul(1.4))).mul(0.5);
+    const foam = smoothstep(0.955, 0.99, out.add(wobble.mul(0.6))).mul(0.4);
     const colour = mix(body, sky, fresnel).add(glint).add(sparkle);
 
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
     material.colorNode = vec4(mix(colour, vec3(1, 1, 1), foam), 1);
-    material.opacityNode = float(1).sub(smoothstep(0.975, 1, out)).mul(0.96);
+    material.opacityNode = float(1).sub(smoothstep(0.985, 1, out)).mul(0.96);
     for (const pond of this.terrain.course.ponds) {
       const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), material);
       mesh.scale.set(pond.rx * 1.1, 1, pond.rz * 1.1);
