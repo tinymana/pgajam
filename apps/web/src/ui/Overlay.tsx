@@ -249,6 +249,35 @@ function Meter({ hud }: { hud: HudState }) {
   );
 }
 
+/**
+ * Roll and spin in the air, shown where the power gauge sits: the ball itself, turning. It rolls
+ * forward under an up arrow for roll, backward over a down arrow for spin back, at one of three
+ * speeds for the three taps.
+ */
+function SpinBall({ hud }: { hud: HudState }) {
+  const level = Math.min(3, Math.abs(hud.airSpin));
+  const roll = hud.airSpin < 0;
+  const back = hud.airSpin > 0;
+  return (
+    <div className={`spinball spinball--${level}${roll ? " spinball--roll" : back ? " spinball--back" : ""}`}>
+      <div className="spinball__arrows spinball__arrows--up">
+        {[3, 2, 1].map((n) => (
+          <i key={n} className={roll && level >= n ? "on" : ""} />
+        ))}
+      </div>
+      <div className="spinball__ball">
+        <div className="spinball__skin" />
+      </div>
+      <div className="spinball__arrows spinball__arrows--down">
+        {[1, 2, 3].map((n) => (
+          <i key={n} className={back && level >= n ? "on" : ""} />
+        ))}
+      </div>
+      <div className="spinball__label">{roll ? "ROLL" : back ? "SPIN" : hud.airSpinOpen ? "TAP ↑ ROLL · ↓ SPIN" : ""}</div>
+    </div>
+  );
+}
+
 const CONTROLS: [string, string][] = [
   ["HOLD MOUSE", "PULL BACK, PUSH THROUGH"],
   ["SPACE X3", "CLICK METER"],
@@ -350,17 +379,7 @@ function Play({ hud }: { hud: HudState }) {
         </div>
       )}
       {hud.stamp && <img key={hud.stamp} className="stamp" src={hud.stamp === "perfect" ? perfectStamp : whoopsStamp} alt={hud.stamp === "perfect" ? "Perfect!" : "Whoops!"} />}
-      {hud.phase === "flight" && (hud.airSpinOpen || hud.airSpin !== 0) && (
-        <div className={`airspin${hud.airSpinOpen ? " airspin--open" : ""}${hud.airSpin > 0 ? " airspin--back" : hud.airSpin < 0 ? " airspin--roll" : ""}`}>
-          <span className="airspin__label">{hud.airSpin > 0 ? "SPIN BACK" : hud.airSpin < 0 ? "ROLL" : "IN THE AIR"}</span>
-          <span className="airspin__pips">
-            {[1, 2, 3].map((n) => (
-              <i key={n} className={Math.abs(hud.airSpin) >= n ? "on" : ""} />
-            ))}
-          </span>
-          {hud.airSpinOpen && <span className="airspin__hint">TAP UP: ROLL · TAP DOWN: SPIN BACK</span>}
-        </div>
-      )}
+      {hud.phase === "flight" && (hud.airSpinOpen || hud.airSpin !== 0) && <SpinBall hud={hud} />}
       {hud.phase === "flight" && <div className="hints hints--solo">SPACE / CLICK TO FAST-FORWARD</div>}
     </>
   );
