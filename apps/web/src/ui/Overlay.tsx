@@ -314,7 +314,22 @@ function Generating({ hud }: { hud: HudState }) {
   );
 }
 
-function Initials({ hud }: { hud: HudState }) {
+/** An on-screen pad for the initials and the PIN, so they can be entered by touch as well as from a keyboard. */
+function Keypad({ game, keys, wide }: { game: Game; keys: string[]; wide?: boolean }) {
+  return (
+    <div className={`keypad${wide ? " keypad--letters" : ""}`}>
+      {keys.map((key) => (
+        <button key={key} type="button" className={`keypad__key${key.length > 1 ? " keypad__key--wide" : ""}`} onPointerDown={() => game.keypad(key === "⌫" ? "Backspace" : key === "OK" ? "Enter" : key)}>
+          {key}
+        </button>
+      ))}
+    </div>
+  );
+}
+const LETTER_KEYS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "⌫", "OK"];
+const NUMBER_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"];
+
+function Initials({ hud, game }: { hud: HudState; game: Game }) {
   const slots = [0, 1, 2].map((i) => hud.initials[i] ?? "");
   return (
     <div className="screen screen--panel">
@@ -326,12 +341,13 @@ function Initials({ hud }: { hud: HudState }) {
           </span>
         ))}
       </div>
-      <div className="smallprint">TYPE THREE LETTERS · ENTER TO CONFIRM</div>
+      <Keypad game={game} keys={LETTER_KEYS} wide />
+      <div className="smallprint">TAP OR TYPE THREE LETTERS · OK TO CONFIRM</div>
     </div>
   );
 }
 
-function Pin({ hud }: { hud: HudState }) {
+function Pin({ hud, game }: { hud: HudState; game: Game }) {
   const pin = hud.pin;
   if (!pin) return null;
   return (
@@ -344,7 +360,8 @@ function Pin({ hud }: { hud: HudState }) {
           </span>
         ))}
       </div>
-      <div className={`smallprint${pin.message ? " smallprint--loud" : ""}`}>{pin.message || "FOUR NUMBERS · NEW INITIALS? THIS BECOMES YOUR PIN · ESC TO GO BACK"}</div>
+      <Keypad game={game} keys={NUMBER_KEYS} />
+      <div className={`smallprint${pin.message ? " smallprint--loud" : ""}`}>{pin.message || "FOUR NUMBERS · NEW INITIALS? THIS BECOMES YOUR PIN · ⌫ ON AN EMPTY PIN GOES BACK"}</div>
     </div>
   );
 }
@@ -828,8 +845,8 @@ export function Overlay({ game }: { game: Game }) {
       {hud.phase === "menu" && <Menu hud={hud} game={game} />}
       {hud.phase === "locker" && <LockerRoom hud={hud} game={game} />}
       {hud.phase === "generating" && <Generating hud={hud} />}
-      {hud.phase === "initials" && <Initials hud={hud} />}
-      {hud.phase === "pin" && <Pin hud={hud} />}
+      {hud.phase === "initials" && <Initials hud={hud} game={game} />}
+      {hud.phase === "pin" && <Pin hud={hud} game={game} />}
       {hud.phase === "card" && <Card hud={hud} game={game} />}
       {hud.phase === "summary" && <Summary hud={hud} />}
       {inPlay && <Play hud={hud} />}

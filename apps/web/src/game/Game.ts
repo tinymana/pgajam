@@ -912,6 +912,24 @@ export class Game {
     this.publish();
   }
 
+  /** A key for the initials or PIN screen: from the keyboard, or from the on-screen pad on a phone. */
+  keypad(key: string): void {
+    if (this.phase === "pin") return this.pinKey(key);
+    if (this.phase !== "initials") return;
+    this.audio.unlock();
+    if (/^[a-z]$/i.test(key) && this.initials.length < 3) {
+      this.initials += key.toUpperCase();
+      this.audio.blip();
+    } else if (key === "Backspace") {
+      this.initials = this.initials.slice(0, -1);
+      this.audio.blip();
+    } else if (key === "Enter" && this.initials.length > 0) {
+      this.afterName();
+      return;
+    }
+    this.publish();
+  }
+
   private pinKey(key: string): void {
     if (this.pinBusy) return;
     if (/^[0-9]$/.test(key) && this.pin.length < 4) {
@@ -1810,22 +1828,8 @@ export class Game {
     const confirm = key === "Enter" || key === " ";
     if ([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) event.preventDefault();
 
-    if (this.phase === "initials") {
-      if (/^[a-z]$/.test(key) && this.initials.length < 3) {
-        this.initials += key.toUpperCase();
-        this.audio.blip();
-      } else if (key === "Backspace") {
-        this.initials = this.initials.slice(0, -1);
-        this.audio.blip();
-      } else if (key === "Enter" && this.initials.length > 0) {
-        this.afterName();
-        return;
-      }
-      this.publish();
-      return;
-    }
-    if (this.phase === "pin") {
-      this.pinKey(key);
+    if (this.phase === "initials" || this.phase === "pin") {
+      this.keypad(key);
       return;
     }
 

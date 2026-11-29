@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Initials and PIN by touch.** Both screens have an on-screen pad (letters, numbers, delete, OK), so a phone with no keyboard can sign in.
+
 - **Sound options:** OPTIONS on the title menu now opens a menu with separate switches for music, sound effects and the announcer, remembered between visits. M still mutes everything.
 - **Sign-in says when the server has not been set up** (its database setup not run), instead of "can't reach the server".
 
