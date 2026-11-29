@@ -363,7 +363,8 @@ export class GolferRig {
       const sky = this.v4.set(0, 1, 0).addScaledVector(up, -up.y);
       if (sky.lengthSq() < 1e-6) sky.set(0, 0, 1).addScaledVector(up, -up.z);
       sky.normalize();
-      this.basis.makeBasis(this.v2.crossVectors(up, sky), up, sky);
+      // The model's face looks along its +x, so the head is turned to put that toward the target (the golfer's left).
+      this.basis.makeBasis(this.v2.crossVectors(sky, up), up, sky.negate());
     } else {
       // An iron or putter head runs away from the golfer (his +z), its face toward the target.
       const away = this.v2.set(0, 0, 1).addScaledVector(along, -along.z);
