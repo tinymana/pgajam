@@ -28,9 +28,29 @@ const DOT_ROWS: { key: keyof Attributes; label: string; color: string }[] = [
   { key: "consistency", label: "CONSISTENCY", color: "#ff4fd8" },
 ];
 
-function Dots({ attributes }: { attributes: Attributes }) {
+/** An earned trait shown as a row of dots: its level out of its top level, and what the next level needs. */
+interface TraitRow {
+  label: string;
+  level: number;
+  max: number;
+  color: string;
+  note: string;
+}
+
+function Dots({ attributes, traits = [] }: { attributes: Attributes; traits?: TraitRow[] }) {
   return (
     <div className="dots">
+      {traits.map((trait) => (
+        <div className="dots__row" key={trait.label}>
+          <span className="dots__label">{trait.label}</span>
+          <span className="dots__track" aria-label={`${trait.label} level ${trait.level} of ${trait.max}`}>
+            {Array.from({ length: trait.max }, (_, i) => (
+              <i key={i} className={i < trait.level ? "dot dot--on" : "dot"} style={i < trait.level ? { background: trait.color } : undefined} />
+            ))}
+          </span>
+          <span className="dots__note">{trait.note}</span>
+        </div>
+      ))}
       {DOT_ROWS.map(({ key, label, color }) => (
         <div className="dots__row" key={key}>
           <span className="dots__label">{label}</span>
@@ -297,30 +317,13 @@ function Card({ hud, game }: { hud: HudState; game: Game }) {
             <b>{hud.handicap}</b>
             {hud.handicap === "—" && <i>PLAY {Math.max(1, 3 - c.rounds)} MORE ROUND{3 - c.rounds === 1 ? "" : "S"} TO GET ONE</i>}
           </div>
-          <div className="career__traits">
-            {(
-              [
-                ["TOUCH", hud.touch, "PERFECT SWINGS", "Sweet spot size"],
-                ["VISION", hud.vision, "HOLES PLAYED", "Putting line length"],
-              ] as const
-            ).map(([name, trait, unit, gives]) => (
-              <div key={name} className="trait">
-                <div className="trait__head">
-                  <b>{name}</b>
-                  <span>
-                    LEVEL {trait.level} <i>/ {trait.max}</i>
-                  </span>
-                </div>
-                <div className="trait__bar">
-                  <div style={{ width: `${(trait.level / trait.max) * 100}%` }} />
-                </div>
-                <small>
-                  {gives.toUpperCase()} · {trait.next === null ? "MAXED OUT" : `${trait.have} / ${trait.next} ${unit} TO LEVEL ${trait.level + 1}`}
-                </small>
-              </div>
-            ))}
-          </div>
-          <Dots attributes={hud.attributes} />
+          <Dots
+            attributes={hud.attributes}
+            traits={[
+              { label: "TOUCH", level: hud.touch.level, max: hud.touch.max, color: "#ffffff", note: hud.touch.next === null ? "MAXED OUT" : `${hud.touch.have} / ${hud.touch.next} PERFECT SWINGS` },
+              { label: "VISION", level: hud.vision.level, max: hud.vision.max, color: "#ffcf1f", note: hud.vision.next === null ? "MAXED OUT" : `${hud.vision.have} / ${hud.vision.next} HOLES PLAYED` },
+            ]}
+          />
           <div className="career__stats">
             {stats.map(([label, value]) => (
               <div key={label} className="career__stat">

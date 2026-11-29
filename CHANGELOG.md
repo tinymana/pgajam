@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Career card:** Touch and Vision are now rows of dots with the other ratings (Power, Accuracy and the rest), with what the next level needs beside them, instead of separate panels.
+
 - **Earned traits: Touch and Vision (D-28).** Approved by the creative director as a change to how the swing feels for a new golfer; shot physics are unchanged.
   - **Touch** is earned by perfect swings (levels at 0, 10, 25, 45, 70, 100, 140, 190, 250, 320). It sets the sweet spot's width: 70% of standard at level 1, standard at level 6, 115% at level 10. At low levels the click meter's accuracy sweep also runs faster: 20% at level 1, easing to standard at level 6. On Fire still multiplies on top.
   - **Vision** is earned by holes played (levels at 0, 5, 12, 24, 40). It sets how far the putting aim line reaches toward the hole: 40% at level 1, all the way at level 5.

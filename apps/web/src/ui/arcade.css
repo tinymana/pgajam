@@ -586,13 +586,6 @@
 @media (max-width: 640px) { .career { flex-direction: column; } .career__who { flex-direction: row; flex-wrap: wrap; justify-content: center; } }
 .career__go { all: unset; cursor: pointer; pointer-events: auto; margin-top: clamp(12px, 2vh, 22px); padding: 14px 34px; border-radius: 999px; font: 900 italic clamp(14px, 1.5vw, 20px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.03em; color: #241300; background: linear-gradient(180deg, #ffe26a, #ffcf1f 55%, #ff9a00); box-shadow: 0 0 0 2px rgba(255, 207, 31, 0.35), 0 8px 26px rgba(255, 170, 0, 0.4); }
 
-/* Earned traits on the career card. */
-.career__traits { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
-.trait { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 207, 31, 0.08); border: 1px solid rgba(255, 207, 31, 0.3); }
-.trait__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.trait__head b { font: 900 italic clamp(13px, 1.4vw, 19px)/1 "Montserrat", system-ui, sans-serif; color: #ffd84a; }
-.trait__head span { font: 800 clamp(9px, 0.9vw, 12px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.1em; color: #fff; }
-.trait__head i { font-style: normal; color: #8f86b8; }
-.trait__bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-.trait__bar div { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #ff8a00, #ffcf1f); }
-.trait small { font: 700 clamp(7px, 0.7vw, 9.5px)/1.2 "Montserrat", system-ui, sans-serif; letter-spacing: 0.08em; color: #b3a9d6; }
+/* Earned traits sit in the same rows of dots as the other ratings, with what the next level needs beside them. */
+.dots__row { grid-template-columns: clamp(96px, 13.5vw, 176px) auto 1fr; }
+.dots__note { font: 700 clamp(7px, 0.75vw, 10px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.1em; color: #b3a9d6; white-space: nowrap; }
