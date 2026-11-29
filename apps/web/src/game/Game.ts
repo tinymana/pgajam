@@ -736,7 +736,6 @@ export class Game {
       })),
       index: this.lockerIndex,
       rep: this.rep,
-      repEarned: this.repEarned,
       action: worn ? "WEARING" : owned ? "WEAR IT" : short > 0 ? `NEED ${short.toLocaleString()} MORE REP` : `BUY · ${item?.price.toLocaleString()} REP`,
       canAct: !worn && (owned || short <= 0),
       wheel: item?.custom && owned ? this.locker.lineColor : null,
