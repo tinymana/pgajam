@@ -17,6 +17,7 @@ import postRedSkin from "../assets/props/post_red.jpg";
 import postWhiteMesh from "../assets/props/post_white.bin?url";
 import postWhiteSkin from "../assets/props/post_white.jpg";
 import roughGrassTile from "../assets/ground/roughGrass.jpg";
+import semiRoughTile from "../assets/ground/semiRough.jpg";
 import waterTile from "../assets/ground/water.jpg";
 import golferAtlas from "../assets/golfer.json";
 import { GolferRig, type ClubKind } from "./golferRig";
@@ -50,6 +51,8 @@ const FRAME = {
 const MAX_PIXEL_RATIO = 2;
 /** Height of the pin-and-cup model in metres, cup included. */
 const PIN_HEIGHT = 2.1;
+/** Width of the semi-rough band between fairway and rough. */
+const FIRST_CUT_METRES = 4;
 const TRAIL_LENGTH = 44;
 /** Pieces in the aim line; enough for it to follow the ground. */
 const AIM_STEPS = 48;
@@ -440,11 +443,12 @@ export class SceneView {
     // Four ground textures from the studio's set (art/source/ground), mixed by a map of which
     // surface is where. The map's fourth channel carries light and dark: mowing stripes and
     // broad patches of wear. A faint large-scale mottle hides the textures' repeat.
-    const map = this.surfaceMap();
+    const [map, firstCut] = this.surfaceMap();
     const layer = (ground: GroundLayer) =>
       textureNode(groundTile(ground.tile), uvNode().mul(width / ground.metres)).rgb.mul(colorNode(new THREE.Color(ground.tint)));
     const weights = textureNode(map, uvNode());
-    const sandWeight = weights.r.add(weights.g).add(weights.b).oneMinus().clamp();
+    const semiWeight = textureNode(firstCut, uvNode()).r;
+    const sandWeight = weights.r.add(weights.g).add(weights.b).add(semiWeight).oneMinus().clamp();
     const mottle = textureNode(grainTexture(), uvNode().mul(width / 47)).g.mul(0.24).add(0.88);
     const material = new THREE.MeshLambertNodeMaterial();
     material.colorNode = vec4(
@@ -452,6 +456,7 @@ export class SceneView {
         .mul(weights.r)
         .add(layer(look.ground.fairway).mul(weights.g))
         .add(layer(look.ground.green).mul(weights.b))
+        .add(layer(look.ground.semi).mul(semiWeight))
         .add(layer(look.ground.sand).mul(sandWeight))
         .mul(weights.a.mul(2))
         .mul(mottle),
@@ -466,12 +471,33 @@ export class SceneView {
    * alpha is a brightness, one half meaning unchanged. Edges between surfaces
    * are blended across a metre.
    */
-  private surfaceMap(): THREE.DataTexture {
+  private surfaceMap(): [THREE.DataTexture, THREE.DataTexture] {
     const c = this.terrain.course;
     const scale = 2;
     const w = c.surfaceCols * scale;
     const h = c.surfaceRows * scale;
     const data = new Uint8Array(w * h * 4);
+    const cutData = new Uint8Array(w * h * 4);
+    // The first cut: a band of semi-rough a few metres wide wherever rough borders fairway, so the
+    // fairway steps down into the rough instead of meeting it at a hard edge. (Looks only: it
+    // still plays as rough.) Found by spreading outward from the fairway, one metre at a time.
+    const cells = c.surfaceCols * c.surfaceRows;
+    const cut = new Uint8Array(cells);
+    let frontier: number[] = [];
+    for (let i = 0; i < cells; i++) if (c.surfaces[i] === SURFACE.FAIRWAY) frontier.push(i);
+    for (let ring = 0; ring < FIRST_CUT_METRES; ring++) {
+      const next: number[] = [];
+      for (const i of frontier) {
+        const cx = i % c.surfaceCols;
+        for (const j of [i - 1, i + 1, i - c.surfaceCols, i + c.surfaceCols]) {
+          if (j < 0 || j >= cells || cut[j] || c.surfaces[j] !== SURFACE.ROUGH) continue;
+          if (Math.abs((j % c.surfaceCols) - cx) > 1) continue;
+          cut[j] = 1;
+          next.push(j);
+        }
+      }
+      frontier = next;
+    }
     const hash = (i: number, j: number): number => {
       let n = Math.imul(i, 374761393) ^ Math.imul(j, 668265263);
       n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -493,7 +519,13 @@ export class SceneView {
     const stripe = (t: number): number => Math.sin(t * Math.PI * 2);
     // [rough, fairway, green, brightness] for one surface at one spot.
     const out: [number, number, number, number] = [0, 0, 0, 0];
-    const add = (surface: number, mx: number, mz: number, weight: number): void => {
+    let semi = 0;
+    const add = (surface: number, mx: number, mz: number, weight: number, firstCut = false): void => {
+      if (firstCut) {
+        semi += weight;
+        out[3] += (0.5 + (blotch(mx, mz, 9) - 0.5) * 0.1) * weight;
+        return;
+      }
       let layer = 3;
       let shade = 0.5;
       if (surface === SURFACE.FAIRWAY) {
@@ -514,8 +546,7 @@ export class SceneView {
       if (layer < 3) out[layer]! += weight;
       out[3] += shade * weight;
     };
-    const at = (i: number, j: number): number =>
-      c.surfaces[Math.min(c.surfaceRows - 1, Math.max(0, j)) * c.surfaceCols + Math.min(c.surfaceCols - 1, Math.max(0, i))] ?? SURFACE.ROUGH;
+    const index = (i: number, j: number): number => Math.min(c.surfaceRows - 1, Math.max(0, j)) * c.surfaceCols + Math.min(c.surfaceCols - 1, Math.max(0, i));
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const mx = (x + 0.5) / scale;
@@ -524,19 +555,21 @@ export class SceneView {
         const j0 = Math.floor(mz - 0.5);
         const tx = mx - 0.5 - i0;
         const tz = mz - 0.5 - j0;
-        const s00 = at(i0, j0);
-        const s10 = at(i0 + 1, j0);
-        const s01 = at(i0, j0 + 1);
-        const s11 = at(i0 + 1, j0 + 1);
         out[0] = out[1] = out[2] = out[3] = 0;
-        if (s00 === s10 && s00 === s01 && s00 === s11) add(s00, mx, mz, 1);
-        else {
-          add(s00, mx, mz, (1 - tx) * (1 - tz));
-          add(s10, mx, mz, tx * (1 - tz));
-          add(s01, mx, mz, (1 - tx) * tz);
-          add(s11, mx, mz, tx * tz);
+        semi = 0;
+        // Blend the four nearest cells, so every edge between surfaces is soft.
+        for (const [di, dj, weight] of [
+          [0, 0, (1 - tx) * (1 - tz)],
+          [1, 0, tx * (1 - tz)],
+          [0, 1, (1 - tx) * tz],
+          [1, 1, tx * tz],
+        ] as const) {
+          const cell = index(i0 + di, j0 + dj);
+          add(c.surfaces[cell] ?? SURFACE.ROUGH, mx, mz, weight, cut[cell] === 1);
         }
         const k = (y * w + x) * 4;
+        cutData[k] = Math.round(semi * 255);
+        cutData[k + 3] = 255;
         data[k] = Math.round(out[0] * 255);
         data[k + 1] = Math.round(out[1] * 255);
         data[k + 2] = Math.round(out[2] * 255);
@@ -549,7 +582,13 @@ export class SceneView {
     texture.generateMipmaps = true;
     texture.anisotropy = 8;
     texture.needsUpdate = true;
-    return texture;
+    const cutTexture = new THREE.DataTexture(cutData, w, h, THREE.RGBAFormat);
+    cutTexture.magFilter = THREE.LinearFilter;
+    cutTexture.minFilter = THREE.LinearMipmapLinearFilter;
+    cutTexture.generateMipmaps = true;
+    cutTexture.anisotropy = 8;
+    cutTexture.needsUpdate = true;
+    return [texture, cutTexture];
   }
 
   private buildWater(look: BiomeLook, group: THREE.Group): void {
@@ -1205,6 +1244,7 @@ function softDiscTexture(): THREE.CanvasTexture {
 
 const GROUND_TILES = {
   roughGrass: roughGrassTile,
+  semiRough: semiRoughTile,
   lightFairway: lightFairwayTile,
   puttingGreen: puttingGreenTile,
   bunkerSand: bunkerSandTile,
@@ -1403,7 +1443,7 @@ interface BiomeLook {
   /** Far backdrop models: which, how many metres across, and how far (as a share of that width) to sink them. Empty keeps the drawn horizon. */
   mountains: { model: string; width: number; sink: number }[];
   /** Ground textures for rough, fairway (also tees and fringes), greens and sand. */
-  ground: { rough: GroundLayer; fairway: GroundLayer; green: GroundLayer; sand: GroundLayer };
+  ground: { rough: GroundLayer; semi: GroundLayer; fairway: GroundLayer; green: GroundLayer; sand: GroundLayer };
   /** Scenery models: how tall each stands relative to the course's tree heights, and how wide a shadow it throws. */
   /** shape: a studio model's name (a file in assets/scenery) or a stand-in built in code. flat: the model is thin from the side, so it is planted twice, crossed. */
   scenery: { shape: string; height: number; shade: number; flat?: boolean }[];
@@ -1439,6 +1479,7 @@ const LOOKS: Record<string, BiomeLook> = {
     ],
     ground: {
       rough: { tile: "roughGrass", tint: 0xffffff, metres: 5 },
+      semi: { tile: "semiRough", tint: 0xd0dcc8, metres: 4 },
       fairway: { tile: "lightFairway", tint: 0xb4c8ac, metres: 4 },
       green: { tile: "puttingGreen", tint: 0xffffff, metres: 3 },
       sand: { tile: "bunkerSand", tint: 0xffffff, metres: 4 },
@@ -1482,6 +1523,7 @@ const LOOKS: Record<string, BiomeLook> = {
     mountains: [],
     ground: {
       rough: { tile: "dyingGrass", tint: 0xffffff, metres: 6 },
+      semi: { tile: "semiRough", tint: 0xe6dca0, metres: 5 },
       fairway: { tile: "healthyGrass", tint: 0xffffff, metres: 5 },
       green: { tile: "puttingGreen", tint: 0xffffff, metres: 3 },
       sand: { tile: "bunkerSand", tint: 0xffffff, metres: 4 },
@@ -1518,6 +1560,7 @@ const LOOKS: Record<string, BiomeLook> = {
     ],
     ground: {
       rough: { tile: "bunkerSand", tint: 0xe8b89c, metres: 6 },
+      semi: { tile: "semiRough", tint: 0xc8c090, metres: 4 },
       fairway: { tile: "lightFairway", tint: 0xb4c8ac, metres: 4 },
       green: { tile: "puttingGreen", tint: 0xffffff, metres: 3 },
       sand: { tile: "bunkerSand", tint: 0xffffff, metres: 4 },
