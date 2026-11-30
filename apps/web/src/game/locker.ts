@@ -12,7 +12,7 @@
 import patternList from "../assets/patterns/patterns.json";
 import { GEAR } from "./gear";
 
-export type Slot = "skin" | "hair" | "top" | "bottom" | "shoes" | "glove" | "ball" | "line" | "hat" | "eyewear" | "chain" | "bag";
+export type Slot = "body" | "skin" | "hair" | "top" | "bottom" | "shoes" | "glove" | "ball" | "line" | "hat" | "eyewear" | "chain" | "bag";
 export const SLOTS: { id: Slot; label: string }[] = [
   { id: "top", label: "TOPS" },
   { id: "bottom", label: "BOTTOMS" },
@@ -22,6 +22,7 @@ export const SLOTS: { id: Slot; label: string }[] = [
   { id: "chain", label: "CHAINS" },
   { id: "bag", label: "BAGS" },
   { id: "glove", label: "GLOVE" },
+  { id: "body", label: "GOLFER" },
   { id: "hair", label: "HAIR" },
   { id: "skin", label: "SKIN" },
   { id: "ball", label: "BALL" },
@@ -138,6 +139,9 @@ export const ITEMS: Item[] = [
   { id: "hair-pink", slot: "hair", name: "Bubblegum Buzz", price: 300, color: "#ff5a8a", swatch: ["#ff5a8a"] },
   { id: "hair-blue", slot: "hair", name: "Electric Buzz", price: 300, color: "#1e8bff", swatch: ["#1e8bff"] },
 
+  // Who you play as. Both are free; everything else in the locker fits either.
+  { id: "body-him", slot: "body", name: "Him", price: 0, swatch: ["#3f5bd8"] },
+  { id: "body-her", slot: "body", name: "Her", price: 0, swatch: ["#d83f9c"] },
   { id: "skin-none", slot: "skin", name: "Studio tone", price: 0, swatch: ["#e69a77"] },
   { id: "skin-porcelain", slot: "skin", name: "Porcelain", price: 0, tone: "#f6d3bd", swatch: ["#f6d3bd"] },
   { id: "skin-sand", slot: "skin", name: "Sand", price: 0, tone: "#e0b088", swatch: ["#e0b088"] },
@@ -381,6 +385,7 @@ export type Loadout = Record<Slot, string>;
 
 /** A new golfer wears the studio's base model as it was made, and plays the standard ball and line. */
 export const STARTER: Loadout = {
+  body: "body-him",
   skin: "skin-none",
   hair: "hair-none",
   top: "top-none",

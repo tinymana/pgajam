@@ -224,3 +224,12 @@ Momentum was already kept between rounds within one visit but was lost when the 
 **Decided by:** creative director ("No, on fire and heating up shouldn't carry either"), after first asking for On Fire to carry (D-35) and then for Ice Cold not to.
 
 Every round and every contest shot starts with no heat and no cold spell. This replaces D-35's carry-over; the steam (instead of the red tint) from D-35 stays. The engine's rules for gaining and losing heat within a round are untouched.
+
+## D-42 — The female golfer: same skeleton, scaled to his hip height (30 Nov 2026)
+
+**Asset from the creative director** (`Meshy_AI_arcade_golfer_female_rigged…glb`, a Mixamo rig with the same 24 joints in the same order as his golfer).
+
+- She is built by `tools/build_body.py`: joints renamed to his names by position, everything scaled by 1.055 so her hips stand where his do. The swing poses place the hips and hands at fixed heights; without the scale her legs would have to stretch. Her proportions (narrower shoulders and hips) are kept. The cost: she stands about as tall as him (1.79 m).
+- One rig serves both: it swaps joint rest positions, mesh and skin when the choice changes. Worn models are re-attached at her joints. The clothes painter uses her own region map.
+- The choice is a free wardrobe slot, GOLFER (HIM / HER), saved with the rest of the locker (and so with the account).
+- **Open:** worn models (hats, chains, shoes) were fitted on him; they may sit a little off on her. The golf skirt model he also sent is not used yet.

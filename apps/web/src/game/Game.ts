@@ -1185,7 +1185,8 @@ export class Game {
         equipped: !shop && this.locker.equipped[entry.slot] === entry.id,
         swatch: entry.swatch,
         tile: entry.tile ?? null,
-        gear: entry.gear ?? null,
+        // The two golfers show their faces on their tiles.
+        gear: entry.gear ?? (entry.slot === "body" ? entry.id : null),
         rarity: entry.rarity ?? null,
         kind: shop ? "" : (SLOTS.find((slot) => slot.id === entry.slot)?.label ?? ""),
       })),

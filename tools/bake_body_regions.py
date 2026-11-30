@@ -6,14 +6,16 @@ Output: apps/web/src/assets/golfer/body_regions.png, two squares side by side.
   Right (RGB) = R: part id * 20 (0 = no body here), G: how far along the limb or up the torso
                 (0-255), B: baked shading of the original texture relative to its patch (128 = average).
 
-Usage: python3 tools/bake_body_regions.py
+Usage: python3 tools/bake_body_regions.py [golfer folder, default apps/web/src/assets/golfer]
 """
 import json, struct
 import numpy as np
 from PIL import Image
 
 SIZE = 512
-ROOT = "apps/web/src/assets/golfer/"
+import sys
+# The golfer to bake (tools/build_body.py writes others beside the first).
+ROOT = (sys.argv[1].rstrip("/") + "/") if len(sys.argv) > 1 else "apps/web/src/assets/golfer/"
 PARTS = {"head": 1, "torso": 2, "armL": 3, "armR": 4, "handL": 5, "handR": 6, "legL": 7, "legR": 8, "footL": 9, "footR": 10}
 
 raw = open(ROOT + "body.bin", "rb").read()

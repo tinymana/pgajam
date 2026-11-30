@@ -14,6 +14,10 @@ import wedgeMesh from "../assets/golfer/club_wedge.bin?url";
 import wedgeSkin from "../assets/golfer/club_wedge.jpg";
 import poseData from "../assets/golfer/poses.json";
 import skeletonData from "../assets/golfer/skeleton.json";
+import herMeshUrl from "../assets/golfer/her/body.bin?url";
+import herSkin from "../assets/golfer/her/body.jpg";
+import herRegions from "../assets/golfer/her/body_regions.png";
+import herSkeleton from "../assets/golfer/her/skeleton.json";
 import { PATTERN_COLUMNS, paintBody, wornGear, type Loadout, type PatternPixels } from "./locker";
 import { FAN_MESHES, FAN_SKINS } from "./fanpack";
 import { GEAR_BONE, drapeChain, gearByKey } from "./gear";
@@ -147,7 +151,18 @@ const JOINTS = skeletonData.joints;
 const INDEX: Record<string, number> = {};
 JOINTS.forEach((joint, i) => (INDEX[joint.name] = i));
 /** Rest position of every joint, from the fourth column of its rest matrix. */
-const REST = JOINTS.map((joint) => new THREE.Vector3(joint.world[12], joint.world[13], joint.world[14]));
+const restOf = (joints: { world: number[] }[]): THREE.Vector3[] => joints.map((joint) => new THREE.Vector3(joint.world[12], joint.world[13], joint.world[14]));
+
+/**
+ * The golfers a player can be. Both are the studio's models on the same 24-joint skeleton, joint
+ * for joint (tools/build_body.py), so one set of poses and one rig serves both; only where the
+ * joints sit, the mesh and the skin differ.
+ */
+export type BodyKind = "him" | "her";
+const BODIES: Record<BodyKind, { mesh: string; skin: string; regions: string; rest: THREE.Vector3[] }> = {
+  him: { mesh: bodyMeshUrl, skin: bodySkin, regions: bodyRegions, rest: restOf(JOINTS) },
+  her: { mesh: herMeshUrl, skin: herSkin, regions: herRegions, rest: restOf(herSkeleton.joints) },
+};
 
 function mix(a: number[], b: number[], t: number): number[] {
   return a.map((v, i) => v + ((b[i] ?? v) - v) * t);
@@ -180,7 +195,13 @@ export class GolferRig {
 
   private readonly bones: THREE.Bone[] = [];
   private readonly rot: THREE.Quaternion[] = JOINTS.map(() => new THREE.Quaternion());
-  private readonly pos: THREE.Vector3[] = REST.map((p) => p.clone());
+  /** Where this golfer's joints sit at rest: copied from the body in use, and changed in place when another is chosen. */
+  private readonly rest: THREE.Vector3[] = BODIES.him.rest.map((p) => p.clone());
+  private readonly pos: THREE.Vector3[] = BODIES.him.rest.map((p) => p.clone());
+  private bodyKind: BodyKind = "him";
+  private readonly skinned: THREE.SkinnedMesh;
+  private readonly inverses: THREE.Matrix4[] = [];
+  private readonly bodyGeometry = new Map<BodyKind, Promise<THREE.BufferGeometry>>();
   private readonly material: THREE.MeshLambertMaterial;
   private readonly clubs = {} as Record<ClubKind, THREE.Mesh>;
   private club: ClubKind = "driver";
@@ -210,21 +231,22 @@ export class GolferRig {
 
     // Bones are kept flat (no parent-child links): each frame every bone is given its finished
     // place in model space, so a bone's inverse is just "move back from its rest position".
-    const inverses: THREE.Matrix4[] = [];
     JOINTS.forEach((_, i) => {
       const bone = new THREE.Bone();
-      bone.position.copy(REST[i]!);
+      bone.position.copy(this.rest[i]!);
       this.bones.push(bone);
       this.group.add(bone);
-      inverses.push(new THREE.Matrix4().makeTranslation(-REST[i]!.x, -REST[i]!.y, -REST[i]!.z));
+      this.inverses.push(new THREE.Matrix4().makeTranslation(-this.rest[i]!.x, -this.rest[i]!.y, -this.rest[i]!.z));
     });
-    const skeleton = new THREE.Skeleton(this.bones, inverses);
+    const skeleton = new THREE.Skeleton(this.bones, this.inverses);
     const body = new THREE.SkinnedMesh(new THREE.BufferGeometry(), this.material);
     body.frustumCulled = false;
     body.visible = false;
     body.bind(skeleton, new THREE.Matrix4());
     this.group.add(body);
-    void loadSkinned(bodyMeshUrl).then((geometry) => {
+    this.skinned = body;
+    void this.meshOf("him").then((geometry) => {
+      if (this.bodyKind !== "him") return;
       body.geometry = geometry;
       body.visible = true;
     });
@@ -250,6 +272,45 @@ export class GolferRig {
       });
     }
     this.setClub("driver");
+  }
+
+  private meshOf(kind: BodyKind): Promise<THREE.BufferGeometry> {
+    let mesh = this.bodyGeometry.get(kind);
+    if (!mesh) {
+      mesh = loadSkinned(BODIES[kind].mesh);
+      this.bodyGeometry.set(kind, mesh);
+    }
+    return mesh;
+  }
+
+  /**
+   * Becomes the other golfer: her joints, mesh and skin in place of his (or back). The worn models
+   * are taken off, to be put back on at her joints, and the clothes are painted again on her skin.
+   */
+  private useBody(kind: BodyKind): void {
+    if (kind === this.bodyKind) return;
+    this.bodyKind = kind;
+    const body = BODIES[kind];
+    body.rest.forEach((p, i) => {
+      this.rest[i]!.copy(p);
+      this.inverses[i]!.makeTranslation(-p.x, -p.y, -p.z);
+    });
+    for (const meshes of this.gear.values()) for (const mesh of meshes) mesh.removeFromParent();
+    this.gear.clear();
+    this.worn = [];
+    this.paintSource = null;
+    this.outfitKey = "";
+    this.skinned.visible = false;
+    void this.meshOf(kind).then((geometry) => {
+      if (this.bodyKind !== kind) return;
+      this.skinned.geometry = geometry;
+      this.skinned.visible = true;
+    });
+    // The club is fitted to her reach, and the next frame poses her from scratch.
+    this.last = Number.NaN;
+    const club = this.club;
+    this.club = club === "driver" ? "iron" : "driver";
+    this.setClub(club);
   }
 
   /** How steeply this club's shaft drops from the hands to the ground at address (the downward share of its direction). */
@@ -304,7 +365,7 @@ export class GolferRig {
         }
         const boneName = gear.slot === "shoes" ? (side === 1 ? "LeftFoot" : "RightFoot") : GEAR_BONE[gear.slot];
         const bone = this.bones[INDEX[boneName]!]!;
-        const rest = REST[INDEX[boneName]!]!;
+        const rest = this.rest[INDEX[boneName]!]!;
         const mesh = new THREE.Mesh(geometry, material);
         // The foot bones are shrunk while shoes are on; the shoe rides on one, so it is sized back up to match.
         const undo = gear.slot === "shoes" ? 1 / FOOT_IN_SHOE : 1;
@@ -340,12 +401,14 @@ export class GolferRig {
 
   /** Dresses the golfer: paints the loadout's clothes, hair and skin tone onto the body texture, and puts on its models. */
   setOutfit(loadout: Loadout): void {
+    this.useBody(loadout.body === "body-her" ? "her" : "him");
     this.wear(wornGear(loadout));
-    const key = [loadout.skin, loadout.hair, loadout.top, loadout.bottom, loadout.shoes, loadout.glove].join("|");
+    const key = [loadout.body, loadout.skin, loadout.hair, loadout.top, loadout.bottom, loadout.shoes, loadout.glove].join("|");
     if (key === this.outfitKey) return;
     this.outfitKey = key;
     this.outfit = loadout;
-    this.paintSource ??= Promise.all([pixelsOf(bodySkin), pixelsOf(bodyRegions), pixelsOf(patternAtlas)]).then(([base, regions, atlas]) => ({
+    const body = BODIES[this.bodyKind];
+    this.paintSource ??= Promise.all([pixelsOf(body.skin), pixelsOf(body.regions), pixelsOf(patternAtlas)]).then(([base, regions, atlas]) => ({
       base: base.data,
       regions: regions.data,
       size: base.width,
@@ -476,10 +539,10 @@ export class GolferRig {
     this.q.setFromEuler(this.e);
     if (parent < 0) {
       this.rot[i]!.copy(this.q);
-      this.pos[i]!.copy(REST[i]!);
+      this.pos[i]!.copy(this.rest[i]!);
     } else {
       this.rot[i]!.copy(this.rot[parent]!).multiply(this.q);
-      this.pos[i]!.copy(REST[i]!).sub(REST[parent]!).applyQuaternion(this.rot[parent]!).add(this.pos[parent]!);
+      this.pos[i]!.copy(this.rest[i]!).sub(this.rest[parent]!).applyQuaternion(this.rot[parent]!).add(this.pos[parent]!);
     }
   }
 
@@ -488,8 +551,8 @@ export class GolferRig {
     const u = INDEX[upper]!;
     const m = INDEX[middle]!;
     const e = INDEX[end]!;
-    const l1 = REST[m]!.distanceTo(REST[u]!);
-    const l2 = REST[e]!.distanceTo(REST[m]!);
+    const l1 = this.rest[m]!.distanceTo(this.rest[u]!);
+    const l2 = this.rest[e]!.distanceTo(this.rest[m]!);
     const start = this.pos[u]!;
     const dir = this.v1.copy(target).sub(start);
     const dist = Math.min(dir.length(), (l1 + l2) * 0.999);
@@ -499,8 +562,8 @@ export class GolferRig {
     const side = this.v2.copy(hint).addScaledVector(dir, -hint.dot(dir)).normalize();
     this.pos[m]!.copy(start).addScaledVector(dir, along).addScaledVector(side, out);
     this.pos[e]!.copy(start).addScaledVector(dir, dist);
-    this.rot[u]!.setFromUnitVectors(this.v3.copy(REST[m]!).sub(REST[u]!).normalize(), this.v4.copy(this.pos[m]!).sub(start).normalize());
-    this.rot[m]!.setFromUnitVectors(this.v3.copy(REST[e]!).sub(REST[m]!).normalize(), this.v4.copy(this.pos[e]!).sub(this.pos[m]!).normalize());
+    this.rot[u]!.setFromUnitVectors(this.v3.copy(this.rest[m]!).sub(this.rest[u]!).normalize(), this.v4.copy(this.pos[m]!).sub(start).normalize());
+    this.rot[m]!.setFromUnitVectors(this.v3.copy(this.rest[e]!).sub(this.rest[m]!).normalize(), this.v4.copy(this.pos[e]!).sub(this.pos[m]!).normalize());
     this.rot[e]!.copy(this.rot[m]!);
   }
 
@@ -537,13 +600,13 @@ export class GolferRig {
     for (const [side, sign, foot, heel] of [["Left", 1, pose.footL, pose.heelL], ["Right", -1, pose.footR, pose.heelR]] as const) {
       const f = INDEX[`${side}Foot`]!;
       const t = INDEX[`${side}ToeBase`]!;
-      target.copy(REST[f]!).add(this.v3.set(sign * pose.stance + (foot[0] ?? 0), foot[1] ?? 0, foot[2] ?? 0));
+      target.copy(this.rest[f]!).add(this.v3.set(sign * pose.stance + (foot[0] ?? 0), foot[1] ?? 0, foot[2] ?? 0));
       hint.set(sign * 0.15, 0, 1).applyQuaternion(hips);
       this.reach(`${side}UpLeg`, `${side}Leg`, `${side}Foot`, target, hint);
       this.e.set(heel * DEG, 0, 0, "YXZ");
       this.rot[f]!.setFromEuler(this.e);
       this.rot[t]!.copy(this.rot[f]!);
-      this.pos[t]!.copy(REST[t]!).sub(REST[f]!).applyQuaternion(this.rot[f]!).add(this.pos[f]!);
+      this.pos[t]!.copy(this.rest[t]!).sub(this.rest[f]!).applyQuaternion(this.rot[f]!).add(this.pos[f]!);
     }
   }
 

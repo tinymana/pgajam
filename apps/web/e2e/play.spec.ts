@@ -357,6 +357,62 @@ test("patterns printed on a cap and shoes", async ({ page, browserName }) => {
   await shot(page, "03k-locker-printed-shoes", 3000);
 });
 
+test("playing as her", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Runs once, in Chromium");
+  test.setTimeout(600_000);
+  mkdirSync(SHOTS, { recursive: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // A locker that has chosen her, with a cap, a chain and golf shoes on.
+  await page.addInitScript(() => {
+    const equipped = { body: "body-her", hat: "hat-cap", chain: "chain-chaincuban", shoes: "shoes-shoegolf", top: "pat-5-top" };
+    window.localStorage.setItem("teejam:locker", JSON.stringify({ owned: ["pat-5", "hat-cap", "chain-chaincuban", "shoes-shoegolf"], equipped, lineColor: "#ffe14d" }));
+  });
+  await page.goto("/?detail=low&accounts=off");
+  await waitPhase(page, ["title", "error"]);
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["initials"]);
+  await page.keyboard.type("HER");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["card"]);
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["menu"]);
+  for (let i = 0; i < 3; i++) await page.keyboard.press("s");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["locker"]);
+  for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "body"; i++) await page.keyboard.press("d");
+  const golfers = (await state(page)).locker;
+  expect(golfers?.slot).toBe("body");
+  expect(golfers?.items.find((item) => item.equipped)?.id).toBe("body-her");
+  await shot(page, "04a-her-locker", 3500);
+  for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "chain"; i++) await page.keyboard.press("a");
+  await shot(page, "04b-her-chain", 3000);
+  for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "shoes"; i++) await page.keyboard.press("a");
+  await shot(page, "04c-her-shoes", 3000);
+
+  // Onto the first tee, and the top of a swing.
+  await page.keyboard.press("Escape");
+  await waitPhase(page, ["menu"]);
+  for (let i = 0; i < 3; i++) await page.keyboard.press("a");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "play");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["intro", "aim"]);
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["aim"]);
+  await page.keyboard.press("g");
+  await shot(page, "04d-her-address", 2500);
+  const box = (await page.locator("canvas").boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height * 0.45;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(cx, cy + i * 18);
+  await shot(page, "04e-her-backswing", 120);
+  for (let i = 1; i <= 8; i++) await page.mouse.move(cx, cy + 216 - i * 34);
+  await page.mouse.up();
+  await shot(page, "04f-her-through", 400);
+});
+
 /** A tiny JPEG, standing in for a golfer's profile picture. */
 const PICTURE = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAwADADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDGooqzYWb312kEZxnlmxkKPWvopSUU5PZHmxTk7IrUV3llp9rYri3iAbGC55Y/j+HTpT7q0t7tNlzEsgHTPUfQ9R0rynm8Oa3Lp/XT/gnd9QlbfU4Cir2rae2nXWwEtG4yjEdvQ+4/wqjXqQnGpFSjszhlFxfKwrovCSqWumKjcAoBxyBz/gK52rmlXpsL1ZiCUI2uB1IP+QfwrHF05VaMoR3NMPNQqKTO5oqOCeG5iEkEiyIe6np9fQ06SRIkLyuqIOrMcAV8q4tO1tT3bq1zG8VKp0+Jio3CUAHHIGD/AICuVrT1zUVv7pfKz5MQIXI6nuf5flWZX1GBpSpUVGW54mKmp1G4hVvyY/7v61Uq/XHmtWcOTkbW+3yPWySjTqc/PFPbdX7iRZgYtC7xsRjKMQcUszPPjz5JJNvTe5OPzoorx/b1b35nf1Pf+q0LW5F9yI/Jj/u/rVZxh2A6A1dqlJ/rG+pr1crq1JzlzSb06s8TOqFKnTi4RS16Kx//2Q==";
 

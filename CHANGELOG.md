@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Play as her.** The studio's female golfer is in. Pro Shop → GOLFER has HIM and HER, both free; everything else in the shop fits either. She is the studio's model on the same skeleton as him, scaled so her hips stand as high as his (the swing poses are set by height); her own build is kept. Made with the new `tools/build_body.py`; `tools/bake_body_regions.py` now takes the golfer's folder.
+
 - **Left- or right-handed in Options.** OPTIONS → SWINGS switches between right- and left-handed, so it can be changed by touch (the L key still works). A left-hander is the right-hander mirrored, clubs included, which is why the studio's separate left-handed club models are not needed.
 
 - **Pro Shop by touch.** Tap an item to try it on; tap it again to wear it (buying still takes the BUY button, so nothing is bought by accident). Swipe across the golfer to turn to the next section. On touch screens the sections are one row that scrolls sideways, the BACK and BUY/WEAR buttons are thumb-sized, and scrolling the items no longer changes what is selected. On a phone held sideways the panel tightens up.
