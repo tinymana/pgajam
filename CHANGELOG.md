@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **New menu art.** All 11 clubhouse, Play, Compete and Course Portal panels use the studio's new artwork in place of screenshot crops.
+
 - **Fair duels.** A challenge now plays in exactly the same wind on every hole, with the same luck from bad lies, as the round that set the score.
 - **Fair play on the server** (needs `supabase/migrations/0006_fair_play.sql` run once). Scores need a round started from the game and long enough ago to have been played. Scores and challenges need a par a real course could have. Rep can't jump faster than it can be earned. A skill build has to have been affordable. The weekly pin prize is paid in by the server.
 - **The golf skirt.** The studio's pleated golf skirt is in the Pro Shop under BOTTOMS (600 rep, uncommon), worn at the hips by either golfer.
