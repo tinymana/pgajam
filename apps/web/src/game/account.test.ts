@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
 
 const SERVER = { url: "https://example.test", key: "public-key" };
 const answer = (body: unknown, ok = true) => {
@@ -60,9 +60,14 @@ describe("accounts", () => {
 
   it("a round is posted with the session, and a board comes back best first as the server sent it", async () => {
     const posted = answer({ ok: true });
-    expect(await postScore(SERVER, "t-1", "mana-springs", 3, 10, -2, posted.fetcher)).toBe(true);
-    expect(posted.calls[0]!.body).toEqual({ p_token: "t-1", p_course: "mana-springs", p_holes: 3, p_strokes: 10, p_to_par: -2 });
-    expect(await postScore(SERVER, "t-1", "mana-springs", 3, 10, -2, answer({ ok: false, reason: "too-soon" }).fetcher)).toBe(false);
+    expect(await postScore(SERVER, "t-1", "mana-springs", 3, 10, -2, 42, posted.fetcher)).toBe(true);
+    expect(posted.calls[0]!.body).toEqual({ p_token: "t-1", p_course: "mana-springs", p_holes: 3, p_strokes: 10, p_to_par: -2, p_ticket: 42 });
+    expect(await postScore(SERVER, "t-1", "mana-springs", 3, 10, -2, 42, answer({ ok: false, reason: "too-soon" }).fetcher)).toBe(false);
+    // The ticket a round starts with.
+    const started = answer({ ok: true, ticket: 42 });
+    expect(await roundStart(SERVER, "t-1", "mana-springs", 3, started.fetcher)).toBe(42);
+    expect(started.calls[0]!.body).toEqual({ p_token: "t-1", p_course: "mana-springs", p_holes: 3 });
+    expect(await roundStart(SERVER, "t-1", "mana-springs", 3, answer({ ok: false, reason: "too-many" }).fetcher)).toBeNull();
     const rows = [{ tag: "ABC", to_par: -2, strokes: 10, at: "x", photo: "data:image/jpeg;base64,AAAA" }, { tag: "TMS", to_par: -1, strokes: 11, at: "y", photo: "javascript:alert(1)" }];
     const asked = answer({ ok: true, rows });
     expect(await board(SERVER, "mana-springs", true, asked.fetcher)).toEqual([{ tag: "ABC", toPar: -2, strokes: 10, photo: "data:image/jpeg;base64,AAAA" }, { tag: "TMS", toPar: -1, strokes: 11, photo: null }]);
@@ -96,6 +101,9 @@ describe("accounts", () => {
     // A course that cannot be built again is listed but cannot be played.
     expect(listed?.[1]?.spec).toBeNull();
     expect(await challenges(SERVER, "t-2", answer({ ok: false, reason: "session" }).fetcher)).toBeNull();
+    // The round's seed comes with it, so the answer is played in the same wind.
+    const seeded = await challenges(SERVER, "t-2", answer({ ok: true, rows: [{ ...row, spec: { kind: "demo", round: "round-TMS-4-2" } }] }).fetcher);
+    expect(seeded?.[0]?.spec).toEqual({ kind: "demo", round: "round-TMS-4-2" });
 
     const answered = answer({ ok: true });
     expect(await answerChallenge(SERVER, "t-2", 7, 21, -3, answered.fetcher)).toBe(true);

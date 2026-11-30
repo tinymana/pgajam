@@ -376,13 +376,19 @@ export class GolferRig {
         const mesh = new THREE.Mesh(geometry, material);
         // The foot bones are shrunk while shoes are on; the shoe rides on one, so it is sized back up to match.
         const undo = gear.slot === "shoes" ? 1 / FOOT_IN_SHOE : 1;
+        // Fits were set on him. On another body, a chain moves with the neck and a hat or shades with the top of the head.
+        const shift = this.v5.set(0, 0, 0);
+        if (this.bodyKind !== "him") {
+          const joint = gear.drape ? "neck" : gear.slot === "hat" || gear.slot === "eyewear" ? "head_end" : null;
+          if (joint) shift.copy(this.rest[INDEX[joint]!]!).sub(BODIES.him.rest[INDEX[joint]!]!);
+        }
         if (gear.drape) {
           // A draped chain's points are already in the body's rest space; it only needs carrying by its bone.
-          mesh.position.set(-rest.x, -rest.y, -rest.z);
+          mesh.position.set(shift.x - rest.x, shift.y - rest.y, shift.z - rest.z);
         } else {
           // Fits were set on him. Shoes on another body keep their place on the foot, not in the
           // room: moved with the foot joint and sized to the foot's length.
-          let at = new THREE.Vector3(gear.at[0] * side, gear.at[1], gear.at[2]);
+          let at = new THREE.Vector3(gear.at[0] * side, gear.at[1], gear.at[2]).add(shift);
           let width = gear.width;
           if (gear.slot === "shoes" && this.bodyKind !== "him") {
             const his = BODIES.him.rest;

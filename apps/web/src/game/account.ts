@@ -92,8 +92,20 @@ export async function load(server: Server, token: string, fetcher: Fetch = defau
 
 /** Sends the golfer's rep and wardrobe to the server. False when it did not take; the device copy is still the truth then. */
 export async function save(server: Server, token: string, data: Save, fetcher: Fetch = defaultFetch): Promise<boolean> {
+  return (await saveHeld(server, token, data, fetcher)) !== null;
+}
+
+/**
+ * Saves, and says what the server kept: it holds rep to what could have been earned since the last
+ * save, so it may keep less than was sent. Null when the save did not take; the figures are null
+ * from a server that does not say.
+ */
+export async function saveHeld(server: Server, token: string, data: Save, fetcher: Fetch = defaultFetch): Promise<{ rep: number | null; repEarned: number | null } | null> {
   const body = await call(server, "teejam_save", { p_token: token, p_rep: data.rep, p_rep_earned: Math.max(data.repEarned, data.rep), p_locker: data.locker }, fetcher);
-  return body !== null && body["ok"] === true;
+  if (!body || body["ok"] !== true) return null;
+  const rep = body["rep"];
+  const earned = body["rep_earned"];
+  return { rep: typeof rep === "number" ? rep : null, repEarned: typeof earned === "number" ? earned : null };
 }
 
 export interface BoardRow {
@@ -121,8 +133,20 @@ export async function myPhoto(server: Server, token: string, fetcher: Fetch = de
 }
 
 /** Records a finished round on the course's board. False when it did not take (not signed in, no server, refused). */
-export async function postScore(server: Server, token: string, course: string, holes: number, strokes: number, toPar: number, fetcher: Fetch = defaultFetch): Promise<boolean> {
-  const body = await call(server, "teejam_post_score", { p_token: token, p_course: course, p_holes: holes, p_strokes: strokes, p_to_par: toPar }, fetcher);
+/**
+ * A round is starting: the server hands back a ticket its score must be posted with (it takes a score
+ * only for a ticket at least 20 seconds a hole old, and only once). Null when there is none to be had.
+ */
+export async function roundStart(server: Server, token: string, course: string, holes: number, fetcher: Fetch = defaultFetch): Promise<number | null> {
+  const body = await call(server, "teejam_round_start", { p_token: token, p_course: course, p_holes: holes }, fetcher);
+  const ticket = body?.["ticket"];
+  return body?.["ok"] === true && typeof ticket === "number" ? ticket : null;
+}
+
+export async function postScore(server: Server, token: string, course: string, holes: number, strokes: number, toPar: number, ticket: number | null = null, fetcher: Fetch = defaultFetch): Promise<boolean> {
+  // No ticket (a server from before tickets) means the call the older server knows.
+  const args = { p_token: token, p_course: course, p_holes: holes, p_strokes: strokes, p_to_par: toPar, ...(ticket === null ? {} : { p_ticket: ticket }) };
+  const body = await call(server, "teejam_post_score", args, fetcher);
   return body !== null && body["ok"] === true;
 }
 
@@ -226,7 +250,12 @@ export async function pinClaim(server: Server, token: string, fetcher: Fetch = d
 // --- Challenges: one golfer dares another to beat their round on the same course and holes ---
 
 /** How to build a challenge's course again. */
-export type CourseSpec = { kind: "demo" } | { kind: "gen"; seed: string; biome: string; loops: number[]; version: string };
+/**
+ * A course a challenge is played on. `round` is the seed of the round that set the score: the one
+ * answering it plays with the same wind on every hole and the same luck from bad lies.
+ * Challenges sent before it existed have none, and play with wind of their own.
+ */
+export type CourseSpec = ({ kind: "demo" } | { kind: "gen"; seed: string; biome: string; loops: number[]; version: string }) & { round?: string };
 
 export interface Challenge {
   id: number;
@@ -262,12 +291,13 @@ export type ChallengeFailure = "session" | "no-such-tag" | "yourself" | "bad-sco
 const specOf = (value: unknown): CourseSpec | null => {
   if (typeof value !== "object" || value === null) return null;
   const spec = value as Record<string, unknown>;
-  if (spec["kind"] === "demo") return { kind: "demo" };
+  const round = typeof spec["round"] === "string" && spec["round"].length <= 80 ? { round: spec["round"] } : {};
+  if (spec["kind"] === "demo") return { kind: "demo", ...round };
   const loops = spec["loops"];
   if (spec["kind"] !== "gen" || typeof spec["seed"] !== "string" || typeof spec["biome"] !== "string" || !Array.isArray(loops)) return null;
   const clean = loops.filter((loop): loop is number => loop === 0 || loop === 1 || loop === 2);
   if (clean.length === 0 || clean.length !== loops.length || spec["seed"].length > 40) return null;
-  return { kind: "gen", seed: spec["seed"], biome: spec["biome"], loops: clean, version: String(spec["version"] ?? "") };
+  return { kind: "gen", seed: spec["seed"], biome: spec["biome"], loops: clean, version: String(spec["version"] ?? ""), ...round };
 };
 
 /** Dares the golfer with that tag to beat a round. */

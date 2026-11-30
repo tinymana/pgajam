@@ -89,4 +89,43 @@ test.describe("on a phone", () => {
     await page.locator(".viewtaps button", { hasText: "TOP VIEW" }).tap();
 
   });
+
+  test.describe("held upright", () => {
+    const upright = devices["Pixel 7"];
+    test.use({ viewport: upright.viewport });
+
+    test("every screen fits, held upright", async ({ page }) => {
+      test.setTimeout(600_000);
+      mkdirSync(SHOTS, { recursive: true });
+      await page.goto("/?detail=low&accounts=off");
+      await waitPhase(page, ["title", "error"]);
+      await shot(page, "60-upright-start");
+      await page.locator(".title--start").tap();
+      await waitPhase(page, ["initials"]);
+      for (const letter of ["U", "P", "R"]) await page.locator(".keypad__key", { hasText: new RegExp(`^${letter}$`) }).tap();
+      await shot(page, "61-upright-initials");
+      await page.locator(".keypad__key", { hasText: /^OK$/ }).tap();
+      await waitPhase(page, ["card"]);
+      await shot(page, "62-upright-card");
+      await page.locator(".career__go").tap();
+      await waitPhase(page, ["menu"]);
+      await shot(page, "63-upright-clubhouse");
+      await page.locator(".lobby__panel", { hasText: "PRO SHOP" }).tap();
+      await waitPhase(page, ["locker"]);
+      await shot(page, "64-upright-pro-shop", 2500);
+      await page.keyboard.press("Escape");
+      await waitPhase(page, ["menu"]);
+      await page.locator(".lobby__panel", { hasText: "PLAY" }).first().tap();
+      await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "play");
+      await shot(page, "65-upright-play");
+      await page.keyboard.press("Enter");
+      await waitPhase(page, ["intro", "aim"]);
+      await page.keyboard.press("Enter");
+      await waitPhase(page, ["aim"]);
+      await shot(page, "66-upright-aim", 2000);
+      await page.locator(".viewtaps button", { hasText: "MENU" }).tap();
+      await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pause");
+      await shot(page, "67-upright-paused");
+    });
+  });
 });

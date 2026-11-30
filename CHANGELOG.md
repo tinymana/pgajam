@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fair duels.** A challenge now plays in exactly the same wind on every hole, with the same luck from bad lies, as the round that set the score.
+- **Fair play on the server** (needs `supabase/migrations/0006_fair_play.sql` run once). Scores need a round started from the game and long enough ago to have been played. Scores and challenges need a par a real course could have. Rep can't jump faster than it can be earned. A skill build has to have been affordable. The weekly pin prize is paid in by the server.
+- **The golf skirt.** The studio's pleated golf skirt is in the Pro Shop under BOTTOMS (600 rep, uncommon), worn at the hips by either golfer.
+- **Hats and chains follow her.** On her, hats and shades sit by the top of her head and chains by her neck, as shoes already follow her feet.
+- **The phone held upright is tested again**, as a test of its own, with screenshots of each screen.
+
 - **Hands close round the grip.** The golfers' hands were modelled open and have no finger joints, so they hovered flat beside the club. Now the fingers are curled into a fist as the body loads (`hands.ts`), each hand turns so its fist runs along the shaft with the thumb pointing down it, and the shaft goes through the middle of both fists. Works for him and her. The GLOVE section of the Pro Shop now comes in close on the hands.
 
 - **Shoes on the right feet.** The shoe models are right shoes, and the right foot was getting the mirrored copy, so each foot wore the other's shoe. Now the left foot wears the mirrored (left) shoe, on him and her.

@@ -8,7 +8,7 @@
 import { FAN_GEAR } from "./fanpack";
 import type { Rarity } from "./locker";
 
-export type GearSlot = "hat" | "eyewear" | "chain" | "shoes" | "bag";
+export type GearSlot = "hat" | "eyewear" | "chain" | "shoes" | "bag" | "bottom";
 
 export interface Gear {
   /** File name in assets/gear (assets/fanpack for the fan pack), without its extension. Also the item's id after the slot. */
@@ -72,13 +72,16 @@ const STANDING: Gear[] = [
 
   shoe("shoegolf", "Tour Golf Shoes", "common", 300),
   shoe("shoeclassic", "Saddle Golf Shoes", "uncommon", 500),
+
+  // Worn at the hips from the waist to above the knee, wide enough at the hem to clear the thighs.
+  { key: "skirt", slot: "bottom", name: "Pleated Golf Skirt", rarity: "uncommon", price: 600, width: 0.56, at: [0, 0.656, -0.035] },
 ];
 
 export const GEAR: Gear[] = [...STANDING, ...FAN_GEAR];
 const BY_KEY = new Map(GEAR.map((gear) => [gear.key, gear]));
 export const gearByKey = (key: string): Gear | undefined => BY_KEY.get(key);
 /** The bone each kind of gear rides on. Shoes ride on both feet; a bag rides on nothing and stands on the ground. */
-export const GEAR_BONE: Record<Exclude<GearSlot, "bag">, string> = { hat: "Head", eyewear: "Head", chain: "Spine", shoes: "LeftFoot" };
+export const GEAR_BONE: Record<Exclude<GearSlot, "bag">, string> = { hat: "Head", eyewear: "Head", chain: "Spine", shoes: "LeftFoot", bottom: "Hips" };
 
 /**
  * Hangs a chain on the body: the model is a flat loop standing upright, and its height is laid

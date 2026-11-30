@@ -421,10 +421,10 @@ test("playing as her", async ({ page, browserName }) => {
   test.setTimeout(600_000);
   mkdirSync(SHOTS, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 720 });
-  // A locker that has chosen her, with a cap, a chain and golf shoes on.
+  // A locker that has chosen her, with a cap, a chain, the golf skirt and golf shoes on.
   await page.addInitScript(() => {
-    const equipped = { body: "body-her", hat: "hat-cap", chain: "chain-chaincuban", shoes: "shoes-shoegolf", top: "pat-5-top" };
-    window.localStorage.setItem("teejam:locker", JSON.stringify({ owned: ["pat-5", "hat-cap", "chain-chaincuban", "shoes-shoegolf"], equipped, lineColor: "#ffe14d" }));
+    const equipped = { body: "body-her", hat: "hat-cap", chain: "chain-chaincuban", shoes: "shoes-shoegolf", top: "pat-5-top", bottom: "bottom-skirt" };
+    window.localStorage.setItem("teejam:locker", JSON.stringify({ owned: ["pat-5", "hat-cap", "chain-chaincuban", "shoes-shoegolf", "bottom-skirt"], equipped, lineColor: "#ffe14d" }));
   });
   await page.goto("/?detail=low&accounts=off");
   await waitPhase(page, ["title", "error"]);

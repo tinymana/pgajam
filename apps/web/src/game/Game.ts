@@ -1,4 +1,4 @@
-import { SERVER, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, save, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
+import { SERVER, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -357,6 +357,10 @@ export class Game {
   private career: CareerStats = { ...EMPTY_CAREER, holeScores: [], differentials: [], skills: [...EMPTY_CAREER.skills] };
   private roundNumber = 0;
   private roundRng = Rng.fromString("round");
+  /** The server's ticket for this round's score (see account.ts roundStart). */
+  private roundTicket: Promise<number | null> = Promise.resolve(null);
+  /** The seed the round's wind and bad-lie luck come from; a challenge carries it, so both golfers get the same. */
+  private roundSeed = "round";
   private scores: (number | null)[] = [];
   private holeIndex = 0;
   private holeState!: HoleState;
@@ -1404,7 +1408,9 @@ export class Game {
     const session = this.session;
     if (!session) return this.showBoard(course, name, false);
     this.leaders = { course, name, week: false, rows: null, offline: false };
-    void postScore(server, session.token, course, this.roundHoles.length, strokes, toPar).then(() => this.showBoard(course, name, false));
+    const ticket = this.roundTicket;
+    this.roundTicket = Promise.resolve(null);
+    void ticket.then((held) => postScore(server, session.token, course, this.roundHoles.length, strokes, toPar, held)).then(() => this.showBoard(course, name, false));
   }
 
   /** A round is over: it can now be sent as a challenge, it answers the challenge it was played for, and it goes on the board. */
@@ -1414,7 +1420,7 @@ export class Game {
     this.lastRound = {
       course,
       name,
-      spec: made ? { kind: "gen", seed: made.seed, biome: made.biome, loops: [...new Set(this.roundHoles.map((entry) => entry.loop))], version: GENERATOR_VERSION } : { kind: "demo" },
+      spec: made ? { kind: "gen", seed: made.seed, biome: made.biome, loops: [...new Set(this.roundHoles.map((entry) => entry.loop))], version: GENERATOR_VERSION, round: this.roundSeed } : { kind: "demo", round: this.roundSeed },
       holes: this.roundHoles.length,
       strokes,
       toPar,
@@ -1570,7 +1576,8 @@ export class Game {
     this.audio.start();
     this.roundNumber += 1;
     this.resetMomentum();
-    this.roundRng = Rng.fromString(`pin-${spec.week}-${this.initials}-${this.roundNumber}`);
+    this.roundSeed = `pin-${spec.week}-${this.initials}-${this.roundNumber}`;
+    this.roundRng = Rng.fromString(this.roundSeed);
     this.roundHoles = [{ loop: 0, hole: spec.hole }];
     this.holeIndex = 0;
     const hole = this.hole;
@@ -1752,8 +1759,16 @@ export class Game {
     }
     this.saving = true;
     this.unsaved = false;
-    void save(server, session.token, { rep: this.rep, repEarned: this.repEarned, locker: this.locker }).then(() => {
+    void saveHeld(server, session.token, { rep: this.rep, repEarned: this.repEarned, locker: this.locker }).then((held) => {
       this.saving = false;
+      // The server keeps rep to what could have been earned; if it kept less, so does the game.
+      if (held && held.repEarned !== null && held.rep !== null && (held.repEarned < this.repEarned || held.rep < this.rep) && !this.unsaved) {
+        this.repEarned = Math.min(this.repEarned, held.repEarned);
+        this.rep = Math.min(this.rep, held.rep);
+        writeRep(this.rep);
+        writeRepEarned(this.repEarned);
+        this.publish();
+      }
       // A save that did not take is not chased: the device copy is intact and the next change sends everything again.
       if (this.unsaved) this.sync();
     });
@@ -1869,12 +1884,18 @@ export class Game {
     this.audio.start();
     this.menu = null;
     this.roundNumber += 1;
-    this.roundRng = Rng.fromString(`round-${this.initials}-${this.career.rounds}-${this.roundNumber}`);
+    // Answering a challenge: the same wind and luck the score was set with.
+    this.roundSeed = duel?.spec?.round ?? `round-${this.initials}-${this.career.rounds}-${this.roundNumber}`;
+    this.roundRng = Rng.fromString(this.roundSeed);
     this.roundHoles = holes;
     const course = this.course;
     this.roundPars = holes.map(({ loop, hole }) => (course ? (course.loops[loop]?.spec.holes[hole]?.par ?? 4) : (this.terrain.course.holes[hole]?.par ?? 4)));
     this.scores = holes.map(() => null);
     this.roundPutts = 0;
+    // Signed in, ask the server for the ticket this round's score will be posted with.
+    const server = this.server;
+    const session = this.session;
+    this.roundTicket = server && session ? roundStart(server, session.token, this.boardCourse().course, holes.length) : Promise.resolve(null);
     this.beginHole(0);
   }
 
@@ -2291,7 +2312,8 @@ export class Game {
     const club = CLUBS.find((c) => c.id === input.clubId) ?? this.club;
     this.clubIndex = CLUBS.indexOf(club);
     this.aimDeg = input.aimCdeg / 100;
-    const seed = hashString(`${this.initials}:${this.roundNumber}:${this.holeIndex}:${this.holeState.strokes}`);
+    // Bad-lie luck comes from the round's seed, so a challenge's two golfers draw from the same.
+    const seed = hashString(`${this.roundSeed}:${this.holeIndex}:${this.holeState.strokes}`);
     const carryBonus = this.carryBonus;
     // This shot uses the momentum it was struck with; the swing then moves momentum for the next one.
     if (!club.putter) this.shotMomentum(this.pendingMomentum);

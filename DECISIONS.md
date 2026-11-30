@@ -84,7 +84,7 @@ Cause: a putt took the full path and face error of the swing, as a full shot doe
 
 ## D-25 — Third-party sound effects (28 Nov 2026)
 
-The swing, strike, putt and cup recordings supplied by the creative director are from the Freesound community collection (file names `freesound_community-…`). The master prompt asks for original assets only, so these are an exception made on the creative director's instruction. **Open:** confirm the licence of each clip covers commercial use and whether credit is required, before public release. Source file names are kept in `art/source/sfx/SOURCES.md`.
+The swing, strike, putt and cup recordings supplied by the creative director are from the Freesound community collection (file names `freesound_community-…`). The master prompt asks for original assets only, so these are an exception made on the creative director's instruction. **Open:** confirm the licence of each clip covers commercial use and whether credit is required, before public release. Source file names are kept in `art/source/sfx/SOURCES.md`. (30 Nov 2026: the music is the creative director's own work, so only these sound effects need checking.)
 
 ## D-26 — Drop Sunday, first version (28 Nov 2026)
 
@@ -249,3 +249,20 @@ This deliberately departs from the brief's line that attributes "describe demons
 - **Open:**
   - The prices have not been play-tested against how fast rep comes in. Skills now compete with the Pro Shop for the same rep.
   - Whether competitive modes should later level everyone (as D-28 also asks for Touch).
+
+## D-44 — Fair duels and fair play (30 Nov 2026)
+
+**Asked for by:** creative director ("fairer duels"; on cheat-proofing: "not sure what you'd do here but go ahead").
+
+**Duels.** A challenge now carries the seed of the round that set its score (`CourseSpec.round`). The golfer answering it plays every hole in the same wind and draws the same luck from bad lies, since bad-lie luck now comes from the round seed rather than the golfer's initials. Pins were already the same, because they come from the course. Challenges sent before this have no seed and play in wind of their own.
+
+**Fair play: the server no longer believes whatever the game sends** (`supabase/migrations/0006_fair_play.sql`). The game runs on the player's own machine, so this can't stop a determined cheat, but it makes faking obvious things slow and visible:
+
+- A score needs a round ticket, which the game asks for when a round starts. A ticket is only good at least 20 seconds per hole after it was issued, and only once.
+- A score's implied par must be 3 to 5 a hole. This applies to challenges too.
+- Rep can grow by at most 2,000 at once plus 300 a minute since the last save. More than that is cut back, not refused, and the game adopts what the server kept. For ten minutes after an account is made, any rep the device already had comes in without limit. The weekly pin prize is now paid by the server.
+- A skill build must have been affordable from rep earned: the cheapest possible cost, with the three dearest levels counted as the free points, must not exceed career rep earned.
+
+**Rollout.** The game works with the server before and after this SQL runs. Without tickets it posts scores the old way.
+
+**Open:** a rate fast enough for honest play has not been measured against real rounds.

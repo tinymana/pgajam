@@ -459,7 +459,7 @@ export const ballColor = (loadout: Loadout): string => (BY_ID.get(loadout.ball)?
  */
 export function wornGear(loadout: Loadout): string[] {
   const keys: string[] = [];
-  for (const slot of ["hat", "eyewear", "chain", "shoes", "bag"] as const) {
+  for (const slot of ["hat", "eyewear", "chain", "shoes", "bag", "bottom"] as const) {
     const item = BY_ID.get(loadout[slot]);
     if (item?.gear) keys.push(item.tile === undefined ? item.gear : `${item.gear}#${item.tile}`);
   }
