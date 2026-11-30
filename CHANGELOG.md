@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Android swings fixed.** The swing measured a finger's movement with the browser's own movement count, which Chrome on Android gives in screen pixels (two to three times page pixels) or not at all. Swings there came out wild or dead. It is now measured from the finger's position, the same on every phone. Pull-to-refresh and page bounce are switched off too.
+- **Closest to the pin in the clubhouse.** The daily shot has its own panel on the main menu, flagged with the tries left today. It is still under Compete as well.
+- **A hole in one pays 5,000 rep** (was 500). The server's rep check makes room for it (`supabase/migrations/0007_hole_in_one.sql`).
+- **Phones, old and new, are tested.** A Moto G4, Galaxy S9+, Pixel 7 and Pixel 10 Pro XL (in Chromium, with a real touch swing) and an iPhone SE, 12 Mini and 17 Pro Max (in WebKit, Safari's engine) each go in by touch, through the card and clubhouse, to the first tee, with screenshots of each.
+
 - **The final screen shows your skills.** After a round, the card beside the scorecard showed the old ratings worked out from play (the ones now under FORM in My Career), which looked like stale stats. It now shows the skill levels you've built.
 
 - **Switching between him and her no longer loses the outfit.** After a switch, hats, chains, shoes and the skirt could be shown before their shapes had loaded, and then never appeared. Now a worn model only shows once it has loaded, on a fresh shape of its own.

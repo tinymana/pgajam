@@ -2,10 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Tee Jam</title>
     <style>
       html, body, #root { height: 100%; margin: 0; background: #0b1020; }
+      /* No pull-to-refresh or page bounce on phones (a swing that starts near the top could reload the page on Android). */
+      html, body { overscroll-behavior: none; }
     </style>
   </head>
   <body>

@@ -266,3 +266,15 @@ This deliberately departs from the brief's line that attributes "describe demons
 **Rollout.** The game works with the server before and after this SQL runs. Without tickets it posts scores the old way.
 
 **Open:** a rate fast enough for honest play has not been measured against real rounds.
+
+## D-45 — Hole in one: 5,000 rep (30 Nov 2026)
+
+**Asked for by:** creative director ("if you get a hole-in-one it should be a lot of rep").
+
+5,000 rep, half the price of a skill's top level, against 400 for an albatross and 150 for an eagle. The server's rep check (D-44) now allows 7,000 at once instead of 2,000, so a hole in one on top of a round's rep is never cut back (`0007_hole_in_one.sql`).
+
+## D-46 — Closest to the pin on the main menu (30 Nov 2026)
+
+**Asked for by:** creative director (players had trouble finding the daily shot under Compete).
+
+It is a fifth clubhouse panel, after Pro Shop, so the existing panels keep their places. When signed in, it shows a badge with the tries left today. It stays in Compete too, and BACK returns to wherever it was opened from.

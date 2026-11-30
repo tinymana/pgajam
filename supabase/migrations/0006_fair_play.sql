@@ -7,8 +7,8 @@
 --     and a score is only taken for a ticket at least 20 seconds per hole old, used once.
 --   * A score's par total (strokes minus score to par) must be one a real course could have: 3 to 5
 --     a hole. The same goes for a challenge's score.
---   * Rep can only grow so fast: 2,000 at once plus 300 a minute since the last save (a hole in one
---     pays 500). The weekly closest-to-the-pin prize is now paid in by the server itself.
+--   * Rep can only grow so fast: 2,000 at once plus 300 a minute since the last save (raised to 7,000
+--     at once by 0007, when a hole in one went up to 5,000). The weekly closest-to-the-pin prize is now paid in by the server itself.
 --   * A skill build (career.skills) must have been affordable from the rep the golfer has earned.
 --
 -- Safe to run more than once.

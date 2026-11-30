@@ -609,7 +609,10 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "compete");
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
+  // The daily pin shot has its own panel in the clubhouse too, flagged with the tries left today.
   for (let i = 0; i < 3; i++) await page.keyboard.press("d");
+  expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("CLOSEST TO THE PIN");
+  await page.keyboard.press("d");
   expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("OPTIONS");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "options");

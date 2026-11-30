@@ -377,6 +377,12 @@ export class Game {
   private lockerTouch: { id: number; x: number; y: number } | null = null;
   private spinX = 0;
   private spinY = 0;
+  /** When the clubhouse last asked how many pin tries are left. */
+  private pinCheckedAt = -Infinity;
+  /** Where the closest-to-the-pin screen was opened from, for its BACK. */
+  private pinFrom: "lobby" | "compete" = "lobby";
+  /** Where the swinging pointer last was, to measure its moves (see onPointerMove). */
+  private swingAt: { id: number; x: number; y: number } | null = null;
   /** The skill highlighted on the player card. */
   private skillIndex = 0;
   /** Levels put on since the card was opened, newest last, with the rep each cost: these can be taken back. */
@@ -687,6 +693,17 @@ export class Game {
     let menu: MenuState;
     const dares = (this.duels ?? []).filter((row) => row.open && !row.sent).length;
     const skillPoints = freeLeft(this.build);
+    const pinLeft = this.session ? (this.pinBoardNow?.left ?? 0) : 0;
+    // Signed in, the clubhouse checks how many of today's pin tries are left (once a minute at most).
+    if (id === "lobby" && this.server && this.session && this.clock - this.pinCheckedAt > 60) {
+      this.pinCheckedAt = this.clock;
+      const session = this.session;
+      void pinBoard(this.server, session.token).then((held) => {
+        if (!held || this.session !== session) return;
+        this.pinBoardNow = held;
+        if (this.menu?.id === "lobby" && this.phase === "menu") this.openMenu("lobby", this.menu.index);
+      });
+    }
     if (id === "title") {
       // The start screen has nothing to choose: any key or tap goes in.
       menu = { id, title: "", subtitle: "", index: 0, items: [] };
@@ -699,7 +716,7 @@ export class Game {
         index: at,
         items: [
           { label: "PLAY", art: "quick", detail: "QUICK PLAY · COURSE PORTAL · COURSE VAULT", about: "Straight to the first tee, a brand new nine, or a course you kept." },
-          { label: "COMPETE", art: "ctp", detail: "MULTIPLAYER · CLOSEST TO THE PIN · LEADERBOARD", about: "Dare a friend, take this week's shot at the pin, and see who is top.", ...(dares > 0 ? { badge: dares } : {}) },
+          { label: "COMPETE", art: "duel", detail: "MULTIPLAYER · CLOSEST TO THE PIN · LEADERBOARD", about: "Dare a friend, take this week's shot at the pin, and see who is top.", ...(dares > 0 ? { badge: dares } : {}) },
           {
             label: "MY CAREER",
             art: "career",
@@ -708,6 +725,14 @@ export class Game {
             ...(skillPoints > 0 ? { badge: skillPoints } : {}),
           },
           { label: "PRO SHOP", art: "locker", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP`, about: "Spend your rep. Clothes, hats, chains, patterns, and this week's drop." },
+          // The daily shot has a panel of its own, so nobody has to hunt for it under Compete.
+          {
+            label: "CLOSEST TO THE PIN",
+            art: "ctp",
+            detail: pinLeft > 0 ? `${pinLeft} ${pinLeft === 1 ? "TRY" : "TRIES"} LEFT TODAY · ${weeklyPin().yards} YDS` : `DAILY SHOT · ${weeklyPin().yards} YDS · WIN ${PIN_PRIZE.toLocaleString()} REP`,
+            about: "One approach shot, the same for everyone, five tries a day. Nearest ball of the week takes the rep.",
+            ...(pinLeft > 0 ? { badge: pinLeft } : {}),
+          },
           { label: "OPTIONS", small: true },
           { label: "EXIT" },
         ],
@@ -918,7 +943,7 @@ export class Game {
         this.start();
         return;
       case "options":
-        if (last) this.openMenu("lobby", 4);
+        if (last) this.openMenu("lobby", 5);
         else {
           const channel = (["music", "effects", "announcer"] as const)[i];
           const chosen = menu.items[i]?.label;
@@ -949,7 +974,10 @@ export class Game {
         else if (i === 1) this.openMenu("compete");
         else if (i === 2) this.toCard();
         else if (i === 3) this.openLocker();
-        else if (i === 4) this.openMenu("options");
+        else if (i === 4) {
+          this.pinFrom = "lobby";
+          this.openPin();
+        } else if (i === 5) this.openMenu("options");
         else this.openMenu("title");
         break;
       case "play":
@@ -960,8 +988,10 @@ export class Game {
         break;
       case "compete":
         if (i === 0) this.openDuels();
-        else if (i === 1) this.openPin();
-        else if (i === 2) {
+        else if (i === 1) {
+          this.pinFrom = "compete";
+          this.openPin();
+        } else if (i === 2) {
           this.showBoard(QUICK_PLAY_BOARD, "MANA SPRINGS", true);
           this.openMenu("board");
         } else this.openMenu("lobby", 1);
@@ -1226,7 +1256,8 @@ export class Game {
     const id = this.menu?.id;
     if (id === "pause") return this.resumeShot();
     if (id === "lobby") this.openMenu("title");
-    else if (id === "options") this.openMenu("lobby", 4);
+    else if (id === "options") this.openMenu("lobby", 5);
+    else if (id === "pin" && this.pinFrom === "lobby") this.openMenu("lobby", 4);
     else if (id === "play") this.openMenu("lobby");
     else if (id === "compete") this.openMenu("lobby", 1);
     else if (id === "biome" || id === "vault" || id === "course") this.openMenu("play", id === "vault" ? 2 : 1);
@@ -2487,7 +2518,8 @@ export class Game {
     else if (toPar >= 1) this.say(pickLine("bogey"), "bad");
 
     const prize: [number, string] | null =
-      shot.result.outcome === "holed" && before.strokes === 0 ? [500, "HOLE IN ONE"]
+      // A hole in one is the rarest thing in the game, and pays like it: half of a top skill level.
+      shot.result.outcome === "holed" && before.strokes === 0 ? [HOLE_IN_ONE_REP, "HOLE IN ONE"]
       : toPar <= -3 ? [400, "ALBATROSS"]
       : toPar === -2 ? [150, "EAGLE"]
       : toPar === -1 ? [50, "BIRDIE"]
@@ -2839,6 +2871,7 @@ export class Game {
         if (this.meter.stage !== "idle") break;
         // A finger can also turn the aim: see onPointerMove.
         this.aimDrag = event.pointerType === "touch" ? { id: event.pointerId, x: event.clientX, y: event.clientY, last: event.clientX, on: false } : null;
+        this.swingAt = { id: event.pointerId, x: event.clientX, y: event.clientY };
         this.tracker.begin();
         try {
           this.canvas.setPointerCapture(event.pointerId);
@@ -2876,13 +2909,26 @@ export class Game {
       }
     }
     if (this.phase !== "aim" || this.tracker.stage === "idle") return;
-    const outcome = this.tracker.move(event.movementX, event.movementY, event.timeStamp, this.club.putter);
+    // How far the pointer moved. With the mouse locked, only the browser's own count exists. Otherwise
+    // it is measured from where the pointer was: Chrome on Android reports a finger's movementX in
+    // screen pixels rather than page pixels (or not at all), which made swings there far too touchy.
+    let dx = event.movementX;
+    let dy = event.movementY;
+    const at = this.swingAt;
+    if (!document.pointerLockElement && at && at.id === event.pointerId) {
+      dx = event.clientX - at.x;
+      dy = event.clientY - at.y;
+      at.x = event.clientX;
+      at.y = event.clientY;
+    }
+    const outcome = this.tracker.move(dx, dy, event.timeStamp, this.club.putter);
     this.dirty = true;
     if (outcome) this.fireSwing(outcome);
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
     if (this.aimDrag?.id === event.pointerId) this.aimDrag = null;
+    if (this.swingAt?.id === event.pointerId) this.swingAt = null;
     const swipe = this.lockerTouch;
     if (swipe && swipe.id === event.pointerId) {
       this.lockerTouch = null;
@@ -3615,6 +3661,8 @@ export const PANEL_MENUS: ReadonlySet<MenuId> = new Set<MenuId>(["lobby", "play"
 
 /** What the week's closest to the pin pays its winner. The server pays it; this is for the screens. */
 const PIN_PRIZE = 1000;
+/** Rep for a hole in one. The server's rep check allows for it (supabase/migrations/0007_hole_in_one.sql). */
+const HOLE_IN_ONE_REP = 5000;
 
 /** This week's contest shot: which hole of the built-in course, how far out, and the wind. The same for everyone. */
 function weeklyPin(): { week: number; hole: number; yards: number; windMph: number; windBearing: number } {

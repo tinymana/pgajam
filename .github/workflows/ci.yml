@@ -28,13 +28,19 @@ jobs:
       - run: pnpm test
 
   browsers:
-    name: Cross-browser determinism (${{ matrix.browser }})
+    name: Cross-browser determinism (${{ matrix.project }})
     runs-on: ubuntu-latest
     needs: check
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        include:
+          - { project: chromium, engine: chromium }
+          - { project: firefox, engine: firefox }
+          - { project: webkit, engine: webkit }
+          # Phones, old and new: Android sizes in Chromium, iPhones in WebKit (e2e/devices.spec.ts).
+          - { project: phones-android, engine: chromium }
+          - { project: phones-ios, engine: webkit }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -43,10 +49,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @pgajam/web exec playwright install --with-deps ${{ matrix.browser }}
-      - run: pnpm --filter @pgajam/web exec playwright test --project=${{ matrix.browser }}
+      - run: pnpm --filter @pgajam/web exec playwright install --with-deps ${{ matrix.engine }}
+      - run: pnpm --filter @pgajam/web exec playwright test --project=${{ matrix.project }}
       - uses: actions/upload-artifact@v4
-        if: always() && matrix.browser == 'chromium'
+        if: always() && matrix.project == 'chromium'
         with:
           name: play-through-screenshots
           path: apps/web/test-results/shots

@@ -17,15 +17,19 @@ export default defineConfig({
     timeout: 120_000,
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", testIgnore: /devices\.spec/, use: { ...devices["Desktop Chrome"] } },
     {
       name: "firefox",
+      testIgnore: /devices\.spec/,
       use: {
         ...devices["Desktop Firefox"],
         // Headless Firefox on GPU-less CI machines refuses WebGL unless told to use software rendering.
         launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true, "webgl.disabled": false } },
       },
     },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    { name: "webkit", testIgnore: /devices\.spec/, use: { ...devices["Desktop Safari"] } },
+    // Phones, old and new: Android sizes in Chromium, iPhones in WebKit (see e2e/devices.spec.ts).
+    { name: "phones-android", testMatch: /devices\.spec/, use: { browserName: "chromium" } },
+    { name: "phones-ios", testMatch: /devices\.spec/, use: { browserName: "webkit" } },
   ],
 });
