@@ -3361,7 +3361,8 @@ export class Game {
       }
     },
     setMomentum: (birdies: number): void => {
-      this.momentum = { perfectStreak: birdies, fireShots: birdies >= 3 ? 3 : 0, birdieStreak: 0, coldStreak: 0 };
+      // A negative number sets a cold spell of that many holes instead.
+      this.momentum = { perfectStreak: Math.max(0, birdies), fireShots: birdies >= 3 ? 3 : 0, birdieStreak: 0, coldStreak: Math.max(0, -birdies) };
       this.applyTouch();
       this.view.setFire(this.fireActive);
       this.previewDirty = true;

@@ -497,6 +497,11 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await waitPhase(page, ["aim"]);
   await shot(page, "03o-duel-tee", 1500);
 
+  // Two holes over par in a row: the Ice Cold badge sits where the On Fire badge does.
+  await page.evaluate(() => window.__arcadeGolf!.setMomentum(-2));
+  expect((await state(page)).iceCold).toBe(true);
+  await shot(page, "03x-ice-cold", 500);
+
   // Escape pauses between shots; quitting goes back to the lobby and leaves the dare open.
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pause");

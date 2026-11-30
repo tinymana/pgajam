@@ -28,6 +28,7 @@ import clubIron from "../assets/ui2/club_iron.webp";
 import clubPutter from "../assets/ui2/club_putter.webp";
 import clubWedge from "../assets/ui2/club_wedge.webp";
 import fireBadge from "../assets/ui2/fire.webp";
+import iceBadge from "../assets/ui2/ice.webp";
 
 const CLUB_PICTURES = { driver: clubDriver, iron: clubIron, wedge: clubWedge, putter: clubPutter };
 import perfectStamp from "../assets/ui/perfect.png";
@@ -711,8 +712,8 @@ function Momentum({ hud }: { hud: HudState }) {
   // Cold comes first: two holes over par in a row. It stays up until a par or better thaws it.
   if (hud.iceCold && hud.momentum === "none")
     return (
-      <div className="ice-badge">
-        <b>ICE COLD</b>
+      <div className="fire-badge fire-badge--ice">
+        <img src={iceBadge} alt="Ice cold" />
         <div className="fire-badge__note">TWO OVER PAR IN A ROW · MAKE PAR TO THAW</div>
       </div>
     );

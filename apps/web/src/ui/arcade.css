@@ -795,3 +795,9 @@ button.gauge__label { z-index: 4; }
 .viewtaps button { padding: 0.55em 0.9em; font: inherit; font-size: clamp(9px, 1.4vw, 13px); font-weight: 900; color: #fff; background: rgba(12, 10, 40, 0.72); border: 2px solid rgba(255, 255, 255, 0.35); border-radius: 999px; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
 .viewtaps button.on, .viewtaps button:active { color: #1a0b33; background: linear-gradient(180deg, #ffe66a, #ffb400); border-color: #fff; }
 .aimhint { align-self: auto; }
+
+/* The studio's Ice Cold badge sits where the On Fire badge does; it holds still and shivers faintly. */
+.fire-badge--ice { width: clamp(120px, 14vw, 210px); animation: none; }
+.fire-badge--ice img { animation: ice-chill 2.4s ease-in-out infinite; }
+@keyframes ice-chill { 50% { filter: drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.45)) drop-shadow(0 0 14px rgba(140, 220, 255, 0.9)); } }
+@media (prefers-reduced-motion: reduce) { .fire-badge--ice img { animation: none; } }

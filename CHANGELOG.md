@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Ice Cold badge art.** The studio's Ice Cold badge replaces the stand-in text badge.
+
 - **Touch: Flyover, Top View and Menu buttons** sit above the aiming hint on touch screens. Tapping anywhere ends a flyover, as before.
 
 - **Drag the dot for draw and fade.** On the dial, put a finger on the ball and drag the red dot left (draw) or right (fade); it follows the finger. On touch screens the DRAW and FADE buttons, which did not fit, are now small labels under the dial.
