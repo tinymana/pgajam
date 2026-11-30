@@ -814,3 +814,4 @@
 .fire-badge--steamy img { animation: steamy-puff 1.6s ease-in-out infinite; transform-origin: 50% 80%; }
 @keyframes steamy-puff { 50% { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .fire-badge--steamy img { animation: none; } }
+.fire-badge--ice .fire-badge__note, .fire-badge--steamy .fire-badge__note { text-align: center; white-space: nowrap; }

@@ -715,7 +715,7 @@ function Momentum({ hud }: { hud: HudState }) {
     return (
       <div className="fire-badge fire-badge--ice">
         <img src={iceBadge} alt="Ice cold" />
-        <div className="fire-badge__note">TWO OVER PAR IN A ROW · MAKE PAR TO THAW</div>
+        <div className="fire-badge__note">MAKE PAR TO THAW</div>
       </div>
     );
   if (hud.momentum === "fire")
@@ -731,7 +731,7 @@ function Momentum({ hud }: { hud: HudState }) {
     return (
       <div className="fire-badge fire-badge--steamy">
         <img src={steamyBadge} alt="You're steamy: heating up" />
-        <div className="fire-badge__note">HEATING UP · KEEP IT GOING</div>
+        <div className="fire-badge__note">HEATING UP</div>
       </div>
     );
   if (hud.perfectStreak === 1) return <div className="momentum momentum--streak">PERFECT ×1</div>;
