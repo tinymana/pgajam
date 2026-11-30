@@ -29,7 +29,8 @@ test.describe("on a phone", () => {
   };
 
   test("every screen fits, held sideways", async ({ page }) => {
-    test.setTimeout(900_000);
+    // Long: it shares the machine with the full-round test.
+    test.setTimeout(1_500_000);
     mkdirSync(SHOTS, { recursive: true });
     await page.goto("/?detail=low&accounts=off");
     await waitPhase(page, ["title", "error"]);
@@ -86,7 +87,6 @@ test.describe("on a phone", () => {
     await page.locator(".viewtaps button", { hasText: "TOP VIEW" }).tap();
     expect((await state(page)).topView).toBe(true);
     await shot(page, "58-phone-top-view", 1500);
-    await page.locator(".viewtaps button", { hasText: "TOP VIEW" }).tap();
 
   });
 
