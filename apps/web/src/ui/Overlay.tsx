@@ -1191,6 +1191,14 @@ export function Overlay({ game }: { game: Game }) {
         </div>
       )}
       {hud.phase === "title" && <Title game={game} />}
+      {(inPlay || hud.phase === "pinDone") && (
+        // Shown only on a phone held upright (see arcade.css): the course needs the screen sideways.
+        <div className="rotate" role="status">
+          <span className="rotate__phone" aria-hidden="true" />
+          <b>TURN YOUR PHONE SIDEWAYS</b>
+          <small>THE COURSE PLAYS ON A WIDE SCREEN</small>
+        </div>
+      )}
       {(hud.phase === "menu" || hud.phase === "card" || hud.phase === "summary") && hud.initials.length >= 3 && (
         <div className="repbadge" aria-label={`${hud.rep} rep to spend, ${hud.repEarned} earned in all`}>
           <b>{hud.rep.toLocaleString()}</b>

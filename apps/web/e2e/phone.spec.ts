@@ -122,8 +122,10 @@ test.describe("on a phone", () => {
       await waitPhase(page, ["intro", "aim"]);
       await page.keyboard.press("Enter");
       await waitPhase(page, ["aim"]);
+      // The course itself asks for the phone to be turned sideways.
+      await expect(page.locator(".rotate")).toBeVisible();
       await shot(page, "66-upright-aim", 2000);
-      await page.locator(".viewtaps button", { hasText: "MENU" }).tap();
+      await page.keyboard.press("Escape");
       await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pause");
       await shot(page, "67-upright-paused");
     });

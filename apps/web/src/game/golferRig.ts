@@ -341,7 +341,10 @@ export class GolferRig {
 
   /** Puts on the studio models the loadout calls for (hat, shades, chain, shoes) and takes off the rest. */
   private wear(keys: string[]): void {
-    for (const [key, meshes] of this.gear) for (const mesh of meshes) mesh.visible = keys.includes(key);
+    // A model only shows once its shape has loaded: the WebGPU renderer keeps the first form it draws
+    // a mesh in, so one shown while still empty stayed invisible after its shape arrived. That is
+    // what left a golfer bare after switching between him and her.
+    for (const [key, meshes] of this.gear) for (const mesh of meshes) mesh.visible = keys.includes(key) && mesh.geometry.getAttribute("position") !== undefined;
     let shod = false;
     for (const worn of keys) {
       // A printed model is `<key>#<pattern>`; it is its own entry, with its own material.
@@ -426,13 +429,17 @@ export class GolferRig {
       });
       this.gear.set(worn, meshes);
       void loadStatic(url).then((loaded) => {
-        geometry.copy(loaded);
+        // A fresh geometry, handed to the meshes, rather than filling in the empty one they were made with.
+        const shaped = loaded.clone();
         if (gear.drape) {
-          const position = geometry.getAttribute("position");
-          geometry.setAttribute("position", new THREE.BufferAttribute(drapeChain(position.array, gear.width), 3));
-          geometry.computeVertexNormals();
+          const position = shaped.getAttribute("position");
+          shaped.setAttribute("position", new THREE.BufferAttribute(drapeChain(position.array, gear.width), 3));
+          shaped.computeVertexNormals();
         }
-        for (const mesh of meshes) mesh.visible = this.worn.includes(worn);
+        for (const mesh of meshes) {
+          mesh.geometry = shaped;
+          mesh.visible = this.worn.includes(worn);
+        }
       });
     }
     this.worn = keys;

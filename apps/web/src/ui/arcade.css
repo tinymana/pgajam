@@ -891,3 +891,14 @@
 .skills__price--free { color: #5dff8a; }
 .skills__price--short { color: #8f86b8; }
 .skills__price--max { color: #b3a9d6; }
+
+/* A phone held upright gets the menus, but not the course: it asks to be turned sideways. */
+.rotate { display: none; }
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotate { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; pointer-events: auto; background: radial-gradient(circle at 50% 40%, rgba(40, 24, 90, 0.96), rgba(8, 6, 26, 0.98)); font-family: "Montserrat", system-ui, sans-serif; }
+  .rotate b { font: 900 italic 24px/1.1 "Montserrat", system-ui, sans-serif; color: var(--gold); letter-spacing: 0.02em; }
+  .rotate small { font: 700 11px/1.3 "Montserrat", system-ui, sans-serif; letter-spacing: 0.14em; color: #b3a9d6; }
+  .rotate__phone { width: 54px; height: 92px; border: 4px solid #fff; border-radius: 12px; box-shadow: 0 0 24px rgba(255, 207, 31, 0.5); animation: rotate-turn 2.2s ease-in-out infinite; }
+  @keyframes rotate-turn { 0%, 25% { transform: rotate(0deg); } 55%, 100% { transform: rotate(-90deg); } }
+  @media (prefers-reduced-motion: reduce) { .rotate__phone { animation: none; transform: rotate(-90deg); } }
+}

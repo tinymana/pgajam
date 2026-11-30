@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Switching between him and her no longer loses the outfit.** After a switch, hats, chains, shoes and the skirt could be shown before their shapes had loaded, and then never appeared. Now a worn model only shows once it has loaded, on a fresh shape of its own.
+- **Phone held upright:** the menus work upright, but the course asks you to turn the phone sideways. Upright, the golfer was off screen and the controls were cut off.
+- **The skirt hangs.** It turns with the hips but tips only half as far when the golfer bends over the ball.
+
 - **New menu art.** All 11 clubhouse, Play, Compete and Course Portal panels use the studio's new artwork in place of screenshot crops.
 
 - **Fair duels.** A challenge now plays in exactly the same wind on every hole, with the same luck from bad lies, as the round that set the score.
