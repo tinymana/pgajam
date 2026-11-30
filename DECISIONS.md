@@ -234,18 +234,18 @@ Every round and every contest shot starts with no heat and no cold spell. This r
 - The choice is a free wardrobe slot, GOLFER (HIM / HER), saved with the rest of the locker (and so with the account).
 - **Open:** worn models (hats, chains) were fitted on him; they may sit a little off on her. Shoes follow her foot joints and are sized to her foot length (added the same day). The golf skirt model he also sent is not used yet.
 
-## D-43 — Skill points that change the ball (30 Nov 2026)
+## D-43 — Skill levels, bought with rep, that change the ball (30 Nov 2026)
 
-**Decided by:** creative director. He asked for skills that "should affect play", with everyone starting on 1 in each and 3 to spend, then chose from options: skills change the ball (not only the controls), a point every 1,500 rep earned, builds count in every mode, and the performance dots kept as "form".
+**Decided by:** creative director. He asked for skills that "should affect play", with everyone starting on 1 in each and 3 to spend. From options he chose skills that change the ball (not only the controls), builds that count in every mode, and the performance dots kept as "form". On earning, he first picked a point per 1,500 rep earned, then the same day settled on levels bought with rep: "very expensive", and dearer each time ("every time you buy power block it goes up"). Levels bought cannot be sold back.
 
 This deliberately departs from the brief's line that attributes "describe demonstrated player ability rather than automatically modifying gameplay physics". The brief's other line, that new players must be able to beat experienced ones on execution, is why the effects stay modest.
 
-- **Effects** live in `apps/web/src/game/skills.ts` as fixed numbers (`AT_TEN`), rising evenly from nothing at level 1 to the full amount at 10. The card prints them, so no effect is hidden.
+- **Prices** (`LEVEL_PRICE` in `apps/web/src/game/skills.ts`). After 3 free levels, reaching level 2 costs 1,000 rep, then 1,500, 2,000, 3,000, 4,000, 5,000, 6,500, 8,000 and 10,000 for level 10. That is 41,000 to max one skill and 246,000 for all six. A level bought on the current visit to the card can be taken back for its rep, to undo a slip; otherwise levels are kept.
+- **Effects** live in the same file as fixed numbers (`AT_TEN`), rising evenly from nothing at level 1 to the full amount at 10. The card prints them, so no effect is hidden.
 - **Where they act.** Accuracy, Putting and Consistency scale the swing's errors before the engine sees the shot. Power adds to `carryBonus`, the same lever On Fire uses. Ball Control scales the shaping and spin inputs. Recovery is a new optional engine input, `ShotContext.lieReliefMil`.
 - **Engine changes:** `lieReliefMil`, which takes back part of a bad lie's speed, spin and mis-hit penalty, and spin-bias and in-air spin limits raised from ±1000 to ±1500 so Ball Control's extra isn't clipped at full taps. Inputs inside the old limits behave exactly as before, so the golden hashes are unchanged.
 - **Determinism** holds: a skill build is an input like any other, and the same inputs give the same shot.
-- **Storage.** The build is stored on the career (`skills`, so it syncs with the account). Points available = 3 + floor(career rep / 1,500) − points spent. Points can be moved freely.
+- **Storage.** The build is stored on the career (`skills`), so it syncs with the account; rep paid goes through the usual rep save.
 - **Open:**
-  - Whether respecs should cost something.
+  - The prices have not been play-tested against how fast rep comes in. Skills now compete with the Pro Shop for the same rep.
   - Whether competitive modes should later level everyone (as D-28 also asks for Touch).
-  - The 1,500-rep pace has not been play-tested; every skill maxed is about 76,500 rep.

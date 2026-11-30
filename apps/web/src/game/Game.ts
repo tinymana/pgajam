@@ -52,7 +52,7 @@ import { SceneView } from "./SceneView";
 import { Store } from "./store";
 import { ClickMeter, SwingTracker, type SwingOutcome, isPerfect, readSwing } from "./swing";
 import { loadVault, saveVault, type VaultEntry } from "./vault";
-import { SKILLS, SKILL_LABELS, MAX_LEVEL, REP_PER_POINT, airSpinScale, buildOf, lieRelief, nextPointAt, pointsLeft, pointsSpent, powerCarry, shapeSwing, shapingScale, skillNote, storedBuild, type Build } from "./skills";
+import { SKILLS, SKILL_LABELS, airSpinScale, buildOf, freeLeft, lieRelief, nextPrice, pointsSpent, powerCarry, shapeSwing, shapingScale, skillNote, storedBuild, type Build } from "./skills";
 
 import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
 
@@ -157,7 +157,7 @@ export interface HudState {
   /** Performance ratings ("form"): what the golfer has shown. They do not change the ball. */
   attributes: Attributes;
   /** The skill build (skills.ts): spent points, which do change the ball. */
-  skills: { rows: { id: string; label: string; level: number; note: string }[]; left: number; nextAt: number; index: number };
+  skills: { rows: { id: string; label: string; level: number; note: string; price: number | null; canTakeBack: boolean }[]; free: number; index: number };
   career: CareerStats;
   /** Earned traits: Touch (sweet spot) and Vision (putting line). */
   touch: TraitLevel;
@@ -375,6 +375,8 @@ export class Game {
   private spinY = 0;
   /** The skill highlighted on the player card. */
   private skillIndex = 0;
+  /** Levels put on since the card was opened, newest last, with the rep each cost: these can be taken back. */
+  private skillsPlaced: { skill: string; paid: number }[] = [];
   private topView = false;
   /** Controls list: hidden unless asked for with H, to keep the screen clear. */
   private help = false;
@@ -680,7 +682,7 @@ export class Game {
     const course = this.course;
     let menu: MenuState;
     const dares = (this.duels ?? []).filter((row) => row.open && !row.sent).length;
-    const skillPoints = pointsLeft(this.build, this.repEarned);
+    const skillPoints = freeLeft(this.build);
     if (id === "title") {
       // The start screen has nothing to choose: any key or tap goes in.
       menu = { id, title: "", subtitle: "", index: 0, items: [] };
@@ -697,8 +699,8 @@ export class Game {
           {
             label: "MY CAREER",
             art: "career",
-            detail: skillPoints > 0 ? `${skillPoints} SKILL POINT${skillPoints === 1 ? "" : "S"} TO SPEND` : `HANDICAP ${formatIndex(handicapIndex(this.career))} · ${this.career.rounds} ROUNDS`,
-            about: "Your card: spend skill points, see your stats, handicap, nickname and photo.",
+            detail: skillPoints > 0 ? `${skillPoints} FREE SKILL POINT${skillPoints === 1 ? "" : "S"} TO SPEND` : `HANDICAP ${formatIndex(handicapIndex(this.career))} · ${this.career.rounds} ROUNDS`,
+            about: "Your card: build your skills with rep, see your stats, handicap, nickname and photo.",
             ...(skillPoints > 0 ? { badge: skillPoints } : {}),
           },
           { label: "PRO SHOP", art: "locker", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP`, about: "Spend your rep. Clothes, hats, chains, patterns, and this week's drop." },
@@ -1649,7 +1651,6 @@ export class Game {
     void pinClaim(server, session.token).then((won) => {
       if (won <= 0 || this.session !== session) return;
       this.rep += won;
-      this.skillPointCheck(this.repEarned, this.repEarned + won);
       this.repEarned += won;
       writeRep(this.rep);
       writeRepEarned(this.repEarned);
@@ -1759,6 +1760,7 @@ export class Game {
   }
 
   private toCard(): void {
+    this.skillsPlaced = [];
     while (this.initials.length < 3) this.initials += "A";
     // Signed in, the golfer is already loaded (and may have just been brought level with the server).
     if (this.session?.tag !== this.initials) this.loadGolfer();
@@ -2213,7 +2215,6 @@ export class Game {
     // A contest shot earns nothing by itself (and five a day could otherwise be farmed).
     if (this.pinActive) return;
     this.rep += points;
-    this.skillPointCheck(this.repEarned, this.repEarned + points);
     this.repEarned += points;
     this.holeRep += points;
     writeRep(this.rep);
@@ -2222,13 +2223,6 @@ export class Game {
     this.popupId += 1;
     this.popups.push({ id: this.popupId, text: `+${points} REP`, why, until: this.clock + 1.9 });
     this.dirty = true;
-  }
-
-  /** A skill point comes with every REP_PER_POINT rep earned: say so when one arrives. */
-  private skillPointCheck(before: number, after: number): void {
-    if (Math.floor(after / REP_PER_POINT) <= Math.floor(before / REP_PER_POINT)) return;
-    this.say("SKILL POINT! SPEND IT IN MY CAREER", "good", false);
-    this.audio.fanfare(1);
   }
 
   /** Highlight a skill on the player card. */
@@ -2241,21 +2235,50 @@ export class Game {
   }
 
   /**
-   * Put a point into a skill (+1) or take one back (−1). Points can be moved freely between
-   * skills; how many there are is set by rep earned.
+   * Put a level on a skill (+1) or take one back (−1). The first three levels are free; after that
+   * each is bought with rep at LEVEL_PRICE. Only a level put on since the card was opened can be
+   * taken back, and its rep comes back with it.
    */
   skillAdjust(index: number, delta: 1 | -1): void {
     const skill = SKILLS[index];
     if (!skill) return;
     this.skillIndex = index;
     const build = this.build;
-    const level = build[skill] + delta;
-    if (level < 1 || level > MAX_LEVEL || (delta > 0 && pointsLeft(build, this.repEarned) <= 0)) {
-      this.audio.blip();
-      this.publish();
-      return;
+    if (delta > 0) {
+      const price = nextPrice(build, skill);
+      if (price === null || this.rep < price) {
+        this.audio.blip();
+        this.publish();
+        return;
+      }
+      if (price > 0) {
+        this.rep -= price;
+        writeRep(this.rep);
+        this.sync();
+        this.say(`${SKILL_LABELS[skill]} ${build[skill] + 1}! -${price.toLocaleString()} REP`, "good", false);
+      }
+      this.skillsPlaced.push({ skill, paid: price });
+      build[skill] += 1;
+    } else {
+      // The newest level put on this skill since the card opened, if any.
+      let at = -1;
+      for (let i = this.skillsPlaced.length - 1; i >= 0; i--) if (this.skillsPlaced[i]!.skill === skill) {
+        at = i;
+        break;
+      }
+      if (at < 0 || build[skill] <= 1) {
+        this.audio.blip();
+        this.publish();
+        return;
+      }
+      const [placed] = this.skillsPlaced.splice(at, 1);
+      if (placed && placed.paid > 0) {
+        this.rep += placed.paid;
+        writeRep(this.rep);
+        this.sync();
+      }
+      build[skill] -= 1;
     }
-    build[skill] = level;
     this.career.skills = storedBuild(build);
     saveCareer(this.initials, this.career);
     this.pushProfile();
@@ -3326,9 +3349,8 @@ export class Game {
       buff: this.who.buff,
       attributes: attributes(this.career),
       skills: {
-        rows: SKILLS.map((id) => ({ id, label: SKILL_LABELS[id], level: this.build[id], note: skillNote(id, this.build[id]) })),
-        left: pointsLeft(this.build, this.repEarned),
-        nextAt: nextPointAt(this.repEarned),
+        rows: SKILLS.map((id) => ({ id, label: SKILL_LABELS[id], level: this.build[id], note: skillNote(id, this.build[id]), price: nextPrice(this.build, id), canTakeBack: this.skillsPlaced.some((placed) => placed.skill === id) })),
+        free: freeLeft(this.build),
         index: this.skillIndex,
       },
       career: { ...this.career },

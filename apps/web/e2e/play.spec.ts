@@ -370,23 +370,25 @@ test("spending skill points on the player card", async ({ page, browserName }) =
   await page.keyboard.press("Enter");
   await waitPhase(page, ["card"]);
   let skills = (await state(page)).skills;
-  expect(skills.left).toBe(3);
+  expect(skills.free).toBe(3);
   expect(skills.rows.map((row) => row.level)).toEqual([1, 1, 1, 1, 1, 1]);
   await shot(page, "03s-skills-new", 800);
-  // Two on Power, one on Recovery; a fourth has nothing to spend, and taking one back frees it.
+  // Two free points on Power, one on Recovery; a fourth costs rep this golfer hasn't got.
   await page.keyboard.press("d");
   await page.keyboard.press("d");
   for (let i = 0; i < 3; i++) await page.keyboard.press("s");
   await page.keyboard.press("d");
   await page.keyboard.press("d");
   skills = (await state(page)).skills;
-  expect(skills.left).toBe(0);
+  expect(skills.free).toBe(0);
   expect(skills.rows.map((row) => row.level)).toEqual([3, 1, 1, 2, 1, 1]);
+  expect(skills.rows[3]?.price).toBe(1500);
   await shot(page, "03t-skills-spent", 500);
+  // A level put on by mistake comes back off before leaving the card.
   await page.keyboard.press("a");
-  expect((await state(page)).skills.left).toBe(1);
+  expect((await state(page)).skills.free).toBe(1);
   await page.keyboard.press("d");
-  // Kept with the career between visits.
+  // Kept with the career between visits, and from then on kept for good.
   await page.reload();
   await waitPhase(page, ["title", "error"]);
   await page.keyboard.press("Enter");
@@ -395,6 +397,8 @@ test("spending skill points on the player card", async ({ page, browserName }) =
   await page.keyboard.press("Enter");
   await waitPhase(page, ["card"]);
   expect((await state(page)).skills.rows.map((row) => row.level)).toEqual([3, 1, 1, 2, 1, 1]);
+  await page.keyboard.press("a");
+  expect((await state(page)).skills.rows[0]?.level).toBe(3);
 
   // In the clubhouse the mouse picks a panel and stays on it, however the panels open around it.
   await page.keyboard.press("Enter");

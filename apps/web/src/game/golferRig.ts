@@ -349,7 +349,7 @@ export class GolferRig {
       skin.flipY = false;
       const material = print === undefined ? new THREE.MeshLambertMaterial({ map: skin, side: THREE.DoubleSide }) : printedMaterial(skin, Number(print), gear.width);
       const geometry = new THREE.BufferGeometry();
-      // Shoes come as one model, worn on the left foot and mirrored onto the right.
+      // Shoes come as one model (a right shoe), worn on both feet, mirrored for the left.
       const sides = gear.slot === "shoes" ? [1, -1] : [1];
       const meshes = sides.map((side) => {
         if (gear.slot === "bag") {
@@ -388,7 +388,10 @@ export class GolferRig {
           }
           mesh.position.set((at.x - rest.x) * undo, (at.y - rest.y) * undo, (at.z - rest.z) * undo);
           mesh.rotation.set((gear.pitch ?? 0) * DEG, (gear.yaw ?? 0) * DEG * side, 0, "XYZ");
-          mesh.scale.set(width * side * undo, width * undo, width * undo);
+          // The shoe models are right shoes (toe along -x, so their sides are along z). Flipping z
+          // swaps a shoe's inside and outside without turning it round: the left foot gets a left shoe.
+          const across = gear.slot === "shoes" ? -1 : 1;
+          mesh.scale.set(width * side * undo, width * undo, width * across * undo);
         }
         mesh.visible = false;
         mesh.frustumCulled = false;

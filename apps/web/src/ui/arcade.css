@@ -852,7 +852,7 @@
 .skills__left--on { color: #241300; background: linear-gradient(180deg, #ffe26a, #ffcf1f 55%, #ff9a00); box-shadow: 0 0 14px rgba(255, 190, 0, 0.6); animation: skill-glow 1.4s ease-in-out infinite; }
 @keyframes skill-glow { 50% { box-shadow: 0 0 4px rgba(255, 190, 0, 0.2); } }
 @media (prefers-reduced-motion: reduce) { .skills__left--on { animation: none; } }
-.skills__row { display: grid; grid-template-columns: clamp(90px, 11vw, 150px) auto auto auto 1fr; align-items: center; gap: clamp(4px, 0.6vw, 9px); padding: 2px 6px; border-radius: 8px; }
+.skills__row { display: grid; grid-template-columns: clamp(90px, 11vw, 150px) auto auto auto clamp(42px, 4.6vw, 62px) 1fr; align-items: center; gap: clamp(4px, 0.6vw, 9px); padding: 2px 6px; border-radius: 8px; }
 .skills__row--on { background: rgba(255, 207, 31, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 207, 31, 0.45); }
 .skills__label { font: 800 clamp(7px, 0.9vw, 12px)/1 "Montserrat", system-ui, sans-serif; color: var(--gold); letter-spacing: 0.04em; }
 .skills__step { all: unset; cursor: pointer; display: grid; place-items: center; width: clamp(20px, 2vw, 26px); height: clamp(20px, 2vw, 26px); border-radius: 50%; font: 900 clamp(12px, 1.2vw, 16px)/1 "Montserrat", system-ui, sans-serif; color: #fff; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25); touch-action: manipulation; }
@@ -887,3 +887,7 @@
   .skills__step { width: 26px; height: 26px; }
   .skills__row { padding: 1px 4px; }
 }
+.skills__price { font: 900 clamp(8px, 0.85vw, 11px)/1 "Montserrat", system-ui, sans-serif; color: var(--gold); text-align: right; font-variant-numeric: tabular-nums; }
+.skills__price--free { color: #5dff8a; }
+.skills__price--short { color: #8f86b8; }
+.skills__price--max { color: #b3a9d6; }

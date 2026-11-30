@@ -95,10 +95,10 @@ function Skills({ hud, game }: { hud: HudState; game: Game }) {
     <div className="skills">
       <div className="skills__head">
         <b>SKILLS</b>
-        <span className={s.left > 0 ? "skills__left skills__left--on" : "skills__left"}>
-          {s.left} POINT{s.left === 1 ? "" : "S"} TO SPEND
+        <span className={s.free > 0 ? "skills__left skills__left--on" : "skills__left"}>
+          {s.free > 0 ? `${s.free} FREE POINT${s.free === 1 ? "" : "S"}` : `${hud.rep.toLocaleString()} REP TO SPEND`}
         </span>
-        <small>NEXT POINT AT {s.nextAt.toLocaleString()} REP EARNED</small>
+        <small>{s.free > 0 ? "PUT THEM ON ANY SKILL" : "EACH LEVEL COSTS MORE · TAKE BACK BEFORE YOU LEAVE"}</small>
       </div>
       {s.rows.map((row, i) => {
         const color = DOT_ROWS.find((d) => d.key === row.id)?.color ?? "#fff";
@@ -109,7 +109,7 @@ function Skills({ hud, game }: { hud: HudState; game: Game }) {
               type="button"
               className="skills__step"
               aria-label={`Take a point off ${row.label}`}
-              disabled={row.level <= 1}
+              disabled={!row.canTakeBack}
               onPointerDown={(event) => {
                 event.stopPropagation();
                 game.skillAdjust(i, -1);
@@ -126,7 +126,7 @@ function Skills({ hud, game }: { hud: HudState; game: Game }) {
               type="button"
               className="skills__step"
               aria-label={`Put a point on ${row.label}`}
-              disabled={row.level >= 10 || s.left <= 0}
+              disabled={row.price === null || hud.rep < row.price}
               onPointerDown={(event) => {
                 event.stopPropagation();
                 game.skillAdjust(i, 1);
@@ -134,6 +134,9 @@ function Skills({ hud, game }: { hud: HudState; game: Game }) {
             >
               +
             </button>
+            <span className={row.price === null ? "skills__price skills__price--max" : row.price === 0 ? "skills__price skills__price--free" : hud.rep < row.price ? "skills__price skills__price--short" : "skills__price"}>
+              {row.price === null ? "MAX" : row.price === 0 ? "FREE" : row.price.toLocaleString()}
+            </span>
             <span className="skills__note">{row.note}</span>
           </div>
         );

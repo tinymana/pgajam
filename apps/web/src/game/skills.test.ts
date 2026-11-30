@@ -1,20 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { careerFrom } from "./career";
-import { STARTER_BUILD, buildOf, lieRelief, nextPointAt, pointsEarned, pointsLeft, pointsSpent, powerCarry, shapeSwing, shapingScale, skillNote, storedBuild } from "./skills";
+import { LEVEL_PRICE, STARTER_BUILD, buildOf, freeLeft, lieRelief, nextPrice, pointsSpent, powerCarry, shapeSwing, shapingScale, skillNote, storedBuild } from "./skills";
 
 describe("skills", () => {
-  it("everyone starts on 1 in each skill with 3 points to spend", () => {
+  it("everyone starts on 1 in each skill with 3 free points", () => {
     const build = buildOf(careerFrom(null).skills);
     expect(build).toEqual(STARTER_BUILD);
-    expect(pointsLeft(build, 0)).toBe(3);
+    expect(freeLeft(build)).toBe(3);
+    expect(nextPrice(build, "power")).toBe(0);
   });
 
-  it("a point comes with every 1,500 rep earned", () => {
-    expect(pointsEarned(1499)).toBe(3);
-    expect(pointsEarned(1500)).toBe(4);
-    expect(pointsEarned(4600)).toBe(6);
-    expect(nextPointAt(0)).toBe(1500);
-    expect(nextPointAt(1500)).toBe(3000);
+  it("after the free points each level costs rep, more the higher the skill", () => {
+    const build = { ...STARTER_BUILD, power: 3, recovery: 2 };
+    expect(freeLeft(build)).toBe(0);
+    expect(nextPrice(build, "power")).toBe(2000);
+    expect(nextPrice(build, "recovery")).toBe(1500);
+    expect(nextPrice(build, "accuracy")).toBe(1000);
+    expect(nextPrice({ ...build, power: 9 }, "power")).toBe(10000);
+    expect(nextPrice({ ...build, power: 10 }, "power")).toBeNull();
+    for (let n = 3; n < LEVEL_PRICE.length; n++) expect(LEVEL_PRICE[n]!).toBeGreaterThan(LEVEL_PRICE[n - 1]!);
+    expect(LEVEL_PRICE.reduce((a, b) => a + b, 0)).toBe(41000);
   });
 
   it("reads stored builds safely", () => {
@@ -22,7 +27,7 @@ describe("skills", () => {
     const build = { ...STARTER_BUILD, power: 4, putting: 2 };
     expect(buildOf(storedBuild(build))).toEqual(build);
     expect(pointsSpent(build)).toBe(4);
-    expect(pointsLeft(build, 0)).toBe(0);
+    expect(freeLeft(build)).toBe(0);
   });
 
   it("level 1 changes nothing: a golfer with no points spent hits the shots they always did", () => {

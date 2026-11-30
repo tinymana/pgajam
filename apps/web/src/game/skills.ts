@@ -1,7 +1,8 @@
 /**
- * Skills: the golfer's build. Every golfer starts with 1 in each of six skills and 3 points to
- * spend; another point comes with every 1,500 rep earned over a career (rep spent in the Pro Shop
- * still counts). Each skill runs from 1 to 10.
+ * Skills: the golfer's build. Every golfer starts with 1 in each of six skills and 3 free points
+ * to put on them. After that each level is bought with rep, dearer the higher the skill goes
+ * (LEVEL_PRICE). Each skill runs from 1 to 10. Levels are kept; a level bought by mistake can be
+ * taken back, for its rep, before leaving the card.
  *
  * Unlike the performance ratings (career.ts, shown as "form"), skills change the ball. They do it
  * openly: every effect is a fixed number shown on the card, applied to the shot's inputs before the
@@ -25,8 +26,13 @@ export const SKILL_LABELS: Record<Skill, string> = {
 };
 
 export const MAX_LEVEL = 10;
+/** Free points every golfer starts with, to put on whichever skills they like. */
 export const START_POINTS = 3;
-export const REP_PER_POINT = 1500;
+/**
+ * After the free points, each level is bought with rep, and it gets dearer the higher the skill:
+ * LEVEL_PRICE[n] is the price of reaching level n. Taking a skill from 1 to 10 costs 41,000 rep.
+ */
+export const LEVEL_PRICE = [0, 0, 1000, 1500, 2000, 3000, 4000, 5000, 6500, 8000, 10000];
 
 /** What each skill gives at level 10 (it grows evenly from nothing at level 1). */
 export const AT_TEN = {
@@ -61,13 +67,15 @@ export function buildOf(stored: unknown): Build {
 /** A build as it is stored on the career. */
 export const storedBuild = (build: Build): number[] => SKILLS.map((skill) => build[skill]);
 
-/** Points a golfer has had in all: the starting three, and one per 1,500 rep earned. */
-export const pointsEarned = (repEarned: number): number => START_POINTS + Math.floor(Math.max(0, repEarned) / REP_PER_POINT);
 export const pointsSpent = (build: Build): number => SKILLS.reduce((sum, skill) => sum + build[skill] - 1, 0);
-/** Points still to spend (never below nothing, even for a build stored before the rules changed). */
-export const pointsLeft = (build: Build, repEarned: number): number => Math.max(0, pointsEarned(repEarned) - pointsSpent(build));
-/** The career rep total at which the next point comes. */
-export const nextPointAt = (repEarned: number): number => (Math.floor(Math.max(0, repEarned) / REP_PER_POINT) + 1) * REP_PER_POINT;
+/** Free points still to place. */
+export const freeLeft = (build: Build): number => Math.max(0, START_POINTS - pointsSpent(build));
+/** What the next level of a skill costs in rep: nothing while free points are left; null at the top. */
+export function nextPrice(build: Build, skill: Skill): number | null {
+  const next = build[skill] + 1;
+  if (next > MAX_LEVEL) return null;
+  return freeLeft(build) > 0 ? 0 : LEVEL_PRICE[next]!;
+}
 
 /** 0 at level 1, 1 at level 10. */
 export const share = (lvl: number): number => (level(lvl) - 1) / (MAX_LEVEL - 1);
