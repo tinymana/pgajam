@@ -748,3 +748,32 @@
 @media (prefers-reduced-motion: reduce) { .lobby__badge { animation: none; } }
 @media (max-aspect-ratio: 1/1) { .lobby__foot { width: 88vw; } }
 .title__press--start { left: 24.3%; width: 51.4%; top: 78.2%; height: 10.4%; }
+
+/* Touch controls for playing a shot. The shape labels and spin arrows are always buttons; the aim and club buttons show on touch screens only. */
+button.gauge__label { padding: 0.6em 0.5em; font: inherit; font-size: clamp(6px, 0.62vw, 9px); font-weight: 800; background: none; border: 0; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.spinball__tap { padding: 6px 14px; background: none; border: 0; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.touchonly { display: none; }
+@media (pointer: coarse) {
+  .touchonly { display: flex; }
+  button.gauge__label { font-size: clamp(9px, 1.4vw, 13px); }
+  .spinball__tap { padding: 12px 22px; }
+}
+.clubtaps { flex-direction: column; gap: 4px; margin-left: 10px; }
+.aimtaps { justify-content: center; gap: clamp(10px, 3vw, 28px); width: 100%; align-self: flex-end; }
+.clubtaps button, .aimtaps button { padding: 0.55em 0.9em; font: inherit; font-size: clamp(10px, 1.6vw, 15px); font-weight: 900; color: #fff; background: rgba(12, 10, 40, 0.72); border: 2px solid rgba(255, 255, 255, 0.35); border-radius: 12px; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.clubtaps button:active, .aimtaps button:active { border-color: var(--gold); transform: scale(0.95); }
+
+/* Touch pads over the dial (shape, before the swing) and over the spinning ball (roll and spin, in the air). */
+.gauge__pad { position: absolute; inset: -6%; z-index: 3; border-radius: 50%; pointer-events: auto; touch-action: none; cursor: grab; }
+.spinball { z-index: 3; }
+.spinball__pad { position: absolute; inset: -14% -30% 8% -30%; z-index: 3; pointer-events: auto; touch-action: none; cursor: grab; }
+.spinball__label { position: relative; z-index: 4; }
+@media (pointer: coarse) {
+  /* On a touch screen the shape buttons are proper buttons, big enough for a thumb. */
+  button.gauge__label { z-index: 4; padding: 0.7em 0.9em; font-size: clamp(10px, 1.5vw, 14px); color: #fff; opacity: 1; background: rgba(12, 10, 40, 0.75); border: 2px solid rgba(255, 255, 255, 0.35); border-radius: 999px; }
+  button.gauge__label.gauge__label--on { color: #1a0b33; background: linear-gradient(180deg, #ffe66a, #ffb400); border-color: #fff; }
+  .gauge__label--l { left: -8%; }
+  .gauge__label--r { right: -8%; }
+  .spinball__label { font-size: clamp(9px, 1.4vw, 13px); }
+}
+button.gauge__label { z-index: 4; }

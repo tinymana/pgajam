@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Touch controls for shape, roll and spin.** Before the swing, the dial is a touch pad: swipe (or tap) left for draw, right for fade, a longer swipe for more. On a phone the DRAW and FADE labels are proper thumb-sized buttons. In the air, the spinning ball is a pad too: swipe up for roll, down for spin, longer for more. A short swipe anywhere no longer speeds the shot up by mistake; only a clean tap does. Swiping up or down on the dial before the swing explains that roll and spin go on in the air.
+
+- **Touch controls for the whole shot.** In the air, swipe up for roll or down for spin back (or tap the arrows on the spinning ball); a plain tap still speeds the shot up. Before the swing, tap DRAW or FADE beside the power dial to shape it. On touch screens there are also buttons to turn the aim and to take a longer or shorter club.
+
 - **Start screen and clubhouse (D-40).** The start screen is the new title art alone ("press start to enter" is painted in; any key or tap goes in). Everything else lives in one hub, the **Clubhouse**: PLAY (Quick Play, Course Portal, Course Vault), COMPETE (Multiplayer, Closest to the Pin, Leaderboard), MY CAREER and PRO SHOP as panels, with OPTIONS as a small button underneath. Dares waiting show as a badge on Compete and on Multiplayer. Going back returns to the panel you came from.
 
 - **Menus restyled.** Course Portal and Course Vault are picture panels like the lobby (one picture per kind of country; a long vault slides along). Multiplayer and Closest to the Pin are card screens like the leaderboard: a big gold button for the thing to do, then rows with each golfer's picture, DARE / WAITING / WON / LOST tags and ranks. The title screen is unchanged: its buttons are painted into the title art.

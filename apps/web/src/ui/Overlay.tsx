@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { Attributes } from "../game/career";
 import { FACES, type Face, type Game, type HudState } from "../game/Game";
 import { PATTERNS, PATTERN_COLUMNS } from "../game/locker";
@@ -729,10 +730,49 @@ function Momentum({ hud }: { hud: HudState }) {
 }
 
 /**
+ * A patch of the screen that reads a finger: a swipe (which way, and how many steps long) or a
+ * tap (where on the patch). It keeps the touch to itself, so a swipe here is never taken for a swing.
+ */
+function SwipePad({ className, onSwipe, onTap, label }: { className: string; onSwipe: (dx: number, dy: number) => void; onTap: (x: number, y: number) => void; label: string }) {
+  const start = useRef<{ id: number; x: number; y: number } | null>(null);
+  return (
+    <div
+      className={className}
+      role="button"
+      aria-label={label}
+      onPointerDown={(event) => {
+        start.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        event.stopPropagation();
+      }}
+      onPointerUp={(event) => {
+        const from = start.current;
+        start.current = null;
+        if (!from || from.id !== event.pointerId) return;
+        const dx = event.clientX - from.x;
+        const dy = event.clientY - from.y;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) >= SWIPE_MIN) onSwipe(dx, dy);
+        else {
+          const box = event.currentTarget.getBoundingClientRect();
+          onTap((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+        }
+      }}
+      onPointerCancel={() => {
+        start.current = null;
+      }}
+    />
+  );
+}
+/** How far a finger travels on a pad, in screen pixels, before it is a swipe; each further stretch this long is another step. */
+const SWIPE_MIN = 12;
+const SWIPE_STEP = 34;
+const swipeSteps = (distance: number): number => Math.min(3, 1 + Math.floor((Math.abs(distance) - SWIPE_MIN) / SWIPE_STEP));
+
+/**
  * The studio's round power gauge. The lit ring is uncovered clockwise as power builds, and the
  * ball in the middle shows where the shot shape is set (left draw, right fade, up roll, down spin).
  */
-function Meter({ hud }: { hud: HudState }) {
+function Meter({ hud, game }: { hud: HudState; game: Game }) {
   const usingMeter = hud.meterStage !== "idle";
   const fill = usingMeter ? hud.meterPower : hud.swingBack;
   const active = usingMeter || hud.swingStage !== "idle";
@@ -752,10 +792,27 @@ function Meter({ hud }: { hud: HudState }) {
       {hud.powerTarget >= 0 && <i className="gauge__target" style={{ transform: `rotate(${225 + hud.powerTarget * 270}deg)` }} />}
       <span className="gauge__full">{hud.powerFull}</span>
       {!hud.isPutter && <i className="gauge__dot" style={{ left: `${50 + hud.spinX * 13}%`, top: `${46.5 + hud.spinY * 13}%` }} />}
+      {!hud.isPutter && hud.phase === "aim" && (
+        <SwipePad
+          className="gauge__pad"
+          label="Swipe left for draw, right for fade"
+          onSwipe={(dx, dy) => {
+            // Sideways shapes the shot. Up and down are roll and spin, which are put on while the ball is in the air.
+            if (Math.abs(dx) >= Math.abs(dy)) for (let i = 0; i < swipeSteps(dx); i++) game.shapeBy(dx < 0 ? -1 : 1);
+            else game.explainAirSpin();
+          }}
+          onTap={(x) => game.shapeBy(x < 0.5 ? -1 : 1)}
+        />
+      )}
       {!hud.isPutter && (
         <>
-          <span className={`gauge__label gauge__label--l${hud.spinX < 0 ? " gauge__label--on" : ""}`}>◀ DRAW</span>
-          <span className={`gauge__label gauge__label--r${hud.spinX > 0 ? " gauge__label--on" : ""}`}>FADE ▶</span>
+          {/* The labels are buttons too, so the shot can be shaped by touch. */}
+          <button type="button" className={`gauge__label gauge__label--l${hud.spinX < 0 ? " gauge__label--on" : ""}`} onPointerDown={() => game.shapeBy(-1)}>
+            ◀ DRAW
+          </button>
+          <button type="button" className={`gauge__label gauge__label--r${hud.spinX > 0 ? " gauge__label--on" : ""}`} onPointerDown={() => game.shapeBy(1)}>
+            FADE ▶
+          </button>
         </>
       )}
     </div>
@@ -767,26 +824,36 @@ function Meter({ hud }: { hud: HudState }) {
  * forward under an up arrow for roll, backward over a down arrow for spin back, at one of three
  * speeds for the three taps.
  */
-function SpinBall({ hud }: { hud: HudState }) {
+function SpinBall({ hud, game }: { hud: HudState; game: Game }) {
   const level = Math.min(3, Math.abs(hud.airSpin));
   const roll = hud.airSpin < 0;
   const back = hud.airSpin > 0;
   return (
     <div className={`spinball spinball--${level}${roll ? " spinball--roll" : back ? " spinball--back" : ""}`}>
-      <div className="spinball__arrows spinball__arrows--up">
+      {/* The arrows are buttons: tap (or swipe up or down anywhere on the screen) while the ball is in the air. */}
+      <button type="button" className="spinball__arrows spinball__arrows--up spinball__tap" aria-label="Roll" onPointerDown={() => game.airSpinBy(-1)}>
         {[3, 2, 1].map((n) => (
           <i key={n} className={roll && level >= n ? "on" : ""} />
         ))}
-      </div>
+      </button>
       <div className="spinball__ball">
         <div className="spinball__skin" style={{ backgroundImage: `url(${ballSpin})` }} />
       </div>
-      <div className="spinball__arrows spinball__arrows--down">
+      <button type="button" className="spinball__arrows spinball__arrows--down spinball__tap" aria-label="Spin back" onPointerDown={() => game.airSpinBy(1)}>
         {[1, 2, 3].map((n) => (
           <i key={n} className={back && level >= n ? "on" : ""} />
         ))}
-      </div>
-      <div className="spinball__label">{roll ? "ROLL" : back ? "SPIN" : hud.airSpinOpen ? "TAP ↑ ROLL · ↓ SPIN" : ""}</div>
+      </button>
+      {/* The whole ball is a pad too: swipe up for roll or down for spin, a longer swipe for more; or tap its top or bottom half. */}
+      <SwipePad
+        className="spinball__pad"
+        label="Swipe up for roll, down for spin"
+        onSwipe={(dx, dy) => {
+          if (Math.abs(dy) >= Math.abs(dx)) for (let i = 0; i < swipeSteps(dy); i++) game.airSpinBy(dy < 0 ? -1 : 1);
+        }}
+        onTap={(_x, y) => game.airSpinBy(y < 0.5 ? -1 : 1)}
+      />
+      <div className="spinball__label">{roll ? "ROLL" : back ? "SPIN" : hud.airSpinOpen ? "SWIPE ↑ ROLL · ↓ SPIN" : ""}</div>
     </div>
   );
 }
@@ -866,9 +933,27 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
                   {hud.isPutter ? "ROLL IT" : `CARRY ${hud.clubCarryYards}`} · {hud.lie}
                 </div>
               </div>
+              {/* On a touch screen: a club longer or shorter. */}
+              <div className="touchonly clubtaps">
+                <button type="button" aria-label="Longer club" onPointerDown={() => game.clubBy(-1)}>
+                  ▲
+                </button>
+                <button type="button" aria-label="Shorter club" onPointerDown={() => game.clubBy(1)}>
+                  ▼
+                </button>
+              </div>
             </div>
-            <div className="dock__gap" />
-            <Meter hud={hud} />
+            <div className="dock__gap">
+              {/* On a touch screen: hold to turn the aim. */}
+              <div className="touchonly aimtaps">
+                {([-1, 1] as const).map((way) => (
+                  <button key={way} type="button" aria-label={way < 0 ? "Aim left" : "Aim right"} onPointerDown={() => game.aimHold(way)} onPointerUp={() => game.aimHold(0)} onPointerLeave={() => game.aimHold(0)} onPointerCancel={() => game.aimHold(0)}>
+                    {way < 0 ? "◀ AIM" : "AIM ▶"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Meter hud={hud} game={game} />
           </div>
           {(hud.powerReadout || hud.meterStage === "accuracy") && (
             <div className="swingline">
@@ -926,7 +1011,7 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
         </div>
       )}
       {hud.stamp && <img key={hud.stamp} className="stamp" src={hud.stamp === "perfect" ? perfectStamp : whoopsStamp} alt={hud.stamp === "perfect" ? "Perfect!" : "Whoops!"} />}
-      {hud.phase === "flight" && (hud.airSpinOpen || hud.airSpin !== 0) && <SpinBall hud={hud} />}
+      {hud.phase === "flight" && (hud.airSpinOpen || hud.airSpin !== 0) && <SpinBall hud={hud} game={game} />}
       {hud.phase === "flight" && <div className="hints hints--solo">SPACE / CLICK TO FAST-FORWARD</div>}
     </>
   );

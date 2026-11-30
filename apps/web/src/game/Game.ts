@@ -337,6 +337,8 @@ export class Game {
   /** The shot in play counts toward the week (a try was spent on the server). */
   private pinCounts = false;
   private pinReturnAt = 0;
+  /** A finger down during the flight: where it started, to tell a swipe from a tap when it lifts. */
+  private flightTouch: { id: number; y: number } | null = null;
   /** The contest shot just played: centimetres from the hole (null: missed the green) and whether it counted. */
   private pinLast: { cm: number | null; counts: boolean } = { cm: null, counts: false };
   private rivalBusy = false;
@@ -1371,6 +1373,42 @@ export class Game {
       this.duels = null;
     }
     this.postRound(strokes, toPar);
+  }
+
+  // --- Touch controls: everything the keys do while playing, for a phone ---
+
+  /** A step of draw (-1) or fade (+1), before the swing. */
+  shapeBy(direction: number): void {
+    if (this.canShape) this.stepShape(direction);
+    this.publish();
+  }
+
+  /** Says when roll and spin are put on, for a golfer who tries to set them before the swing. */
+  explainAirSpin(): void {
+    if (this.phase !== "aim" || this.calloutQueue.some((line) => line.text.startsWith("ROLL AND SPIN"))) return;
+    this.say("ROLL AND SPIN: SWIPE UP OR DOWN WHILE THE BALL IS IN THE AIR", "neutral", false);
+    this.publish();
+  }
+
+  /** A tap of roll (-1) or spin back (+1), while the ball is in the air. */
+  airSpinBy(direction: number): void {
+    this.tapAirSpin(direction);
+    this.publish();
+  }
+
+  /** A club longer (-1) or shorter (+1). */
+  clubBy(direction: number): void {
+    if (this.phase !== "aim" || this.tracker.stage !== "idle" || this.meter.stage !== "idle") return;
+    this.changeClub(direction);
+    this.publish();
+  }
+
+  /** Turns the aim left (-1) or right (+1) for as long as it is held; 0 lets go. */
+  aimHold(direction: number): void {
+    this.keys.delete("a");
+    this.keys.delete("d");
+    if (direction < 0) this.keys.add("a");
+    else if (direction > 0) this.keys.add("d");
   }
 
   /** Pauses between shots: carry on, or quit to the lobby. */
@@ -2600,7 +2638,8 @@ export class Game {
         if (this.holeOutTime > 0.6) this.advance();
         break;
       case "flight":
-        if (this.shot) this.shot.speed = 5;
+        // Decided when the finger lifts: a swipe up or down is roll or spin, a plain tap speeds the shot up.
+        this.flightTouch = { id: event.pointerId, y: event.clientY };
         break;
       case "aim":
         if (this.flyover) {
@@ -2630,6 +2669,17 @@ export class Game {
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
+    const touch = this.flightTouch;
+    if (touch && touch.id === event.pointerId) {
+      this.flightTouch = null;
+      if (this.phase === "flight" && this.shot) {
+        const up = touch.y - event.clientY;
+        // A swipe is roll or spin, a longer one more of it. Only a finger that barely moved, and was
+        // lifted rather than taken over by the browser, is a tap to speed the shot up.
+        if (Math.abs(up) > SWIPE && this.airSpinOpen) for (let i = 0; i < Math.min(3, 1 + Math.floor((Math.abs(up) - SWIPE) / 40)); i++) this.airSpinBy(up > 0 ? -1 : 1);
+        else if (Math.abs(up) <= TAP && event.type === "pointerup") this.shot.speed = 5;
+      }
+    }
     if (this.tracker.stage === "idle") return;
     const outcome = this.phase === "aim" ? this.tracker.release(event.timeStamp, this.club.putter) : null;
     this.tracker.cancel();
@@ -3369,6 +3419,11 @@ function writeMomentum(initials: string, momentum: MomentumState): void {
     // Without storage the heat lasts for this visit only.
   }
 }
+
+/** How far a finger has to travel, in screen pixels, to count as a swipe and not a tap. */
+const SWIPE = 14;
+/** How little a finger may move and still be a tap. */
+const TAP = 8;
 
 /** The longest tag the game lets a golfer type. Three letters is still the arcade way; more is allowed. */
 const TAG_MAX = 8;
