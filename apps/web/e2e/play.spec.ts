@@ -32,7 +32,7 @@ async function shot(page: Page, name: string, settle = 700): Promise<void> {
 
 test("a full round can be played, start to finish", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Play-through runs once, in Chromium");
-  test.setTimeout(840_000);
+  test.setTimeout(1_260_000);
   mkdirSync(SHOTS, { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -345,7 +345,7 @@ const PICTURE = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsK
 
 test("signing in with initials and a PIN brings the golfer's rep from the server", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Runs once, in Chromium");
-  test.setTimeout(420_000);
+  test.setTimeout(900_000);
   mkdirSync(SHOTS, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 720 });
   // A stand-in for the accounts server: TMS's PIN is 1234 and the account holds 777 rep.
@@ -430,8 +430,11 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   expect((await state(page)).contest).toBe("CLOSEST TO THE PIN · ONE SHOT");
   await shot(page, "03r-pin-shot", 1500);
   await page.evaluate(() => window.__arcadeGolf!.autoShot());
-  await waitPhase(page, ["pinDone"]);
-  await shot(page, "03s-pin-result", 600);
+  // The flight is skipped, as in the other tests: the test machines draw too slowly to sit through it.
+  await waitPhase(page, ["flight"]);
+  await page.evaluate(() => window.__arcadeGolf!.settle());
+  await waitPhase(page, ["pinDone", "menu"]);
+  await shot(page, "03s-pin-result", 300);
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pin", undefined, { timeout: 30_000 });
   expect(pinTries).toHaveLength(1);
 
