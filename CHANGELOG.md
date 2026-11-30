@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The final screen shows your skills.** After a round, the card beside the scorecard showed the old ratings worked out from play (the ones now under FORM in My Career), which looked like stale stats. It now shows the skill levels you've built.
+
 - **Switching between him and her no longer loses the outfit.** After a switch, hats, chains, shoes and the skirt could be shown before their shapes had loaded, and then never appeared. Now a worn model only shows once it has loaded, on a fresh shape of its own.
 - **Phone held upright:** the menus work upright, but the course asks you to turn the phone sideways. Upright, the golfer was off screen and the controls were cut off.
 - **The skirt hangs.** It turns with the hips but tips only half as far when the golfer bends over the ball. It is placed as soon as it goes on, so it sits right on a golfer standing still in the Pro Shop.

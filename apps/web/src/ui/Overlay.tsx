@@ -160,6 +160,12 @@ function Form({ attributes }: { attributes: Attributes }) {
   );
 }
 
+/** The skill build as a set of dots, for the screens that show a golfer's card. */
+function buildDots(hud: HudState): Attributes {
+  const level = (id: keyof Attributes): number => hud.skills.rows.find((row) => row.id === id)?.level ?? 1;
+  return { power: level("power"), accuracy: level("accuracy"), ballControl: level("ballControl"), recovery: level("recovery"), putting: level("putting"), consistency: level("consistency") };
+}
+
 /** The golfer's portrait, cut from the atlas; `small` is the in-round HUD size. */
 function Portrait({ face, small = false }: { face: Face; small?: boolean }) {
   const i = FACES.indexOf(face);
@@ -806,7 +812,8 @@ function Summary({ hud }: { hud: HudState }) {
           <Portrait face={hud.totalToPar < 0 ? "triumphant" : hud.totalToPar === 0 ? "smug" : hud.totalToPar > 3 ? "defeated" : "idle"} small />
           <div className="card__right">
             <div className="card__nick">{hud.nickname}</div>
-            <Dots attributes={hud.attributes} />
+            {/* The golfer's skill build, as on the player card (the performance ratings are career stats now). */}
+            <Dots attributes={buildDots(hud)} />
           </div>
         </div>
       </div>
