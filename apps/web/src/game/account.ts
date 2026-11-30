@@ -167,6 +167,62 @@ export async function changePin(server: Server, token: string, oldPin: string, n
   return reason === "wrong-pin" || reason === "locked" || reason === "pin" || reason === "session" ? reason : "offline";
 }
 
+// --- The weekly closest to the pin ---
+
+export interface PinRow {
+  tag: string;
+  /** Centimetres from the hole. */
+  cm: number;
+  photo: string | null;
+}
+
+export interface PinBoard {
+  rows: PinRow[];
+  /** Tries the signed-in golfer has left today. */
+  left: number;
+  /** Last week's winner, if anyone found the green. */
+  last: { tag: string; cm: number } | null;
+}
+
+/** A distance from the hole as golfers say it. */
+export function feetInches(cm: number): string {
+  const inches = Math.round(cm / 2.54);
+  if (inches <= 0) return "IN THE HOLE";
+  return inches < 12 ? `${inches} IN` : `${Math.floor(inches / 12)} FT ${inches % 12} IN`;
+}
+
+/** Spends one of today's tries. `left`: tries remaining after this one. Null when the server cannot be reached. */
+export async function pinStart(server: Server, token: string, fetcher: Fetch = defaultFetch): Promise<{ ok: boolean; left: number } | null> {
+  const body = await call(server, "teejam_ctp_start", { p_token: token }, fetcher);
+  if (!body || body[NOT_SET_UP] === true) return null;
+  return { ok: body["ok"] === true, left: count(body["left"]) };
+}
+
+/** Records where the try finished: centimetres from the hole, or null for a missed green. */
+export async function pinFinish(server: Server, token: string, cm: number | null, fetcher: Fetch = defaultFetch): Promise<boolean> {
+  const body = await call(server, "teejam_ctp_finish", { p_token: token, p_cm: cm === null ? null : Math.round(cm) }, fetcher);
+  return body !== null && body["ok"] === true;
+}
+
+/** This week's board. `token` may be null when nobody is signed in. Null when it cannot be had. */
+export async function pinBoard(server: Server, token: string | null, fetcher: Fetch = defaultFetch): Promise<PinBoard | null> {
+  const body = await call(server, "teejam_ctp_board", { p_token: token }, fetcher);
+  const rows = body?.["rows"];
+  if (!body || body["ok"] !== true || !Array.isArray(rows)) return null;
+  const last = body["last"];
+  return {
+    rows: rows.filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null).map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), cm: count(row["cm"]), photo: pictureOf(row["photo"]) })),
+    left: count(body["left"]),
+    last: typeof last === "object" && last !== null ? { tag: String((last as Record<string, unknown>)["tag"] ?? "???").slice(0, 12), cm: count((last as Record<string, unknown>)["cm"]) } : null,
+  };
+}
+
+/** Collects any closest-to-the-pin winnings: the rep to add to the golfer's balance (0 when there is none). */
+export async function pinClaim(server: Server, token: string, fetcher: Fetch = defaultFetch): Promise<number> {
+  const body = await call(server, "teejam_ctp_claim", { p_token: token }, fetcher);
+  return body && body["ok"] === true ? Math.min(100000, count(body["rep"])) : 0;
+}
+
 // --- Challenges: one golfer dares another to beat their round on the same course and holes ---
 
 /** How to build a challenge's course again. */

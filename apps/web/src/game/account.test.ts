@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerChallenge, board, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
 
 const SERVER = { url: "https://example.test", key: "public-key" };
 const answer = (body: unknown, ok = true) => {
@@ -126,6 +126,23 @@ describe("accounts", () => {
     expect(await changePin(SERVER, "t-1", "1234", "43", changed.fetcher)).toBe("pin");
     expect(changed.calls).toHaveLength(1);
     expect(await changePin(SERVER, "t-1", "0000", "4321", answer({ ok: false, reason: "wrong-pin" }).fetcher)).toBe("wrong-pin");
+  });
+
+  it("closest to the pin: distances read as golfers say them, tries are spent, the board and winnings come back", async () => {
+    expect(feetInches(0)).toBe("IN THE HOLE");
+    expect(feetInches(20)).toBe("8 IN");
+    expect(feetInches(130)).toBe("4 FT 3 IN");
+    expect(await pinStart(SERVER, "t-1", answer({ ok: true, week: 2969, left: 4 }).fetcher)).toEqual({ ok: true, left: 4 });
+    expect(await pinStart(SERVER, "t-1", answer({ ok: false, reason: "no-tries", left: 0 }).fetcher)).toEqual({ ok: false, left: 0 });
+    expect(await pinStart(SERVER, "t-1", answer({}, false).fetcher)).toBeNull();
+    const done = answer({ ok: true });
+    expect(await pinFinish(SERVER, "t-1", 129.6, done.fetcher)).toBe(true);
+    expect(await pinFinish(SERVER, "t-1", null, done.fetcher)).toBe(true);
+    expect(done.calls.map((made) => (made.body as { p_cm: unknown }).p_cm)).toEqual([130, null]);
+    const got = await pinBoard(SERVER, null, answer({ ok: true, week: 2969, left: 3, rows: [{ tag: "TMS", cm: 88, photo: null }], last: { tag: "ABC", cm: 40 } }).fetcher);
+    expect(got).toEqual({ rows: [{ tag: "TMS", cm: 88, photo: null }], left: 3, last: { tag: "ABC", cm: 40 } });
+    expect(await pinClaim(SERVER, "t-1", answer({ ok: true, rep: 1000, weeks: 1 }).fetcher)).toBe(1000);
+    expect(await pinClaim(SERVER, "t-1", answer({ ok: false, reason: "session" }).fetcher)).toBe(0);
   });
 
   it("on sign-in a copy is kept whole, and nobody is handed someone else's progress", () => {

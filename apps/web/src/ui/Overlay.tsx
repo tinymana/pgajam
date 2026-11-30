@@ -9,6 +9,7 @@ import lobbyMystery from "../assets/menu/mystery.jpg";
 import lobbyVault from "../assets/menu/vault.jpg";
 import lobbyLocker from "../assets/menu/locker.jpg";
 import lobbyBoard from "../assets/menu/board.jpg";
+import lobbyPin from "../assets/menu/ctp.jpg";
 import portraitsUrl from "../assets/portraits.png";
 import windArrow from "../assets/ui2/arrow.webp";
 import gaugeBlank from "../assets/ui2/circle_blank.webp";
@@ -151,7 +152,7 @@ function CourseScreen({ hud, game }: { hud: HudState; game: Game }) {
   );
 }
 
-const LOBBY_ART = [lobbyQuick, lobbyMystery, lobbyVault, lobbyLocker, lobbyBoard];
+const LOBBY_ART = [lobbyQuick, lobbyMystery, lobbyVault, lobbyLocker, lobbyBoard, lobbyPin];
 
 /**
  * The lobby: tall panels standing side by side, each a picture of where it leads. The one in
@@ -890,6 +891,7 @@ export function Overlay({ game }: { game: Game }) {
       {hud.phase === "pin" && <Pin hud={hud} game={game} />}
       {hud.phase === "rival" && <Rival hud={hud} game={game} />}
       {(hud.phase === "aim" || hud.phase === "intro") && <DuelTag hud={hud} />}
+      {hud.contest && (hud.phase === "aim" || hud.phase === "flight") && <div className="dueltag">{hud.contest}</div>}
       {hud.phase === "card" && <Card hud={hud} game={game} />}
       {hud.phase === "summary" && <Summary hud={hud} />}
       {inPlay && <Play hud={hud} />}

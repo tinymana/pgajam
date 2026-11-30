@@ -350,12 +350,20 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.setViewportSize({ width: 1280, height: 720 });
   // A stand-in for the accounts server: TMS's PIN is 1234 and the account holds 777 rep.
   const saves: unknown[] = [];
+  const pinTries: unknown[] = [];
   await page.route("**/rest/v1/rpc/*", async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
     const name = route.request().url().split("/").pop();
     if (name === "teejam_sign_in") {
       const right = body["p_tag"] === "TMS" && body["p_pin"] === "1234";
       await route.fulfill({ json: right ? { ok: true, token: "t-1", tag: "TMS", created: false, rep: 777, rep_earned: 900, locker: {} } : { ok: false, reason: "wrong-pin" } });
+    } else if (name === "teejam_ctp_board") {
+      await route.fulfill({ json: { ok: true, week: 1, left: 5, rows: [{ tag: "ZED", cm: 61, photo: null }, { tag: "TMS", cm: 132, photo: null }], last: { tag: "ABC", cm: 40 } } });
+    } else if (name === "teejam_ctp_start") {
+      await route.fulfill({ json: { ok: true, week: 1, left: 4 } });
+    } else if (name === "teejam_ctp_finish") {
+      pinTries.push(body["p_cm"]);
+      await route.fulfill({ json: { ok: true } });
     } else if (name === "teejam_challenges") {
       const dare = { id: 4, from: "ABC", to: "TMS", sent: false, open: true, course: "mana-springs", name: "Mana Springs", spec: { kind: "demo" }, holes: 3, from_strokes: 10, from_to_par: -2, to_strokes: null, to_to_par: null };
       const done = { ...dare, id: 3, from: "TMS", to: "ZED", sent: true, open: false, from_strokes: 11, from_to_par: -1, to_strokes: 13, to_to_par: 1 };
@@ -408,6 +416,24 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.items.length === 6);
   expect((await state(page)).menu?.items[0]?.label).toBe("ALL TIME");
   await shot(page, "03m-leaderboard", 500);
+
+  // The weekly closest to the pin, from the lobby: one shot, measured, and back to the board.
+  await page.keyboard.press("Escape");
+  await waitPhase(page, ["menu"]);
+  for (let i = 0; i < 5; i++) await page.keyboard.press("d");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pin" && window.__arcadeGolf!.state().menu?.items.length === 5);
+  expect((await state(page)).menu?.items[0]?.detail).toBe("5 TRIES LEFT TODAY");
+  await shot(page, "03q-closest-to-the-pin", 500);
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["aim"]);
+  expect((await state(page)).contest).toBe("CLOSEST TO THE PIN · ONE SHOT");
+  await shot(page, "03r-pin-shot", 1500);
+  await page.evaluate(() => window.__arcadeGolf!.autoShot());
+  await waitPhase(page, ["pinDone"]);
+  await shot(page, "03s-pin-result", 600);
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pin", undefined, { timeout: 30_000 });
+  expect(pinTries).toHaveLength(1);
 
   // Multiplayer, from the title menu: a dare from ABC is waiting; taking it starts the same course with the target shown.
   await page.keyboard.press("Escape");

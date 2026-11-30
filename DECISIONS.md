@@ -199,3 +199,13 @@ Momentum was already kept between rounds within one visit but was lost when the 
 - **No email recovery.** Sending email needs a mail service set up on the server, which I cannot reach. A forgotten PIN is reset by hand with the SQL at the top of `0004_profile.sql`. Email is still an optional stored field for later.
 - Names are 3 to 8 letters on screen (the server allows 12). Three initials remain the default look.
 - Career stats and heat are saved to the server at the end of each round. On sign-in, whichever copy has played more holes is kept and the other brought level.
+
+## D-39 — Weekly closest to the pin (29 Nov 2026)
+
+**Asked for by the creative director:** "a weekly closest to the pin challenge, winner earns reps".
+
+- The shot: a hole of the built-in course, 105 to 185 yards out on the hole's line, with a set wind. All three are drawn from the week's number, so everyone faces the same shot. Weeks turn over on Sunday (UTC) with the Drop.
+- Only a ball that stops on the green (or in the hole) is measured. Five tries a day per golfer, counted on the server; a try is spent when the ball is put down, whether or not the shot is finished.
+- The nearest ball of the week wins **1,000 rep** (my number; his to change). The server settles a finished week the next time anyone signs in and pays the winner on their next sign-in. This is the first rep the server hands out itself.
+- Contest shots earn no other rep and do not change heat.
+- As with boards, distances are trusted from the game (D-34, D-36).
