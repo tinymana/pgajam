@@ -189,3 +189,13 @@ Momentum was already kept between rounds within one visit but was lost when the 
 - A course from another generator version cannot be played as a challenge (it would not be the same course).
 - Limits on the server: five unanswered challenges to the same golfer, thirty sent an hour. Scores are trusted from the game, as with boards (D-36).
 - Not built: playing at the same time, more than two golfers, declining a challenge, any notice outside the game that a dare is waiting.
+
+## D-38 — Accounts finished: stay signed in, change PIN, longer names, career on the server (29 Nov 2026)
+
+**Chosen by the creative director** as the next piece of work.
+
+- The session is kept on the device, so a golfer is signed in again on the next visit without the PIN. If the server no longer knows the session (PIN changed, signed out), they are asked again.
+- OPTIONS → CHANGE PIN asks for the old PIN and then the new one; other devices then have to sign in again. OPTIONS → SIGN OUT hands the controls to the next golfer.
+- **No email recovery.** Sending email needs a mail service set up on the server, which I cannot reach. A forgotten PIN is reset by hand with the SQL at the top of `0004_profile.sql`. Email is still an optional stored field for later.
+- Names are 3 to 8 letters on screen (the server allows 12). Three initials remain the default look.
+- Career stats and heat are saved to the server at the end of each round. On sign-in, whichever copy has played more holes is kept and the other brought level.

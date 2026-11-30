@@ -136,6 +136,37 @@ export async function board(server: Server, course: string, week: boolean, fetch
     .map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), toPar: Math.round(Number(row["to_par"])) || 0, strokes: count(row["strokes"]), photo: pictureOf(row["photo"]) }));
 }
 
+/** Picks a saved session back up. "gone": the server no longer knows it (signed out elsewhere, PIN changed). */
+export async function resume(server: Server, token: string, fetcher: Fetch = defaultFetch): Promise<{ state: "ok"; save: Save } | { state: "gone" } | { state: "offline" }> {
+  const body = await call(server, "teejam_load", { p_token: token }, fetcher);
+  if (!body || body[NOT_SET_UP] === true) return { state: "offline" };
+  return body["ok"] === true ? { state: "ok", save: saveOf(body) } : { state: "gone" };
+}
+
+/** Sends career stats and heat to the server. */
+export async function saveProfile(server: Server, token: string, career: unknown, momentum: unknown, fetcher: Fetch = defaultFetch): Promise<boolean> {
+  const body = await call(server, "teejam_save_profile", { p_token: token, p_career: career, p_momentum: momentum }, fetcher);
+  return body !== null && body["ok"] === true;
+}
+
+/** Career stats and heat as the server has them: each null when never saved, the whole null when it cannot be had. */
+export async function profile(server: Server, token: string, fetcher: Fetch = defaultFetch): Promise<{ career: unknown; momentum: unknown } | null> {
+  const body = await call(server, "teejam_profile", { p_token: token }, fetcher);
+  return body && body["ok"] === true ? { career: body["career"] ?? null, momentum: body["momentum"] ?? null } : null;
+}
+
+export type PinChange = "ok" | "wrong-pin" | "locked" | "pin" | "session" | "offline";
+
+/** Changes the signed-in golfer's PIN; the old one is asked for again. */
+export async function changePin(server: Server, token: string, oldPin: string, newPin: string, fetcher: Fetch = defaultFetch): Promise<PinChange> {
+  if (!validPin(newPin)) return "pin";
+  const body = await call(server, "teejam_change_pin", { p_token: token, p_old_pin: oldPin, p_new_pin: newPin }, fetcher);
+  if (!body || body[NOT_SET_UP] === true) return "offline";
+  if (body["ok"] === true) return "ok";
+  const reason = body["reason"];
+  return reason === "wrong-pin" || reason === "locked" || reason === "pin" || reason === "session" ? reason : "offline";
+}
+
 // --- Challenges: one golfer dares another to beat their round on the same course and holes ---
 
 /** How to build a challenge's course again. */

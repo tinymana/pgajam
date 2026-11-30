@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Accounts finished (D-38).** You stay signed in between visits (no PIN each time). OPTIONS has CHANGE PIN and SIGN OUT (or SWITCH GOLFER when not signed in). Names can be up to eight letters; three initials still work. Career stats and heat are kept on the server and follow you to another device, like rep, wardrobe and photo. Needs `supabase/migrations/0004_profile.sql`.
+
 - **Multiplayer: challenges (D-37).** MULTIPLAYER on the title menu is real now. After any round, a signed-in golfer can send it to a friend's initials as a dare. The friend sees "ABC DARES YOU", plays the same course over the same holes in their own time with the target shown under the scoreboard, and the final screen says who won. The menu keeps the record of dares waiting, sent, won and lost. Needs `supabase/migrations/0003_challenges.sql`.
 
 - **Initials and PIN by touch.** Both screens have an on-screen pad (letters, numbers, delete, OK), so a phone with no keyboard can sign in.

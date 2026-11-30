@@ -413,6 +413,14 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await waitPhase(page, ["title"]);
+  // Signed in, the options offer changing the PIN and signing out.
+  for (let i = 0; i < 4; i++) await page.keyboard.press("s");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "options");
+  expect((await state(page)).menu?.items.map((item) => item.label)).toEqual(["MUSIC", "SOUND EFFECTS", "ANNOUNCER", "CHANGE PIN", "SIGN OUT", "BACK"]);
+  await shot(page, "03p-options", 300);
+  await page.keyboard.press("Escape");
+  await waitPhase(page, ["title"]);
   await page.keyboard.press("s");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "duels" && window.__arcadeGolf!.state().menu?.items.length === 4);

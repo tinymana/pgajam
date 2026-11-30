@@ -1,4 +1,5 @@
-import { SERVER, answerChallenge, board, challenges, myPhoto, outcome, postScore, reconcile, save, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type RoundToBeat, type Save, type Server } from "./account";
+import { careerFrom } from "./career";
+import { SERVER, answerChallenge, board, challenges, changePin, myPhoto, profile, resume, saveProfile, outcome, postScore, reconcile, save, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type RoundToBeat, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -119,7 +120,7 @@ export interface HudState {
   error: string | null;
   initials: string;
   /** The PIN screen: how many digits are in, and what to say. Null when it is not up. */
-  pin: { digits: number; busy: boolean; message: string; offline: boolean } | null;
+  pin: { digits: number; busy: boolean; message: string; offline: boolean; title: string } | null;
   /** The tag the golfer is signed in as, or null when playing on this device only. */
   account: string | null;
   /** The online board for the course just played (or being looked at). Null when there is no server. */
@@ -293,6 +294,11 @@ export class Game {
   private pinMessage = "";
   /** The server could not be reached; Enter again plays on this device only. */
   private pinOffline = false;
+  /** What the PIN screen is for: signing in, or changing the PIN (the old one, then the new one). */
+  private pinMode: "signin" | "old" | "new" = "signin";
+  private pinOld = "";
+  private profileSaving = false;
+  private profileUnsaved = false;
   private saving = false;
   private unsaved = false;
   private leaders: Leaders | null = null;
@@ -438,6 +444,104 @@ export class Game {
     this.applyLook();
     this.view.start(this.frame);
     this.openMenu("title");
+    this.resumeSession();
+  }
+
+  /** A golfer who signed in on this device before is signed in again without being asked. */
+  private resumeSession(): void {
+    const server = this.server;
+    const saved = readSession();
+    if (!server || !saved) return;
+    this.initials = saved.tag;
+    this.loadGolfer();
+    void resume(server, saved.token).then((result) => {
+      if (this.initials !== saved.tag || this.session) return;
+      if (result.state === "ok") this.adopt(saved.tag, saved.token, result.save, false);
+      else if (result.state === "gone") {
+        // Signed out from elsewhere, or the PIN was changed: ask again, unless a round is already under way.
+        writeSession(null);
+        if (this.phase === "title") this.initials = "";
+      }
+      this.publish();
+    });
+  }
+
+  /** Reads this device's copy of the golfer whose initials are in. */
+  private loadGolfer(): void {
+    this.career = loadCareer(this.initials);
+    this.photo = loadPhoto(this.initials);
+    // Heat carries from one round to the next, and from one visit to the next.
+    this.momentum = readMomentum(this.initials);
+    this.applyTouch();
+  }
+
+  /** Signed in (just now, or picked back up): settle device against server, and keep the session for next visit. */
+  private adopt(tag: string, token: string, server: Save, created: boolean): void {
+    this.session = { tag, token };
+    writeSession(this.session);
+    const device: Save = { rep: this.rep, repEarned: this.repEarned, locker: this.locker };
+    const kept = reconcile(device, server, created, readOwner(), tag);
+    if (kept.keep === "server") {
+      this.rep = kept.save.rep;
+      this.repEarned = kept.save.repEarned;
+      this.locker = repairLocker(kept.save.locker);
+      writeRep(this.rep);
+      writeRepEarned(this.repEarned);
+      writeLocker(this.locker);
+      this.applyLook();
+    }
+    writeOwner(tag);
+    // Whichever copy won, the server ends up with it.
+    this.sync();
+    this.loadGolfer();
+    this.syncPhoto();
+    this.syncProfile();
+  }
+
+  /** Career and heat: whichever of device and server has played more holes is kept, and the other is brought level. */
+  private syncProfile(): void {
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session) return;
+    void profile(server, session.token).then((held) => {
+      if (this.session !== session || held === null) return;
+      const theirs = held.career === null ? null : careerFrom(held.career);
+      if (theirs && theirs.holes > this.career.holes) {
+        this.career = theirs;
+        saveCareer(this.initials, theirs);
+        this.momentum = momentumFrom(held.momentum);
+        writeMomentum(this.initials, this.momentum);
+        this.applyTouch();
+        this.publish();
+      } else if (!theirs || this.career.holes > theirs.holes) this.pushProfile();
+    });
+  }
+
+  /** Sends career and heat to the server when signed in. */
+  private pushProfile(): void {
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session) return;
+    if (this.profileSaving) {
+      this.profileUnsaved = true;
+      return;
+    }
+    this.profileSaving = true;
+    this.profileUnsaved = false;
+    void saveProfile(server, session.token, this.career, this.momentum).then(() => {
+      this.profileSaving = false;
+      if (this.profileUnsaved) this.pushProfile();
+    });
+  }
+
+  /** Signs out (or just lets someone else take the controls): the next golfer is asked for initials. */
+  private signOut(): void {
+    this.session = null;
+    writeSession(null);
+    this.initials = "";
+    this.duels = null;
+    this.say("SIGNED OUT", "neutral", false);
+    this.openMenu("title");
   }
 
   dispose(): void {
@@ -538,6 +642,7 @@ export class Game {
           { label: "MUSIC", detail: onOff(this.audio.musicOn) },
           { label: "SOUND EFFECTS", detail: onOff(this.audio.effectsOn) },
           { label: "ANNOUNCER", detail: onOff(this.audio.announcerOn) },
+          ...(this.session ? [{ label: "CHANGE PIN", detail: `SIGNED IN AS ${this.session.tag}` }, { label: "SIGN OUT", detail: "THE NEXT GOLFER ENTERS THEIR OWN INITIALS" }] : this.initials.length >= 3 ? [{ label: "SWITCH GOLFER", detail: `PLAYING AS ${this.initials}` }] : []),
           { label: "BACK" },
         ],
       };
@@ -673,7 +778,18 @@ export class Game {
         if (last) this.openMenu("title");
         else {
           const channel = (["music", "effects", "announcer"] as const)[i];
-          if (channel) {
+          const chosen = menu.items[i]?.label;
+          if (chosen === "SIGN OUT" || chosen === "SWITCH GOLFER") this.signOut();
+          else if (chosen === "CHANGE PIN") {
+            this.pinMode = "old";
+            this.pin = "";
+            this.pinOld = "";
+            this.pinBusy = false;
+            this.pinOffline = false;
+            this.pinMessage = "";
+            this.menu = null;
+            this.phase = "pin";
+          } else if (channel) {
             const on = channel === "music" ? this.audio.musicOn : channel === "effects" ? this.audio.effectsOn : this.audio.announcerOn;
             this.audio.setChannel(channel, !on);
             this.openMenu("options", i);
@@ -935,7 +1051,7 @@ export class Game {
   /** Go on to `next`, asking for initials first if we do not have them yet. */
   private needInitials(next: "lobby" | "card" | "vault" | "duels"): void {
     this.afterInitials = next;
-    if (this.initials.length === 3) return this.afterCard(next === "card");
+    if (this.initials.length >= 3) return this.afterCard(next === "card");
     this.initials = "";
     this.menu = null;
     this.phase = "initials";
@@ -947,6 +1063,7 @@ export class Game {
     while (this.initials.length < 3) this.initials += "A";
     if (!this.server || this.session?.tag === this.initials) return this.toCard();
     this.session = null;
+    this.pinMode = "signin";
     this.pin = "";
     this.pinBusy = false;
     this.pinOffline = false;
@@ -962,7 +1079,7 @@ export class Game {
     if (this.phase === "rival") return this.rivalKey(key);
     if (this.phase !== "initials") return;
     this.audio.unlock();
-    if (/^[a-z]$/i.test(key) && this.initials.length < 3) {
+    if (/^[a-z]$/i.test(key) && this.initials.length < TAG_MAX) {
       this.initials += key.toUpperCase();
       this.audio.blip();
     } else if (key === "Backspace") {
@@ -986,6 +1103,7 @@ export class Game {
       this.pin = this.pin.slice(0, -1);
       this.audio.blip();
     } else if (key === "Escape" || key === "Backspace") {
+      if (this.pinMode !== "signin") return this.openMenu("options");
       this.initials = "";
       this.phase = "initials";
     } else if (key === "Enter") {
@@ -1001,6 +1119,36 @@ export class Game {
     // The server could not be reached last time: Enter again plays on this device without signing in.
     if (this.pinOffline) return this.toCard();
     if (this.pin.length < 4) return;
+    if (this.pinMode === "old") {
+      this.pinOld = this.pin;
+      this.pin = "";
+      this.pinMode = "new";
+      this.audio.select();
+      this.publish();
+      return;
+    }
+    if (this.pinMode === "new") {
+      const session = this.session;
+      if (!session) return this.openMenu("options");
+      this.pinBusy = true;
+      this.pinMessage = "CHANGING";
+      this.publish();
+      void changePin(server, session.token, this.pinOld, this.pin).then((result) => {
+        if (this.phase !== "pin") return;
+        this.pinBusy = false;
+        this.pin = "";
+        this.pinOld = "";
+        if (result === "ok") {
+          this.say("PIN CHANGED", "good", false);
+          this.openMenu("options");
+          return;
+        }
+        this.pinMode = "old";
+        this.pinMessage = result === "wrong-pin" ? "THAT WASN'T YOUR PIN · TRY AGAIN" : result === "locked" ? "TOO MANY TRIES · WAIT A FEW MINUTES" : result === "session" ? "SIGN IN AGAIN FIRST" : "CAN'T REACH THE SERVER · TRY AGAIN";
+        this.publish();
+      });
+      return;
+    }
     this.pinBusy = true;
     this.pinMessage = "CHECKING";
     this.publish();
@@ -1021,25 +1169,9 @@ export class Game {
         this.publish();
         return;
       }
-      this.session = { tag: result.tag, token: result.token };
-      const device: Save = { rep: this.rep, repEarned: this.repEarned, locker: this.locker };
-      const kept = reconcile(device, { rep: result.rep, repEarned: result.repEarned, locker: result.locker }, result.created, readOwner(), result.tag);
-      if (kept.keep === "server") {
-        this.rep = kept.save.rep;
-        this.repEarned = kept.save.repEarned;
-        this.locker = repairLocker(kept.save.locker);
-        writeRep(this.rep);
-        writeRepEarned(this.repEarned);
-        writeLocker(this.locker);
-        this.applyLook();
-      }
-      writeOwner(result.tag);
-      // Whichever copy won, the server ends up with it.
-      this.sync();
+      this.adopt(result.tag, result.token, { rep: result.rep, repEarned: result.repEarned, locker: result.locker }, result.created);
       if (result.created) this.say(`WELCOME, ${result.tag} · THAT PIN IS YOURS NOW`, "good", false);
       this.toCard();
-      // toCard has just read this device's picture for these initials.
-      this.syncPhoto();
     });
   }
 
@@ -1141,7 +1273,7 @@ export class Game {
 
   private rivalKey(key: string): void {
     if (this.rivalBusy) return;
-    if (/^[a-z0-9]$/i.test(key) && this.rival.length < 3) {
+    if (/^[a-z0-9]$/i.test(key) && this.rival.length < TAG_MAX) {
       this.rival += key.toUpperCase();
       this.rivalMessage = "";
       this.audio.blip();
@@ -1151,7 +1283,7 @@ export class Game {
     } else if (key === "Escape" || key === "Backspace") {
       this.openDuels();
       return;
-    } else if (key === "Enter" && this.rival.length === 3) {
+    } else if (key === "Enter" && this.rival.length >= 3) {
       const server = this.server;
       const session = this.session;
       const round = this.lastRound;
@@ -1202,11 +1334,8 @@ export class Game {
 
   private toCard(): void {
     while (this.initials.length < 3) this.initials += "A";
-    this.career = loadCareer(this.initials);
-    this.photo = loadPhoto(this.initials);
-    // Heat carries from one round to the next, and from one visit to the next.
-    this.momentum = readMomentum(this.initials);
-    this.applyTouch();
+    // Signed in, the golfer is already loaded (and may have just been brought level with the server).
+    if (this.session?.tag !== this.initials) this.loadGolfer();
     this.audio.select();
     this.menu = null;
     this.phase = "card";
@@ -1865,6 +1994,7 @@ export class Game {
     // The demo course counts as a touch easier than average.
     c.differentials = [...c.differentials, roundDifferential(total, this.roundHoles.length, this.course?.difficulty ?? 2)].slice(-20);
     saveCareer(this.initials, c);
+    this.pushProfile();
     this.phase = "summary";
     this.finishRound(this.scores.reduce<number>((sum, score) => sum + (score ?? 0), 0), total);
     this.calloutQueue.length = 0;
@@ -2628,7 +2758,7 @@ export class Game {
       engineVersion: ENGINE_VERSION,
       error: this.error,
       initials: this.initials,
-      pin: this.phase === "pin" ? { digits: this.pin.length, busy: this.pinBusy, message: this.pinMessage, offline: this.pinOffline } : null,
+      pin: this.phase === "pin" ? { digits: this.pin.length, busy: this.pinBusy, message: this.pinMessage, offline: this.pinOffline, title: this.pinMode === "signin" ? `${this.initials} · ENTER YOUR PIN` : this.pinMode === "old" ? "YOUR PIN NOW" : "YOUR NEW PIN" } : null,
       account: this.session?.tag ?? null,
       leaders: this.leaders,
       rival: this.phase === "rival" ? { tag: this.rival, busy: this.rivalBusy, message: this.rivalMessage, round: this.lastRound ? `${this.lastRound.name.toUpperCase()} · ${this.lastRound.holes} HOLES · YOUR ${this.lastRound.toPar === 0 ? "E" : this.lastRound.toPar > 0 ? `+${this.lastRound.toPar}` : this.lastRound.toPar}` : "" } : null,
@@ -2875,13 +3005,18 @@ const MOMENTUM_KEY = "teejam:momentum:";
 /** The heat a golfer left off with (On Fire, Heating Up, Ice Cold), so it is still there next round and next visit. */
 function readMomentum(initials: string): MomentumState {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(MOMENTUM_KEY + initials) ?? "null") as Partial<MomentumState> | null;
-    if (!saved) return NO_MOMENTUM;
-    const count = (value: unknown): number => Math.min(99, Math.max(0, Math.floor(Number(value)) || 0));
-    return { perfectStreak: count(saved.perfectStreak), fireShots: count(saved.fireShots), birdieStreak: count(saved.birdieStreak), coldStreak: count(saved.coldStreak) };
+    return momentumFrom(JSON.parse(window.localStorage.getItem(MOMENTUM_KEY + initials) ?? "null"));
   } catch {
     return NO_MOMENTUM;
   }
+}
+
+/** Heat from whatever was stored, on the device or the server. */
+function momentumFrom(stored: unknown): MomentumState {
+  if (typeof stored !== "object" || stored === null) return NO_MOMENTUM;
+  const saved = stored as Partial<MomentumState>;
+  const count = (value: unknown): number => Math.min(99, Math.max(0, Math.floor(Number(value)) || 0));
+  return { perfectStreak: count(saved.perfectStreak), fireShots: count(saved.fireShots), birdieStreak: count(saved.birdieStreak), coldStreak: count(saved.coldStreak) };
 }
 
 function writeMomentum(initials: string, momentum: MomentumState): void {
@@ -2890,6 +3025,30 @@ function writeMomentum(initials: string, momentum: MomentumState): void {
     window.localStorage.setItem(MOMENTUM_KEY + initials, JSON.stringify(momentum));
   } catch {
     // Without storage the heat lasts for this visit only.
+  }
+}
+
+/** The longest tag the game lets a golfer type. Three letters is still the arcade way; more is allowed. */
+const TAG_MAX = 8;
+
+const SESSION_KEY = "teejam:session";
+
+/** The session kept from the last visit, so the golfer is not asked for a PIN every time. */
+function readSession(): { tag: string; token: string } | null {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(SESSION_KEY) ?? "null") as { tag?: unknown; token?: unknown } | null;
+    return saved && typeof saved.tag === "string" && typeof saved.token === "string" && /^[A-Z0-9]{3,12}$/.test(saved.tag) ? { tag: saved.tag, token: saved.token } : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSession(session: { tag: string; token: string } | null): void {
+  try {
+    if (session) window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    else window.localStorage.removeItem(SESSION_KEY);
+  } catch {
+    // Without storage the golfer signs in each visit.
   }
 }
 

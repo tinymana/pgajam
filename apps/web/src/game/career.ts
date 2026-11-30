@@ -218,10 +218,24 @@ export function identity(c: CareerStats, touch: number, vision: number): Identit
 
 const KEY = "arcade-golf-career-v1";
 
+/** A career from whatever was stored (on the device or the server): anything missing starts at nothing. */
+export function careerFrom(stored: unknown): CareerStats {
+  const career: CareerStats = { ...EMPTY_CAREER, holeScores: [], differentials: [] };
+  if (typeof stored !== "object" || stored === null) return career;
+  const given = stored as Record<string, unknown>;
+  // Only fields a career has, and only of the kind it has them, are taken.
+  for (const key of Object.keys(career) as (keyof CareerStats)[]) {
+    const value = given[key];
+    const mine = career[key];
+    if (Array.isArray(mine) ? Array.isArray(value) : value !== undefined && (typeof value === typeof mine || mine === null || value === null)) (career as unknown as Record<string, unknown>)[key] = value;
+  }
+  return career;
+}
+
 export function loadCareer(initials: string): CareerStats {
   try {
     const raw = window.localStorage.getItem(`${KEY}:${initials}`);
-    if (raw) return { ...EMPTY_CAREER, holeScores: [], differentials: [], ...(JSON.parse(raw) as Partial<CareerStats>) };
+    if (raw) return careerFrom(JSON.parse(raw));
   } catch {
     // Storage can be unavailable; the career is then per-session.
   }

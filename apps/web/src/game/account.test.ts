@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerChallenge, board, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+import { answerChallenge, board, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
 
 const SERVER = { url: "https://example.test", key: "public-key" };
 const answer = (body: unknown, ok = true) => {
@@ -106,6 +106,26 @@ describe("accounts", () => {
     expect(outcome({ ...base, open: false, toStrokes: 21, toToPar: -3 })).toBe("won");
     expect(outcome({ ...base, open: false, toStrokes: 21, toToPar: -3, sent: true })).toBe("lost");
     expect(outcome({ ...base, open: false, toStrokes: 22, toToPar: -2 })).toBe("tied");
+  });
+
+  it("a saved session is picked back up, or found gone, or the server is out of reach", async () => {
+    expect(await resume(SERVER, "t-1", answer({ ok: true, rep: 5, rep_earned: 9, locker: {} }).fetcher)).toEqual({ state: "ok", save: { rep: 5, repEarned: 9, locker: {} } });
+    expect(await resume(SERVER, "t-1", answer({ ok: false, reason: "session" }).fetcher)).toEqual({ state: "gone" });
+    expect(await resume(SERVER, "t-1", answer({}, false).fetcher)).toEqual({ state: "offline" });
+  });
+
+  it("career and heat go up and come down; a PIN is changed with the old one", async () => {
+    const up = answer({ ok: true });
+    expect(await saveProfile(SERVER, "t-1", { rounds: 4 }, { fireShots: 2 }, up.fetcher)).toBe(true);
+    expect(up.calls[0]!.body).toEqual({ p_token: "t-1", p_career: { rounds: 4 }, p_momentum: { fireShots: 2 } });
+    expect(await profile(SERVER, "t-1", answer({ ok: true, career: { rounds: 4 }, momentum: null }).fetcher)).toEqual({ career: { rounds: 4 }, momentum: null });
+    expect(await profile(SERVER, "t-1", answer({ ok: false, reason: "session" }).fetcher)).toBeNull();
+    const changed = answer({ ok: true });
+    expect(await changePin(SERVER, "t-1", "1234", "4321", changed.fetcher)).toBe("ok");
+    expect(changed.calls[0]!.body).toEqual({ p_token: "t-1", p_old_pin: "1234", p_new_pin: "4321" });
+    expect(await changePin(SERVER, "t-1", "1234", "43", changed.fetcher)).toBe("pin");
+    expect(changed.calls).toHaveLength(1);
+    expect(await changePin(SERVER, "t-1", "0000", "4321", answer({ ok: false, reason: "wrong-pin" }).fetcher)).toBe("wrong-pin");
   });
 
   it("on sign-in a copy is kept whole, and nobody is handed someone else's progress", () => {

@@ -704,3 +704,7 @@
 .duelresult--won { border-color: var(--gold); box-shadow: 0 0 26px rgba(255, 190, 40, 0.5); }
 .duelresult--won .duelresult__title { color: var(--gold); }
 .duelresult--lost .duelresult__title { color: #ff8a7a; }
+
+/* A name longer than three letters: the slots shrink to fit the row. */
+.initials--long { gap: clamp(5px, 1vw, 12px); }
+.initials--long .initials__slot { font-size: clamp(20px, 5.2vw, 64px); }

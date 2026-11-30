@@ -330,11 +330,12 @@ const LETTER_KEYS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "⌫", "OK"];
 const NUMBER_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"];
 
 function Initials({ hud, game }: { hud: HudState; game: Game }) {
-  const slots = [0, 1, 2].map((i) => hud.initials[i] ?? "");
+  // Three slots, as on an arcade cabinet; a longer name grows more.
+  const slots = Array.from({ length: Math.max(3, Math.min(8, hud.initials.length + 1)) }, (_, i) => hud.initials[i] ?? "");
   return (
     <div className="screen screen--panel">
       <h1 className="headline">ENTER YOUR INITIALS</h1>
-      <div className="initials">
+      <div className={`initials${slots.length > 3 ? " initials--long" : ""}`}>
         {slots.map((letter, i) => (
           <span key={i} className={`initials__slot${i === hud.initials.length ? " initials__slot--cursor" : ""}`}>
             {letter || "_"}
@@ -342,7 +343,7 @@ function Initials({ hud, game }: { hud: HudState; game: Game }) {
         ))}
       </div>
       <Keypad game={game} keys={LETTER_KEYS} wide />
-      <div className="smallprint">TAP OR TYPE THREE LETTERS · OK TO CONFIRM</div>
+      <div className="smallprint">THREE LETTERS, OR A NAME UP TO EIGHT · OK TO CONFIRM</div>
     </div>
   );
 }
@@ -355,15 +356,15 @@ function Rival({ hud, game }: { hud: HudState; game: Game }) {
     <div className="screen screen--panel">
       <h1 className="headline">CHALLENGE WHO?</h1>
       <div className="menu__subtitle">{rival.round}</div>
-      <div className="initials">
-        {[0, 1, 2].map((i) => (
+      <div className={`initials${rival.tag.length >= 3 ? " initials--long" : ""}`}>
+        {Array.from({ length: Math.max(3, Math.min(8, rival.tag.length + 1)) }, (_, i) => i).map((i) => (
           <span key={i} className={`initials__slot${i === rival.tag.length && !rival.busy ? " initials__slot--cursor" : ""}`}>
             {rival.tag[i] ?? "_"}
           </span>
         ))}
       </div>
       <Keypad game={game} keys={LETTER_KEYS} wide />
-      <div className={`smallprint${rival.message ? " smallprint--loud" : ""}`}>{rival.message || "YOUR FRIEND'S INITIALS · OK TO SEND · ⌫ ON EMPTY GOES BACK"}</div>
+      <div className={`smallprint${rival.message ? " smallprint--loud" : ""}`}>{rival.message || "YOUR FRIEND'S INITIALS OR NAME · OK TO SEND · ⌫ ON EMPTY GOES BACK"}</div>
     </div>
   );
 }
@@ -384,7 +385,7 @@ function Pin({ hud, game }: { hud: HudState; game: Game }) {
   if (!pin) return null;
   return (
     <div className="screen screen--panel">
-      <h1 className="headline">{hud.initials} · ENTER YOUR PIN</h1>
+      <h1 className="headline">{pin.title}</h1>
       <div className="initials">
         {[0, 1, 2, 3].map((i) => (
           <span key={i} className={`initials__slot${i === pin.digits && !pin.busy ? " initials__slot--cursor" : ""}`}>
@@ -875,7 +876,7 @@ export function Overlay({ game }: { game: Game }) {
         </div>
       )}
       {hud.phase === "title" && <Title hud={hud} game={game} />}
-      {(hud.phase === "menu" || hud.phase === "card" || hud.phase === "summary") && hud.initials.length === 3 && (
+      {(hud.phase === "menu" || hud.phase === "card" || hud.phase === "summary") && hud.initials.length >= 3 && (
         <div className="repbadge" aria-label={`${hud.rep} rep to spend, ${hud.repEarned} earned in all`}>
           <b>{hud.rep.toLocaleString()}</b>
           <span>REP</span>
