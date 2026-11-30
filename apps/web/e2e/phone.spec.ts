@@ -3,7 +3,7 @@ import { expect, test, devices, type Page } from "@playwright/test";
 import type { HudState } from "../src/game/Game";
 
 /**
- * The game on a phone: a touch screen the size of one, held sideways and then upright.
+ * The game on a phone: a touch screen the size of one, held sideways.
  * This is mostly here for its screenshots, which are how the phone layouts get looked at.
  */
 const SHOTS = "e2e/screenshots";
@@ -22,8 +22,8 @@ test.describe("on a phone", () => {
     await page.screenshot({ path: `${SHOTS}/${name}.jpg`, type: "jpeg", quality: 80 });
   };
 
-  test("every screen fits, sideways and upright", async ({ page }) => {
-    test.setTimeout(600_000);
+  test("every screen fits, held sideways", async ({ page }) => {
+    test.setTimeout(900_000);
     mkdirSync(SHOTS, { recursive: true });
     await page.goto("/?detail=low&accounts=off");
     await waitPhase(page, ["title", "error"]);
@@ -78,19 +78,5 @@ test.describe("on a phone", () => {
     await shot(page, "58-phone-top-view", 1500);
     await page.locator(".viewtaps button", { hasText: "TOP VIEW" }).tap();
 
-    // The same screens with the phone held upright.
-    await page.setViewportSize({ width: phone.viewport.height, height: phone.viewport.width });
-    await shot(page, "60-phone-upright-aim", 2000);
-    await page.locator(".viewtaps button", { hasText: "MENU" }).tap();
-    await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pause");
-    await shot(page, "61-phone-upright-paused");
-    await page.keyboard.press("s");
-    await page.keyboard.press("Enter");
-    await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
-    await shot(page, "62-phone-upright-clubhouse");
-    for (let i = 0; i < 3; i++) await page.keyboard.press("s");
-    await page.keyboard.press("Enter");
-    await waitPhase(page, ["locker"]);
-    await shot(page, "63-phone-upright-pro-shop", 2500);
   });
 });

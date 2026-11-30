@@ -399,7 +399,6 @@ test("playing as her", async ({ page, browserName }) => {
   await waitPhase(page, ["intro", "aim"]);
   await page.keyboard.press("Enter");
   await waitPhase(page, ["aim"]);
-  await page.keyboard.press("g");
   await shot(page, "04d-her-address", 2500);
   const box = (await page.locator("canvas").boundingBox())!;
   const cx = box.x + box.width / 2;
