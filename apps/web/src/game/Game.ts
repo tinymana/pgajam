@@ -1385,6 +1385,15 @@ export class Game {
     this.publish();
   }
 
+  /** The views, for touch: fly down the hole and back, or look straight down on the shot. */
+  viewBy(view: "flyover" | "top"): void {
+    if (this.phase !== "aim" || this.tracker.stage !== "idle" || this.meter.stage !== "idle") return;
+    if (view === "flyover") this.toggleFlyover();
+    else if (!this.flyover) this.topView = !this.topView;
+    this.dirty = true;
+    this.publish();
+  }
+
   /** Sets the shot shape outright, from full draw (-1) to full fade (+1), in the same thirds as the keys step through. */
   shapeTo(shape: number): void {
     if (!this.canShape) return;

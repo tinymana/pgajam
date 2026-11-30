@@ -788,3 +788,10 @@ button.gauge__label { z-index: 4; }
   .gauge__label--r { right: 0; top: -13%; transform: none; }
   .gauge__dot { width: 11%; margin: -5.5% 0 0 -5.5%; }
 }
+
+/* Touch: the view buttons and the pause menu, above the aiming hint. */
+.dock__gap { display: flex; flex-direction: column; justify-content: flex-end; }
+.viewtaps { justify-content: center; gap: clamp(6px, 2vw, 16px); width: 100%; padding-bottom: 6px; }
+.viewtaps button { padding: 0.55em 0.9em; font: inherit; font-size: clamp(9px, 1.4vw, 13px); font-weight: 900; color: #fff; background: rgba(12, 10, 40, 0.72); border: 2px solid rgba(255, 255, 255, 0.35); border-radius: 999px; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.viewtaps button.on, .viewtaps button:active { color: #1a0b33; background: linear-gradient(180deg, #ffe66a, #ffb400); border-color: #fff; }
+.aimhint { align-self: auto; }

@@ -978,6 +978,18 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
             </div>
             <div className="dock__gap">
               {/* On a touch screen the aim is turned by dragging a finger sideways; this says so. */}
+              {/* On a touch screen: the two views, and the pause menu. */}
+              <div className="touchonly viewtaps">
+                <button type="button" onPointerDown={() => game.viewBy("flyover")}>
+                  FLYOVER
+                </button>
+                <button type="button" className={hud.topView ? "on" : ""} onPointerDown={() => game.viewBy("top")}>
+                  TOP VIEW
+                </button>
+                <button type="button" onPointerDown={() => game.pause()}>
+                  MENU
+                </button>
+              </div>
               <div className="touchonly aimhint">DRAG SIDEWAYS TO AIM · PULL DOWN, THEN PUSH UP TO SWING</div>
             </div>
             <Meter hud={hud} game={game} />
