@@ -12,7 +12,7 @@
 
 - **Aim with a finger.** On a touch screen, dragging sideways turns the aim (a finger that sets off sideways before any backswing is aiming, not swinging). The hold-to-turn AIM buttons are gone; they read as a second pair of DRAW/FADE buttons. Mouse and keyboard are unchanged.
 
-- **Touch controls for shape, roll and spin.** Before the swing, the dial is a touch pad: swipe (or tap) left for draw, right for fade, a longer swipe for more. On a phone the DRAW and FADE labels are proper thumb-sized buttons. In the air, the spinning ball is a pad too: swipe up for roll, down for spin, longer for more. A short swipe anywhere no longer speeds the shot up by mistake; only a clean tap does. Swiping up or down on the dial before the swing explains that roll and spin go on in the air.
+- **Touch controls for shape, roll and spin.** Before the swing, the dial is a touch pad: swipe (or tap) left for draw, right for fade, a longer swipe for more. On a phone the DRAW and FADE labels are proper thumb-sized buttons. In the air, the spinning ball is a pad too: swipe up for roll, down for spin, one arrow a swipe. A short swipe anywhere no longer speeds the shot up by mistake; only a clean tap does. Swiping up or down on the dial before the swing explains that roll and spin go on in the air.
 
 - **Touch controls for the whole shot.** In the air, swipe up for roll or down for spin back (or tap the arrows on the spinning ball); a plain tap still speeds the shot up. Before the swing, tap DRAW or FADE beside the power dial to shape it. On touch screens there are also buttons to turn the aim and to take a longer or shorter club.
 

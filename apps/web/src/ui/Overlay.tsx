@@ -764,10 +764,8 @@ function SwipePad({ className, onSwipe, onTap, label }: { className: string; onS
     />
   );
 }
-/** How far a finger travels on a pad, in screen pixels, before it is a swipe; each further stretch this long is another step. */
+/** How far a finger travels on a pad, in screen pixels, before it is a swipe and not a tap. */
 const SWIPE_MIN = 12;
-const SWIPE_STEP = 34;
-const swipeSteps = (distance: number): number => Math.min(3, 1 + Math.floor((Math.abs(distance) - SWIPE_MIN) / SWIPE_STEP));
 
 /**
  * The dial as a touch pad for the shot's shape: put a finger on the ball and drag the red dot
@@ -877,12 +875,13 @@ function SpinBall({ hud, game }: { hud: HudState; game: Game }) {
           <i key={n} className={back && level >= n ? "on" : ""} />
         ))}
       </button>
-      {/* The whole ball is a pad too: swipe up for roll or down for spin, a longer swipe for more; or tap its top or bottom half. */}
+      {/* The whole ball is a pad too: swipe up for roll or down for spin, one arrow a swipe; or tap its top or bottom half. */}
       <SwipePad
         className="spinball__pad"
         label="Swipe up for roll, down for spin"
         onSwipe={(dx, dy) => {
-          if (Math.abs(dy) >= Math.abs(dx)) for (let i = 0; i < swipeSteps(dy); i++) game.airSpinBy(dy < 0 ? -1 : 1);
+          // One swipe, one arrow: three swipes for the full effect.
+          if (Math.abs(dy) >= Math.abs(dx)) game.airSpinBy(dy < 0 ? -1 : 1);
         }}
         onTap={(_x, y) => game.airSpinBy(y < 0.5 ? -1 : 1)}
       />

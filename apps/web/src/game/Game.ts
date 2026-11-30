@@ -2726,9 +2726,9 @@ export class Game {
       this.flightTouch = null;
       if (this.phase === "flight" && this.shot) {
         const up = touch.y - event.clientY;
-        // A swipe is roll or spin, a longer one more of it. Only a finger that barely moved, and was
-        // lifted rather than taken over by the browser, is a tap to speed the shot up.
-        if (Math.abs(up) > SWIPE && this.airSpinOpen) for (let i = 0; i < Math.min(3, 1 + Math.floor((Math.abs(up) - SWIPE) / 40)); i++) this.airSpinBy(up > 0 ? -1 : 1);
+        // One swipe is one step of roll or spin, however long it is. Only a finger that barely moved,
+        // and was lifted rather than taken over by the browser, is a tap to speed the shot up.
+        if (Math.abs(up) > SWIPE && this.airSpinOpen) this.airSpinBy(up > 0 ? -1 : 1);
         else if (Math.abs(up) <= TAP && event.type === "pointerup") this.shot.speed = 5;
       }
     }
