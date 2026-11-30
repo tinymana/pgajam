@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import type React from "react";
 import type { Attributes } from "../game/career";
 import { FACES, type Face, type Game, type HudState } from "../game/Game";
 import { PATTERNS, PATTERN_COLUMNS } from "../game/locker";
@@ -769,6 +770,47 @@ const SWIPE_STEP = 34;
 const swipeSteps = (distance: number): number => Math.min(3, 1 + Math.floor((Math.abs(distance) - SWIPE_MIN) / SWIPE_STEP));
 
 /**
+ * The dial as a touch pad for the shot's shape: put a finger on the ball and drag the red dot
+ * left for draw or right for fade. It follows the finger. A drag that goes mostly up or down
+ * is someone reaching for roll or spin, so they are told when those go on.
+ */
+function ShapePad({ game }: { game: Game }) {
+  const start = useRef<{ id: number; x: number; y: number } | null>(null);
+  const place = (event: React.PointerEvent<HTMLDivElement>): void => {
+    const box = event.currentTarget.getBoundingClientRect();
+    // The dot's full travel is about a third of the dial either side of its middle.
+    game.shapeTo((event.clientX - (box.left + box.width / 2)) / (box.width * 0.3));
+  };
+  return (
+    <div
+      className="gauge__pad"
+      role="slider"
+      aria-label="Shot shape: drag left for draw, right for fade"
+      onPointerDown={(event) => {
+        start.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        event.stopPropagation();
+        place(event);
+      }}
+      onPointerMove={(event) => {
+        if (start.current?.id === event.pointerId) place(event);
+      }}
+      onPointerUp={(event) => {
+        const from = start.current;
+        start.current = null;
+        if (!from || from.id !== event.pointerId) return;
+        const dx = event.clientX - from.x;
+        const dy = event.clientY - from.y;
+        if (Math.abs(dy) >= SWIPE_MIN * 2 && Math.abs(dy) > Math.abs(dx) * 1.5) game.explainAirSpin();
+      }}
+      onPointerCancel={() => {
+        start.current = null;
+      }}
+    />
+  );
+}
+
+/**
  * The studio's round power gauge. The lit ring is uncovered clockwise as power builds, and the
  * ball in the middle shows where the shot shape is set (left draw, right fade, up roll, down spin).
  */
@@ -793,16 +835,7 @@ function Meter({ hud, game }: { hud: HudState; game: Game }) {
       <span className="gauge__full">{hud.powerFull}</span>
       {!hud.isPutter && <i className="gauge__dot" style={{ left: `${50 + hud.spinX * 13}%`, top: `${46.5 + hud.spinY * 13}%` }} />}
       {!hud.isPutter && hud.phase === "aim" && (
-        <SwipePad
-          className="gauge__pad"
-          label="Swipe left for draw, right for fade"
-          onSwipe={(dx, dy) => {
-            // Sideways shapes the shot. Up and down are roll and spin, which are put on while the ball is in the air.
-            if (Math.abs(dx) >= Math.abs(dy)) for (let i = 0; i < swipeSteps(dx); i++) game.shapeBy(dx < 0 ? -1 : 1);
-            else game.explainAirSpin();
-          }}
-          onTap={(x) => game.shapeBy(x < 0.5 ? -1 : 1)}
-        />
+        <ShapePad game={game} />
       )}
       {!hud.isPutter && (
         <>

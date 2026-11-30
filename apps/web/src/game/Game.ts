@@ -1385,6 +1385,18 @@ export class Game {
     this.publish();
   }
 
+  /** Sets the shot shape outright, from full draw (-1) to full fade (+1), in the same thirds as the keys step through. */
+  shapeTo(shape: number): void {
+    if (!this.canShape) return;
+    const next = Math.max(-1, Math.min(1, Math.round(shape * 3) / 3));
+    if (next === this.spinX) return;
+    this.spinX = next;
+    this.audio.blip();
+    this.previewDirty = true;
+    this.dirty = true;
+    this.publish();
+  }
+
   /** Says when roll and spin are put on, for a golfer who tries to set them before the swing. */
   explainAirSpin(): void {
     if (this.phase !== "aim" || this.calloutQueue.some((line) => line.text.startsWith("ROLL AND SPIN"))) return;

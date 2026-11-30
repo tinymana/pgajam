@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Drag the dot for draw and fade.** On the dial, put a finger on the ball and drag the red dot left (draw) or right (fade); it follows the finger. On touch screens the DRAW and FADE buttons, which did not fit, are now small labels under the dial.
+
 - **Ice Cold ends with the round.** On Fire and Heating Up still carry into the next round and the next visit; a cold spell is wiped when a new round starts.
 
 - **Fixed: the right hand let go of the club during the swing.** Since the grip change, the right hand's target was being wiped out between the two passes that place it, so the arm pointed at the ground: barely visible at address, obvious at the top of the backswing.

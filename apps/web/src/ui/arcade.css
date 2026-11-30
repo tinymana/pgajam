@@ -779,3 +779,12 @@ button.gauge__label { padding: 0.6em 0.5em; font: inherit; font-size: clamp(6px,
 button.gauge__label { z-index: 4; }
 
 .aimhint { justify-content: center; width: 100%; align-self: flex-end; padding-bottom: 6px; font-size: clamp(8px, 1.3vw, 12px); font-weight: 800; letter-spacing: 0.04em; color: #e8eeff; opacity: 0.85; text-align: center; }
+
+/* On a touch screen the shape is set by dragging the dot on the dial, so the DRAW and FADE buttons (which did not fit) step aside for small labels. */
+@media (pointer: coarse) {
+  button.gauge__label { padding: 0; font-size: clamp(7px, 1.1vw, 10px); color: #cfd8ff; background: none; border: 0; pointer-events: none; }
+  button.gauge__label.gauge__label--on { color: var(--gold); background: none; }
+  .gauge__label--l { left: 0; top: -13%; transform: none; }
+  .gauge__label--r { right: 0; top: -13%; transform: none; }
+  .gauge__dot { width: 11%; margin: -5.5% 0 0 -5.5%; }
+}
