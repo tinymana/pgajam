@@ -301,7 +301,14 @@ function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
   if (!locker) return null;
   const item = locker.items[locker.index];
   return (
-    <div className="locker" ref={(node) => node?.querySelector(".tile--on")?.scrollIntoView({ block: "nearest" })}>
+    <div
+      className="locker"
+      ref={(node) => {
+        // The item in focus and the section in focus are both kept in view (the sections are one scrolling row on a phone).
+        node?.querySelector(".tile--on")?.scrollIntoView({ block: "nearest" });
+        node?.querySelector(".locker__tab--on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }}
+    >
       <div className="locker__head">
         <h1 className="locker__title">PRO SHOP</h1>
         <div className="locker__rep">
@@ -310,7 +317,7 @@ function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
       </div>
       <div className="locker__tabs" role="tablist">
         {locker.slots.map((slot) => (
-          <button key={slot.id} type="button" role="tab" aria-selected={slot.id === locker.slot} className={`locker__tab${slot.id === locker.slot ? " locker__tab--on" : ""}${slot.id === "drop" ? " locker__tab--drop" : ""}`} onPointerDown={() => game.lockerPick(slot.id)}>
+          <button key={slot.id} type="button" role="tab" aria-selected={slot.id === locker.slot} className={`locker__tab${slot.id === locker.slot ? " locker__tab--on" : ""}${slot.id === "drop" ? " locker__tab--drop" : ""}`} onClick={() => game.lockerPick(slot.id)}>
             {slot.label}
           </button>
         ))}
@@ -331,7 +338,7 @@ function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
       )}
       <div className="locker__grid">
         {locker.items.map((entry, i) => (
-          <button key={entry.id} type="button" className={`tile${i === locker.index ? " tile--on" : ""}${entry.owned ? "" : " tile--locked"}${entry.rarity ? ` tile--${entry.rarity}` : ""}`} onPointerDown={() => game.lockerSelect(i)}>
+          <button key={entry.id} type="button" className={`tile${i === locker.index ? " tile--on" : ""}${entry.owned ? "" : " tile--locked"}${entry.rarity ? ` tile--${entry.rarity}` : ""}`} onClick={() => game.lockerTap(i)}>
 <span className="tile__bg" style={
                 entry.gear !== null && entry.tile === null ? { backgroundImage: `url(${gearThumb(entry.gear)})`, backgroundSize: "cover", backgroundPosition: "center" } : entry.tile !== null
                   ? { backgroundImage: `url(${patternAtlasUrl})`, backgroundSize: `${PATTERN_COLUMNS * 100}% ${PATTERN_ROWS * 100}%`, backgroundPosition: `${((entry.tile % PATTERN_COLUMNS) / (PATTERN_COLUMNS - 1)) * 100}% ${(Math.floor(entry.tile / PATTERN_COLUMNS) / (PATTERN_ROWS - 1)) * 100}%` }
@@ -370,7 +377,8 @@ function LockerRoom({ hud, game }: { hud: HudState; game: Game }) {
           {item ? locker.action : ""}
         </button>
       </div>
-      <div className="locker__keys">A / D SECTION · W / S ITEM · ENTER TO BUY OR WEAR · ESC BACK</div>
+      <div className="locker__keys locker__keys--keys">A / D SECTION · W / S ITEM · ENTER TO BUY OR WEAR · ESC BACK</div>
+      <div className="locker__keys locker__keys--touch">TAP TO TRY ON · TAP AGAIN TO WEAR · SWIPE THE GOLFER FOR THE NEXT SECTION</div>
     </div>
   );
 }

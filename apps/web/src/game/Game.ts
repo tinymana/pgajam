@@ -365,6 +365,8 @@ export class Game {
   private rawMouse = false;
   /** A finger on the screen while aiming: where it started, and whether it has turned out to be an aiming drag. */
   private aimDrag: { id: number; x: number; y: number; last: number; on: boolean } | null = null;
+  /** A finger put down on the golfer in the Pro Shop, which may turn out to be a swipe between sections. */
+  private lockerTouch: { id: number; x: number; y: number } | null = null;
   private spinX = 0;
   private spinY = 0;
   private topView = false;
@@ -1091,6 +1093,22 @@ export class Game {
     this.audio.blip();
     this.applyLook();
     this.publish();
+  }
+
+  /** A tap on an item: the first tap tries it on; a second tap on the same item wears it, if it is owned. Buying always takes the button. */
+  lockerTap(index: number): void {
+    if (this.phase !== "locker") return;
+    const item = this.lockerItems()[index];
+    if (index === this.lockerIndex && item && owns(this.locker.owned, item.id) && this.locker.equipped[item.slot] !== item.id) this.lockerAct();
+    else this.lockerSelect(index);
+  }
+
+  /** The next section (+1) or the one before (-1), round and round: the A and D keys, or a swipe across the golfer. */
+  lockerTurn(step: number): void {
+    if (this.phase !== "locker") return;
+    const tabs: LockerTab[] = ["drop", "patterns", ...SLOTS.map((entry) => entry.id)];
+    const at = tabs.indexOf(this.lockerSlot);
+    this.lockerPick(tabs[(at + (step > 0 ? 1 : tabs.length - 1)) % tabs.length]!);
   }
 
   /** Wear the highlighted item, buying it with rep first if it is not owned. */
@@ -2541,11 +2559,9 @@ export class Game {
         else if (key === "Escape" || key === "Backspace") this.menuBack();
         break;
       case "locker": {
-        const tabs: LockerTab[] = ["drop", "patterns", ...SLOTS.map((entry) => entry.id)];
-        const at = tabs.indexOf(this.lockerSlot);
         if (key === "Escape" || key === "Backspace") this.lockerClose();
-        else if (key === "ArrowLeft" || key === "a") this.lockerPick(tabs[(at + tabs.length - 1) % tabs.length]!);
-        else if (key === "ArrowRight" || key === "d") this.lockerPick(tabs[(at + 1) % tabs.length]!);
+        else if (key === "ArrowLeft" || key === "a") this.lockerTurn(-1);
+        else if (key === "ArrowRight" || key === "d") this.lockerTurn(1);
         else if (key === "ArrowUp" || key === "w") this.lockerSelect(this.lockerIndex - 1);
         else if (key === "ArrowDown" || key === "s") this.lockerSelect(this.lockerIndex + 1);
         else if (confirm && !event.repeat) this.lockerAct();
@@ -2672,6 +2688,10 @@ export class Game {
       case "card":
         this.afterCard();
         break;
+      case "locker":
+        // A swipe across the golfer turns to the next section: see onPointerUp.
+        this.lockerTouch = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        break;
       case "summary":
         this.openMenu(this.course ? "course" : "lobby");
         break;
@@ -2737,6 +2757,13 @@ export class Game {
 
   private readonly onPointerUp = (event: PointerEvent): void => {
     if (this.aimDrag?.id === event.pointerId) this.aimDrag = null;
+    const swipe = this.lockerTouch;
+    if (swipe && swipe.id === event.pointerId) {
+      this.lockerTouch = null;
+      const dx = event.clientX - swipe.x;
+      // Swiping left brings the next section in from the right, as turning a page does.
+      if (this.phase === "locker" && event.type === "pointerup" && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(event.clientY - swipe.y) * 1.5) this.lockerTurn(dx < 0 ? 1 : -1);
+    }
     const touch = this.flightTouch;
     if (touch && touch.id === event.pointerId) {
       this.flightTouch = null;

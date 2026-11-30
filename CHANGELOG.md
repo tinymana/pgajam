@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Pro Shop by touch.** Tap an item to try it on; tap it again to wear it (buying still takes the BUY button, so nothing is bought by accident). Swipe across the golfer to turn to the next section. On touch screens the sections are one row that scrolls sideways, the BACK and BUY/WEAR buttons are thumb-sized, and scrolling the items no longer changes what is selected. On a phone held sideways the panel tightens up.
+
 - **The studio's badges are all in.** YOU'RE STEAMY shows while Heating Up (it was plain text). The PERFECT! and WHOOPS! stamps use the studio's badge art, sharper than before. WHOOPS! now also lands when a ball finds water, goes out of bounds or hits a tree, as well as on a badly mis-hit swing.
 
 - **Swing read-out.** For a few seconds after every swing a small panel shows how it was read: a bar with a mark for where the push went (left, straight or right of the green zone), a line in words (PERFECT, PUSHED RIGHT 2.1°, FACE OPEN, WOBBLY STRIKE) and the power and strike percentages. Nothing about how swings are judged has changed; this only shows it.

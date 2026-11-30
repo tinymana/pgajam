@@ -815,3 +815,26 @@
 @keyframes steamy-puff { 50% { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .fire-badge--steamy img { animation: none; } }
 .fire-badge--ice .fire-badge__note, .fire-badge--steamy .fire-badge__note { text-align: center; white-space: nowrap; }
+
+/* The Pro Shop by touch. */
+.locker__keys--touch { display: none; }
+.locker__tab, .tile, .locker__act, .locker__back { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse) {
+  .locker__keys--keys { display: none; }
+  .locker__keys--touch { display: block; }
+  /* The sections are one row that scrolls sideways, so they do not push the items off a small screen. */
+  .locker__tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .locker__tabs::-webkit-scrollbar { display: none; }
+  .locker__tab { flex: none; padding: 11px 15px; font-size: clamp(11px, 1.5vw, 14px); }
+  .locker__back, .locker__act { padding: 16px 20px; font-size: clamp(14px, 2vw, 19px); }
+  .locker__grid { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+}
+/* A phone held sideways is short: the panel tightens up and gives its height to the items. */
+@media (max-height: 480px) {
+  .locker { top: 1.5vh; bottom: 1.5vh; gap: 6px; padding: 10px 14px 8px; width: min(52vw, 620px); }
+  .locker__title { font-size: clamp(16px, 2.6vw, 24px); }
+  .locker__drop { padding: 4px 10px; }
+  .locker__grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 7px; }
+  .locker__back, .locker__act { padding: 10px 16px; }
+  .locker__keys { display: none !important; }
+}
