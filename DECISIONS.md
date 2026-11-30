@@ -218,3 +218,9 @@ Momentum was already kept between rounds within one visit but was lost when the 
 - The clubhouse replaces both the old title menu and the old Arcade Play lobby. Four panels: PLAY, COMPETE, MY CAREER, PRO SHOP. OPTIONS is a small button; EXIT returns to the start screen.
 - PLAY and COMPETE are panel menus of three each. Nothing is reachable from only one place any more.
 - The old title art, with five buttons painted into it, is replaced by the new art.
+
+## D-41 — Heat lasts one round (30 Nov 2026)
+
+**Decided by:** creative director ("No, on fire and heating up shouldn't carry either"), after first asking for On Fire to carry (D-35) and then for Ice Cold not to.
+
+Every round and every contest shot starts with no heat and no cold spell. This replaces D-35's carry-over; the steam (instead of the red tint) from D-35 stays. The engine's rules for gaining and losing heat within a round are untouched.

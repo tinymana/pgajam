@@ -503,8 +503,8 @@ export class Game {
   private loadGolfer(): void {
     this.career = loadCareer(this.initials);
     this.photo = loadPhoto(this.initials);
-    // Heat carries from one round to the next, and from one visit to the next.
-    this.momentum = readMomentum(this.initials);
+    // Heat lasts only for the round it was earned in.
+    this.momentum = NO_MOMENTUM;
     this.applyTouch();
   }
 
@@ -558,8 +558,6 @@ export class Game {
       if (theirs && theirs.holes > this.career.holes) {
         this.career = theirs;
         saveCareer(this.initials, theirs);
-        this.momentum = momentumFrom(held.momentum);
-        writeMomentum(this.initials, this.momentum);
         this.applyTouch();
         this.publish();
       } else if (!theirs || this.career.holes > theirs.holes) this.pushProfile();
@@ -1517,6 +1515,7 @@ export class Game {
     this.audio.unlock();
     this.audio.start();
     this.roundNumber += 1;
+    this.resetMomentum();
     this.roundRng = Rng.fromString(`pin-${spec.week}-${this.initials}-${this.roundNumber}`);
     this.roundHoles = [{ loop: 0, hole: spec.hole }];
     this.holeIndex = 0;
@@ -1797,16 +1796,20 @@ export class Game {
     this.startRound([0, 1, 2].map((hole) => ({ loop: 0, hole })), duel);
   }
 
+  /** Every round starts level: no heat and no cold spell is brought in from the round before. */
+  private resetMomentum(): void {
+    this.momentum = NO_MOMENTUM;
+    writeMomentum(this.initials, this.momentum);
+    this.applyTouch();
+    this.view.setFire(false);
+  }
+
   /** `duel`: the challenge this round answers. Any other round leaves a challenge behind. */
   private startRound(holes: { loop: number; hole: number }[], duel: Challenge | null = null): void {
     this.duel = duel;
     this.duelResult = null;
     this.pinActive = false;
-    // Heat carries into a new round; a cold spell does not. Every round starts thawed.
-    if (this.momentum.coldStreak > 0) {
-      this.momentum = { ...this.momentum, coldStreak: 0 };
-      writeMomentum(this.initials, this.momentum);
-    }
+    this.resetMomentum();
     this.audio.unlock();
     this.audio.start();
     this.menu = null;
@@ -3445,23 +3448,6 @@ function weeklyPin(): { week: number; hole: number; yards: number; windMph: numb
 const QUICK_PLAY_BOARD = "mana-springs";
 
 const MOMENTUM_KEY = "teejam:momentum:";
-
-/** The heat a golfer left off with (On Fire, Heating Up, Ice Cold), so it is still there next round and next visit. */
-function readMomentum(initials: string): MomentumState {
-  try {
-    return momentumFrom(JSON.parse(window.localStorage.getItem(MOMENTUM_KEY + initials) ?? "null"));
-  } catch {
-    return NO_MOMENTUM;
-  }
-}
-
-/** Heat from whatever was stored, on the device or the server. */
-function momentumFrom(stored: unknown): MomentumState {
-  if (typeof stored !== "object" || stored === null) return NO_MOMENTUM;
-  const saved = stored as Partial<MomentumState>;
-  const count = (value: unknown): number => Math.min(99, Math.max(0, Math.floor(Number(value)) || 0));
-  return { perfectStreak: count(saved.perfectStreak), fireShots: count(saved.fireShots), birdieStreak: count(saved.birdieStreak), coldStreak: count(saved.coldStreak) };
-}
 
 function writeMomentum(initials: string, momentum: MomentumState): void {
   if (initials.length < 3) return;
