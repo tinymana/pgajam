@@ -808,3 +808,9 @@
 .gauge__label--r { right: 0; top: -13%; transform: none; }
 .gauge__label { z-index: 4; font-size: clamp(7px, 0.8vw, 10px); font-weight: 800; pointer-events: none; }
 .gauge__dot { width: 11%; margin: -5.5% 0 0 -5.5%; z-index: 2; }
+
+/* The studio's Steamy badge, for Heating Up: where the On Fire badge sits, a little smaller and calmer. */
+.fire-badge--steamy { width: clamp(120px, 14vw, 210px); animation: none; }
+.fire-badge--steamy img { animation: steamy-puff 1.6s ease-in-out infinite; transform-origin: 50% 80%; }
+@keyframes steamy-puff { 50% { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .fire-badge--steamy img { animation: none; } }

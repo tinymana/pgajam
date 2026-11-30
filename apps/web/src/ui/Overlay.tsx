@@ -29,10 +29,11 @@ import clubPutter from "../assets/ui2/club_putter.webp";
 import clubWedge from "../assets/ui2/club_wedge.webp";
 import fireBadge from "../assets/ui2/fire.webp";
 import iceBadge from "../assets/ui2/ice.webp";
+import steamyBadge from "../assets/ui2/steamy.webp";
 
 const CLUB_PICTURES = { driver: clubDriver, iron: clubIron, wedge: clubWedge, putter: clubPutter };
-import perfectStamp from "../assets/ui/perfect.png";
-import whoopsStamp from "../assets/ui/whoops.png";
+import perfectStamp from "../assets/ui2/perfect.webp";
+import whoopsStamp from "../assets/ui2/whoops.webp";
 import { useStore } from "../game/store";
 
 const toPar = (n: number): string => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
@@ -726,7 +727,13 @@ function Momentum({ hud }: { hud: HudState }) {
         </div>
       </div>
     );
-  if (hud.momentum === "heating") return <div className="momentum momentum--heating">HEATING UP</div>;
+  if (hud.momentum === "heating")
+    return (
+      <div className="fire-badge fire-badge--steamy">
+        <img src={steamyBadge} alt="You're steamy: heating up" />
+        <div className="fire-badge__note">HEATING UP · KEEP IT GOING</div>
+      </div>
+    );
   if (hud.perfectStreak === 1) return <div className="momentum momentum--streak">PERFECT ×1</div>;
   return null;
 }

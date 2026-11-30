@@ -2270,6 +2270,8 @@ export class Game {
       this.ticker = `PUTT ${feet(r.stats.total).toFixed(0)} FT · ${left}`;
     } else if (r.outcome === "water" || r.outcome === "ob") {
       this.ticker = `${r.outcome === "water" ? "WATER" : "OUT OF BOUNDS"} · +1 PENALTY · REPLAY THE SHOT`;
+      this.stamp = "whoops";
+      this.stampUntil = this.clock + 1.6;
     } else {
       const where = r.outcome === "holed" ? "IN THE HOLE" : (SURFACE_NAMES[r.final.surface] ?? "").toUpperCase();
       this.ticker = `CARRY ${yards(r.stats.carry).toFixed(0)} · TOTAL ${yards(r.stats.total).toFixed(0)} YDS · ${where}`;
@@ -3043,9 +3045,13 @@ export class Game {
       if (event.type === "tree") {
         this.audio.rustle();
         this.say("IN THE TREES!", "bad", false);
+        this.stamp = "whoops";
+        this.stampUntil = this.clock + 1.3;
       } else if (event.type === "trunk") {
         this.audio.knock();
         this.say("OFF THE TIMBER!", "bad", false);
+        this.stamp = "whoops";
+        this.stampUntil = this.clock + 1.3;
       } else if (event.type === "pin") {
         this.audio.clank();
         this.say("OFF THE FLAGSTICK!", "good", false);

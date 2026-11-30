@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The studio's badges are all in.** YOU'RE STEAMY shows while Heating Up (it was plain text). The PERFECT! and WHOOPS! stamps use the studio's badge art, sharper than before. WHOOPS! now also lands when a ball finds water, goes out of bounds or hits a tree, as well as on a badly mis-hit swing.
+
 - **Swing read-out.** For a few seconds after every swing a small panel shows how it was read: a bar with a mark for where the push went (left, straight or right of the green zone), a line in words (PERFECT, PUSHED RIGHT 2.1°, FACE OPEN, WOBBLY STRIKE) and the power and strike percentages. Nothing about how swings are judged has changed; this only shows it.
 
 - **Ice Cold badge art.** The studio's Ice Cold badge replaces the stand-in text badge.

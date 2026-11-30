@@ -501,6 +501,10 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.evaluate(() => window.__arcadeGolf!.setMomentum(-2));
   expect((await state(page)).iceCold).toBe(true);
   await shot(page, "03x-ice-cold", 500);
+  // Two perfect swings in a row: the Steamy badge, for heating up.
+  await page.evaluate(() => window.__arcadeGolf!.setMomentum(2));
+  expect((await state(page)).momentum).toBe("heating");
+  await shot(page, "03y-steamy", 500);
 
   // Escape pauses between shots; quitting goes back to the lobby and leaves the dare open.
   await page.keyboard.press("Escape");
