@@ -756,6 +756,7 @@ export class Game {
           { label: "MUSIC", detail: onOff(this.audio.musicOn) },
           { label: "SOUND EFFECTS", detail: onOff(this.audio.effectsOn) },
           { label: "ANNOUNCER", detail: onOff(this.audio.announcerOn) },
+          { label: "SWINGS", detail: this.leftHanded ? "LEFT-HANDED" : "RIGHT-HANDED" },
           ...(this.session ? [{ label: "CHANGE PIN", detail: `SIGNED IN AS ${this.session.tag}` }, { label: "SIGN OUT", detail: "THE NEXT GOLFER ENTERS THEIR OWN INITIALS" }] : this.initials.length >= 3 ? [{ label: "SWITCH GOLFER", detail: `PLAYING AS ${this.initials}` }] : []),
           { label: "BACK" },
         ],
@@ -899,7 +900,12 @@ export class Game {
         else {
           const channel = (["music", "effects", "announcer"] as const)[i];
           const chosen = menu.items[i]?.label;
-          if (chosen === "SIGN OUT" || chosen === "SWITCH GOLFER") this.signOut();
+          if (chosen === "SWINGS") {
+            this.leftHanded = !this.leftHanded;
+            writeHanded(this.leftHanded);
+            this.audio.blip();
+            this.openMenu("options", i);
+          } else if (chosen === "SIGN OUT" || chosen === "SWITCH GOLFER") this.signOut();
           else if (chosen === "CHANGE PIN") {
             this.pinMode = "old";
             this.pin = "";

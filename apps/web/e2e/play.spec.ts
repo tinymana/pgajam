@@ -474,7 +474,7 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("OPTIONS");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "options");
-  expect((await state(page)).menu?.items.map((item) => item.label)).toEqual(["MUSIC", "SOUND EFFECTS", "ANNOUNCER", "CHANGE PIN", "SIGN OUT", "BACK"]);
+  expect((await state(page)).menu?.items.map((item) => item.label)).toEqual(["MUSIC", "SOUND EFFECTS", "ANNOUNCER", "SWINGS", "CHANGE PIN", "SIGN OUT", "BACK"]);
   await shot(page, "03p-options", 300);
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");

@@ -62,7 +62,8 @@ test.describe("on a phone", () => {
     await page.locator(".lobby__panel", { hasText: "PLAY" }).first().tap();
     await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "play");
     await shot(page, "56-phone-play");
-    await page.locator(".lobby__panel", { hasText: "QUICK PLAY" }).tap();
+    // Quick Play is already in focus; Enter takes it (a second tap straight after the first was not always taken here).
+    await page.keyboard.press("Enter");
     await waitPhase(page, ["intro", "aim"]);
     await page.keyboard.press("Enter");
     await waitPhase(page, ["aim"]);

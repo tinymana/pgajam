@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Left- or right-handed in Options.** OPTIONS → SWINGS switches between right- and left-handed, so it can be changed by touch (the L key still works). A left-hander is the right-hander mirrored, clubs included, which is why the studio's separate left-handed club models are not needed.
+
 - **Pro Shop by touch.** Tap an item to try it on; tap it again to wear it (buying still takes the BUY button, so nothing is bought by accident). Swipe across the golfer to turn to the next section. On touch screens the sections are one row that scrolls sideways, the BACK and BUY/WEAR buttons are thumb-sized, and scrolling the items no longer changes what is selected. On a phone held sideways the panel tightens up.
 
 - **The studio's badges are all in.** YOU'RE STEAMY shows while Heating Up (it was plain text). The PERFECT! and WHOOPS! stamps use the studio's badge art, sharper than before. WHOOPS! now also lands when a ball finds water, goes out of bounds or hits a tree, as well as on a badly mis-hit swing.
