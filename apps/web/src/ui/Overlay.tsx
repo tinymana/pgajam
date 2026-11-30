@@ -838,13 +838,9 @@ function Meter({ hud, game }: { hud: HudState; game: Game }) {
       )}
       {!hud.isPutter && (
         <>
-          {/* The labels are buttons too, so the shot can be shaped by touch. */}
-          <button type="button" className={`gauge__label gauge__label--l${hud.spinX < 0 ? " gauge__label--on" : ""}`} onPointerDown={() => game.shapeBy(-1)}>
-            ◀ DRAW
-          </button>
-          <button type="button" className={`gauge__label gauge__label--r${hud.spinX > 0 ? " gauge__label--on" : ""}`} onPointerDown={() => game.shapeBy(1)}>
-            FADE ▶
-          </button>
+          {/* Plain labels, on every device: the shape is set by dragging the dot (or with the arrow keys). */}
+          <span className={`gauge__label gauge__label--l${hud.spinX < 0 ? " gauge__label--on" : ""}`}>◀ DRAW</span>
+          <span className={`gauge__label gauge__label--r${hud.spinX > 0 ? " gauge__label--on" : ""}`}>FADE ▶</span>
         </>
       )}
     </div>

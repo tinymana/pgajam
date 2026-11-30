@@ -58,6 +58,8 @@ import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patte
 import { touchLevel, touchMeterSpeed, touchSweet, visionLevel, visionShare, type TraitLevel } from "./traits";
 export type Phase = "loading" | "title" | "initials" | "pin" | "rival" | "card" | "menu" | "pinDone" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
 
+declare const __BUILD__: string;
+
 export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete";
 export interface MenuItem {
   label: string;
@@ -746,7 +748,7 @@ export class Game {
       menu = {
         id,
         title: "OPTIONS",
-        subtitle: "ENTER SWITCHES ON AND OFF · M MUTES EVERYTHING",
+        subtitle: `ENTER SWITCHES ON AND OFF · M MUTES EVERYTHING · BUILD ${__BUILD__} UTC`,
         index: at,
         items: [
           { label: "MUSIC", detail: onOff(this.audio.musicOn) },

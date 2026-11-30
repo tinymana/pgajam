@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  // When this build was made (UTC), shown in the options so a stale copy can be told from a fresh one.
+  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(5, 16).replace("T", " ")) },
   // Relative asset paths so the built game runs from any folder or host.
   base: "./",
   plugins: [react()],
