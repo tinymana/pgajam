@@ -433,8 +433,10 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   // The flight is skipped, as in the other tests: the test machines draw too slowly to sit through it.
   await waitPhase(page, ["flight"]);
   await page.evaluate(() => window.__arcadeGolf!.settle());
-  await waitPhase(page, ["pinDone", "menu"]);
-  await shot(page, "03s-pin-result", 300);
+  await waitPhase(page, ["pinDone"]);
+  expect((await state(page)).pinResult?.line).toContain("TRIES LEFT TODAY");
+  await shot(page, "03s-pin-result", 600);
+  await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pin", undefined, { timeout: 30_000 });
   expect(pinTries).toHaveLength(1);
 
@@ -442,6 +444,9 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await waitPhase(page, ["title"]);
+  // The dare waiting for TMS shows as a badge on Multiplayer.
+  expect((await state(page)).dares).toBe(1);
+  await shot(page, "01c-title-dare-badge", 300);
   // Signed in, the options offer changing the PIN and signing out.
   for (let i = 0; i < 4; i++) await page.keyboard.press("s");
   await page.keyboard.press("Enter");
@@ -464,4 +469,17 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.keyboard.press("Enter");
   await waitPhase(page, ["aim"]);
   await shot(page, "03o-duel-tee", 1500);
+
+  // Escape pauses between shots; quitting goes back to the lobby and leaves the dare open.
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pause");
+  await shot(page, "03t-paused", 300);
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["aim"]);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pause");
+  await page.keyboard.press("s");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
+  expect((await state(page)).duel).toBeNull();
 });

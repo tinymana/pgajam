@@ -106,7 +106,10 @@ function Title({ hud, game }: { hud: HudState; game: Game }) {
             className={`title__hot${hud.titleAwake && hud.menu?.index === i ? " title__hot--on" : ""}`}
             style={{ top: `${TITLE_BUTTON_TOPS[i]}%` }}
             onPointerDown={() => game.menuActivate(i)}
-          />
+          >
+            {/* Multiplayer wears a badge while dares are waiting. */}
+            {i === 1 && hud.dares > 0 && <span className="title__badge">{hud.dares}</span>}
+          </button>
         ))}
       </div>
     </div>
@@ -743,7 +746,7 @@ const CONTROLS: [string, string][] = [
   ["H", "HIDE THIS"],
 ];
 
-function Play({ hud }: { hud: HudState }) {
+function Play({ hud, game }: { hud: HudState; game: Game }) {
   const aiming = hud.phase === "aim";
   return (
     <>
@@ -824,7 +827,9 @@ function Play({ hud }: { hud: HudState }) {
               ))}
             </div>
           ) : (
-            <div className="help-tip">H: CONTROLS</div>
+            <button type="button" className="help-tip help-tip--button" onPointerDown={() => game.pause()}>
+              H: CONTROLS · ESC: PAUSE
+            </button>
           )}
         </>
       )}
@@ -890,11 +895,21 @@ export function Overlay({ game }: { game: Game }) {
       {hud.phase === "initials" && <Initials hud={hud} game={game} />}
       {hud.phase === "pin" && <Pin hud={hud} game={game} />}
       {hud.phase === "rival" && <Rival hud={hud} game={game} />}
+      {hud.pinResult && (
+        <div className="pinresult">
+          <div className="pinresult__title">{hud.pinResult.title}</div>
+          <div className="pinresult__note">{hud.pinResult.note}</div>
+          <div className="pinresult__line">{hud.pinResult.line}</div>
+          <button type="button" className="pinresult__go" onPointerDown={() => game.pinContinue()}>
+            CONTINUE ▶
+          </button>
+        </div>
+      )}
       {(hud.phase === "aim" || hud.phase === "intro") && <DuelTag hud={hud} />}
       {hud.contest && (hud.phase === "aim" || hud.phase === "flight") && <div className="dueltag">{hud.contest}</div>}
       {hud.phase === "card" && <Card hud={hud} game={game} />}
       {hud.phase === "summary" && <Summary hud={hud} />}
-      {inPlay && <Play hud={hud} />}
+      {inPlay && <Play hud={hud} game={game} />}
       {hud.phase === "intro" && (
         <div className="intro">
           <span className="intro__hole">HOLE {hud.holeNumber}</span>

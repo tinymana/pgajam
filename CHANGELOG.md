@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Pause and quit.** Escape between shots (or tapping the hint at the bottom of the screen) pauses: back to the shot, or quit to the lobby. A round quit is not recorded; a dare stays open; a counted contest try is a miss.
+- **Closest to the Pin result panel.** After the shot a panel gives the distance, your best this week and the tries left today, with a Continue button. It no longer flips back to the board by itself after three seconds.
+- **Dares badge.** The title menu's Multiplayer button shows how many dares are waiting, and signing in announces them.
+
 - **Weekly closest to the pin (D-39).** A new lobby panel. One approach shot on the built-in course, the same hole, distance and wind for everyone all week. Signed in, you get five tries a day; the nearest ball on the green at the end of the week (Sunday, with the Drop) wins 1,000 rep, paid the next time the winner signs in. Not signed in, or out of tries, it is practice. Needs `supabase/migrations/0005_closest_to_pin.sql`.
 
 - **Accounts finished (D-38).** You stay signed in between visits (no PIN each time). OPTIONS has CHANGE PIN and SIGN OUT (or SWITCH GOLFER when not signed in). Names can be up to eight letters; three initials still work. Career stats and heat are kept on the server and follow you to another device, like rep, wardrobe and photo. Needs `supabase/migrations/0004_profile.sql`.

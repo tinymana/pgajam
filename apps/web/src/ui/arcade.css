@@ -708,3 +708,16 @@
 /* A name longer than three letters: the slots shrink to fit the row. */
 .initials--long { gap: clamp(5px, 1vw, 12px); }
 .initials--long .initials__slot { font-size: clamp(20px, 5.2vw, 64px); }
+
+/* Dares waiting, on the title menu's Multiplayer button. */
+.title__badge { position: absolute; top: -18%; right: 4%; display: grid; place-items: center; min-width: 1.9em; height: 1.9em; padding: 0 0.4em; font-size: clamp(10px, 1.3vw, 18px); font-weight: 900; color: #fff; background: #e5283c; border: 2px solid #fff; border-radius: 999px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6); text-shadow: none; animation: badge-pulse 1.2s ease-in-out infinite; }
+@keyframes badge-pulse { 50% { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .title__badge { animation: none; } }
+/* The controls hint doubles as the pause button for touch. */
+.help-tip--button { left: 50%; right: auto; transform: translateX(-50%); padding: 0.4em 1em; font: inherit; font-size: clamp(6px, 0.6vw, 9px); color: #e8eeff; background: none; border: 0; cursor: pointer; pointer-events: auto; }
+/* How the contest shot came out: low on the screen, clear of the ball and the pin. */
+.pinresult { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: clamp(3px, 0.7vh, 8px); min-width: min(86vw, 460px); padding: clamp(10px, 2vh, 22px) clamp(16px, 2.4vw, 36px); text-align: center; background: var(--glass, rgba(12, 10, 40, 0.86)); border: 2px solid var(--gold); border-radius: 22px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 30px rgba(255, 190, 40, 0.3); }
+.pinresult__title { font-size: clamp(26px, 5vw, 68px); font-weight: 900; font-style: italic; line-height: 1; color: var(--gold); text-shadow: 0 3px 0 #1a0b33; white-space: nowrap; }
+.pinresult__note { font-size: clamp(9px, 1.2vw, 15px); font-weight: 800; letter-spacing: 0.06em; }
+.pinresult__line { font-size: clamp(9px, 1.1vw, 14px); font-weight: 700; opacity: 0.85; }
+.pinresult__go { margin-top: clamp(4px, 0.8vh, 10px); padding: 0.55em 1.4em; font: inherit; font-size: clamp(10px, 1.2vw, 15px); font-weight: 900; font-style: italic; color: #1a0b33; background: linear-gradient(180deg, #ffe66a, #ffb400); border: 0; border-radius: 999px; cursor: pointer; pointer-events: auto; text-shadow: none; }

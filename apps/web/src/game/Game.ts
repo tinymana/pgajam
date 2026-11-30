@@ -58,7 +58,7 @@ import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patte
 import { touchLevel, touchMeterSpeed, touchSweet, visionLevel, visionShare, type TraitLevel } from "./traits";
 export type Phase = "loading" | "title" | "initials" | "pin" | "rival" | "card" | "menu" | "pinDone" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
 
-export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin";
+export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause";
 export interface MenuItem {
   label: string;
   /** A line about the item, shown on the lobby's panels. */
@@ -126,6 +126,10 @@ export interface HudState {
   leaders: Leaders | null;
   /** Choosing who to challenge: the tag typed so far and what to say. Null when that screen is not up. */
   rival: { tag: string; busy: boolean; message: string; round: string } | null;
+  /** Dares from other golfers waiting to be played. */
+  dares: number;
+  /** How the contest shot just played came out. Null except right after one. */
+  pinResult: { title: string; note: string; line: string } | null;
   /** A line under the scoreboard while a contest shot is being played (closest to the pin). */
   contest: string | null;
   /** The challenge being played, or just finished, for the HUD and the final screen. */
@@ -319,6 +323,8 @@ export class Game {
   /** The shot in play counts toward the week (a try was spent on the server). */
   private pinCounts = false;
   private pinReturnAt = 0;
+  /** The contest shot just played: centimetres from the hole (null: missed the green) and whether it counted. */
+  private pinLast: { cm: number | null; counts: boolean } = { cm: null, counts: false };
   private rivalBusy = false;
   private rivalMessage = "";
   private career: CareerStats = { ...EMPTY_CAREER, holeScores: [] };
@@ -506,6 +512,21 @@ export class Game {
     this.syncPhoto();
     this.syncProfile();
     this.claimPin();
+    this.checkDares();
+  }
+
+  /** On signing in: are any dares waiting? */
+  private checkDares(): void {
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session) return;
+    void challenges(server, session.token).then((rows) => {
+      if (this.session !== session || rows === null) return;
+      this.duels = rows;
+      const waiting = rows.filter((row) => row.open && !row.sent);
+      if (waiting.length > 0) this.say(waiting.length === 1 ? `${waiting[0]!.from} DARES YOU · SEE MULTIPLAYER` : `${waiting.length} DARES WAITING · SEE MULTIPLAYER`, "good", false);
+      this.publish();
+    });
   }
 
   /** Career and heat: whichever of device and server has played more holes is kept, and the other is brought level. */
@@ -640,6 +661,17 @@ export class Game {
           { label: "LEADERBOARD", detail: this.server ? "QUICK PLAY · THIS WEEK AND ALL TIME" : "NOT AVAILABLE HERE", about: "Who is top on Mana Springs. Sign in with your initials and PIN and every round you finish counts." },
           { label: "CLOSEST TO THE PIN", detail: `THIS WEEK · ${weeklyPin().yards} YDS · WINNER GETS ${PIN_PRIZE.toLocaleString()} REP`, about: "One approach shot, the same for everyone, five tries a day. Nearest ball of the week takes the rep." },
           { label: "BACK" },
+        ],
+      };
+    } else if (id === "pause") {
+      menu = {
+        id,
+        title: "PAUSED",
+        subtitle: "",
+        index: at,
+        items: [
+          { label: "BACK TO THE SHOT" },
+          { label: "QUIT", detail: this.pinActive ? (this.pinCounts ? "THIS TRY IS ALREADY SPENT" : "LEAVE THE PRACTICE SHOT") : this.duel ? `THE DARE FROM ${this.duel.from} STAYS OPEN` : "THIS ROUND WON'T COUNT" },
         ],
       };
     } else if (id === "pin") {
@@ -833,6 +865,10 @@ export class Game {
           this.openMenu("board");
         } else if (i === 5) this.openPin();
         else this.openMenu("title");
+        break;
+      case "pause":
+        if (i === 0) this.resumeShot();
+        else this.quitRound();
         break;
       case "pin":
         if (last) this.openMenu("lobby");
@@ -1069,6 +1105,7 @@ export class Game {
 
   private menuBack(): void {
     const id = this.menu?.id;
+    if (id === "pause") return this.resumeShot();
     if (id === "lobby" || id === "options" || id === "duels") this.openMenu("title");
     else if (id === "biome" || id === "vault" || id === "course" || id === "board" || id === "pin") this.openMenu("lobby");
   }
@@ -1266,7 +1303,52 @@ export class Game {
     this.postRound(strokes, toPar);
   }
 
+  /** Pauses between shots: carry on, or quit to the lobby. */
+  pause(): void {
+    if (this.phase !== "aim") return;
+    this.meter.cancel();
+    this.tracker.cancel();
+    this.audio.select();
+    this.openMenu("pause");
+    this.publish();
+  }
+
+  private resumeShot(): void {
+    this.menu = null;
+    this.phase = "aim";
+    this.dirty = true;
+    this.publish();
+  }
+
+  /** Leaves the round, contest shot or dare being played. Nothing about it is recorded. */
+  private quitRound(): void {
+    const server = this.server;
+    const session = this.session;
+    // A counted contest try that is walked away from is a miss.
+    if (this.pinActive && this.pinCounts && server && session) void pinFinish(server, session.token, null);
+    const contest = this.pinActive;
+    this.pinActive = false;
+    this.duel = null;
+    this.duelResult = null;
+    this.ticker = null;
+    this.calloutQueue.length = 0;
+    if (contest) this.openPin();
+    else this.openMenu("lobby");
+    this.publish();
+  }
+
   // --- The weekly closest to the pin ---
+
+  private pinResultHud(): { title: string; note: string; line: string } {
+    const { cm, counts } = this.pinLast;
+    const mine = this.pinBoardNow?.rows.find((row) => row.tag === this.session?.tag);
+    const left = this.pinBoardNow?.left ?? 0;
+    return {
+      title: cm === null ? "MISSED THE GREEN" : cm === 0 ? "IN THE HOLE!" : feetInches(cm),
+      note: cm === null ? "ONLY A BALL THAT STOPS ON THE GREEN COUNTS" : cm === 0 ? "YOU CAN'T GET CLOSER THAN THAT" : "FROM THE PIN",
+      line: counts ? `${mine ? `YOUR BEST THIS WEEK: ${feetInches(mine.cm)} · ` : ""}${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "PRACTICE SHOT · IT DIDN'T COUNT",
+    };
+  }
 
   /** The contest menu, with this week's board fetched fresh. */
   private openPin(at = 0): void {
@@ -1354,11 +1436,25 @@ export class Game {
     if (cm !== null && cm < 200) this.cheer(0.8);
     const server = this.server;
     const session = this.session;
-    if (this.pinCounts && server && session) void pinFinish(server, session.token, cm);
+    this.pinLast = { cm, counts: this.pinCounts };
+    // Once the try is recorded the board is read again, so the result can show the week's best and the tries left.
+    if (this.pinCounts && server && session) {
+      void pinFinish(server, session.token, cm)
+        .then(() => pinBoard(server, session.token))
+        .then((held) => {
+          if (held) this.pinBoardNow = held;
+          this.publish();
+        });
+    }
     this.pinActive = false;
-    this.pinReturnAt = this.clock + 3.2;
+    this.pinReturnAt = this.clock + 12;
     this.phase = "pinDone";
     this.publish();
+  }
+
+  /** Leaves the contest result for the board. */
+  pinContinue(): void {
+    if (this.phase === "pinDone") this.openPin();
   }
 
   /** Collects closest-to-the-pin winnings on signing in. */
@@ -2315,7 +2411,7 @@ export class Game {
         if (confirm && !event.repeat && this.holeOutTime > 0.6) this.advance();
         break;
       case "pinDone":
-        if (confirm && !event.repeat) this.pinReturnAt = Math.min(this.pinReturnAt, this.clock + 0.6);
+        if ((confirm || key === "Escape") && !event.repeat) this.pinContinue();
         break;
       case "flight":
         if (confirm && this.shot) this.shot.speed = 5;
@@ -2386,6 +2482,8 @@ export class Game {
           this.aimAtDefault();
           this.dirty = true;
         } else if (key === "Escape") {
+          // Escape backs out of a swing in progress; with nothing in progress it pauses.
+          if (this.meter.stage === "idle" && this.tracker.stage === "idle") this.pause();
           this.meter.cancel();
           this.tracker.cancel();
           this.dirty = true;
@@ -2918,6 +3016,8 @@ export class Game {
       account: this.session?.tag ?? null,
       leaders: this.leaders,
       rival: this.phase === "rival" ? { tag: this.rival, busy: this.rivalBusy, message: this.rivalMessage, round: this.lastRound ? `${this.lastRound.name.toUpperCase()} · ${this.lastRound.holes} HOLES · YOUR ${this.lastRound.toPar === 0 ? "E" : this.lastRound.toPar > 0 ? `+${this.lastRound.toPar}` : this.lastRound.toPar}` : "" } : null,
+      dares: (this.duels ?? []).filter((row) => row.open && !row.sent).length,
+      pinResult: this.phase === "pinDone" ? this.pinResultHud() : null,
       contest: this.pinActive ? `CLOSEST TO THE PIN · ONE SHOT${this.pinCounts ? "" : " · PRACTICE"}` : null,
       duel: this.duel ? { rival: this.duel.from, rivalStrokes: this.duel.fromStrokes, rivalToPar: this.duel.fromToPar, result: this.duelResult } : null,
       nickname: this.who.nickname,
