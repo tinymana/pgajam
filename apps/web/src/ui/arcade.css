@@ -777,3 +777,5 @@ button.gauge__label { padding: 0.6em 0.5em; font: inherit; font-size: clamp(6px,
   .spinball__label { font-size: clamp(9px, 1.4vw, 13px); }
 }
 button.gauge__label { z-index: 4; }
+
+.aimhint { justify-content: center; width: 100%; align-self: flex-end; padding-bottom: 6px; font-size: clamp(8px, 1.3vw, 12px); font-weight: 800; letter-spacing: 0.04em; color: #e8eeff; opacity: 0.85; text-align: center; }

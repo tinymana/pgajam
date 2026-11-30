@@ -944,14 +944,8 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
               </div>
             </div>
             <div className="dock__gap">
-              {/* On a touch screen: hold to turn the aim. */}
-              <div className="touchonly aimtaps">
-                {([-1, 1] as const).map((way) => (
-                  <button key={way} type="button" aria-label={way < 0 ? "Aim left" : "Aim right"} onPointerDown={() => game.aimHold(way)} onPointerUp={() => game.aimHold(0)} onPointerLeave={() => game.aimHold(0)} onPointerCancel={() => game.aimHold(0)}>
-                    {way < 0 ? "◀ AIM" : "AIM ▶"}
-                  </button>
-                ))}
-              </div>
+              {/* On a touch screen the aim is turned by dragging a finger sideways; this says so. */}
+              <div className="touchonly aimhint">DRAG SIDEWAYS TO AIM · PULL DOWN, THEN PUSH UP TO SWING</div>
             </div>
             <Meter hud={hud} game={game} />
           </div>

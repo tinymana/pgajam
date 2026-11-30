@@ -356,6 +356,8 @@ export class Game {
   private boostOn = true;
   /** Raw pointer-lock mouse input. Off by default: plain dragging works everywhere, including embedded frames. */
   private rawMouse = false;
+  /** A finger on the screen while aiming: where it started, and whether it has turned out to be an aiming drag. */
+  private aimDrag: { id: number; x: number; y: number; last: number; on: boolean } | null = null;
   private spinX = 0;
   private spinY = 0;
   private topView = false;
@@ -2647,6 +2649,8 @@ export class Game {
           break;
         }
         if (this.meter.stage !== "idle") break;
+        // A finger can also turn the aim: see onPointerMove.
+        this.aimDrag = event.pointerType === "touch" ? { id: event.pointerId, x: event.clientX, y: event.clientY, last: event.clientX, on: false } : null;
         this.tracker.begin();
         try {
           this.canvas.setPointerCapture(event.pointerId);
@@ -2662,6 +2666,27 @@ export class Game {
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
+    const drag = this.aimDrag;
+    if (this.phase === "aim" && drag && drag.id === event.pointerId) {
+      // A finger that sets off sideways, before any backswing, is turning the aim, not swinging.
+      if (!drag.on && this.tracker.stage === "back" && this.tracker.back < 0.08) {
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+          drag.on = true;
+          drag.last = event.clientX;
+          this.tracker.cancel();
+        }
+      }
+      if (drag.on) {
+        // A drag across a phone's width turns a full swing about thirty degrees; a putt turns finely.
+        this.aimDeg += (event.clientX - drag.last) * (this.club.putter ? 0.02 : 0.08);
+        drag.last = event.clientX;
+        this.previewDirty = true;
+        this.dirty = true;
+        return;
+      }
+    }
     if (this.phase !== "aim" || this.tracker.stage === "idle") return;
     const outcome = this.tracker.move(event.movementX, event.movementY, event.timeStamp, this.club.putter);
     this.dirty = true;
@@ -2669,6 +2694,7 @@ export class Game {
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
+    if (this.aimDrag?.id === event.pointerId) this.aimDrag = null;
     const touch = this.flightTouch;
     if (touch && touch.id === event.pointerId) {
       this.flightTouch = null;
