@@ -373,9 +373,22 @@ export class GolferRig {
           // A draped chain's points are already in the body's rest space; it only needs carrying by its bone.
           mesh.position.set(-rest.x, -rest.y, -rest.z);
         } else {
-          mesh.position.set((gear.at[0] * side - rest.x) * undo, (gear.at[1] - rest.y) * undo, (gear.at[2] - rest.z) * undo);
+          // Fits were set on him. Shoes on another body keep their place on the foot, not in the
+          // room: moved with the foot joint and sized to the foot's length.
+          let at = new THREE.Vector3(gear.at[0] * side, gear.at[1], gear.at[2]);
+          let width = gear.width;
+          if (gear.slot === "shoes" && this.bodyKind !== "him") {
+            const his = BODIES.him.rest;
+            const foot = INDEX[boneName]!;
+            const toe = INDEX[side === 1 ? "LeftToeBase" : "RightToeBase"]!;
+            const ratio = rest.distanceTo(this.rest[toe]!) / his[foot]!.distanceTo(his[toe]!);
+            at = at.sub(his[foot]!).multiplyScalar(ratio).add(rest);
+            at.y = gear.at[1]; // the sole stays on the ground
+            width *= ratio;
+          }
+          mesh.position.set((at.x - rest.x) * undo, (at.y - rest.y) * undo, (at.z - rest.z) * undo);
           mesh.rotation.set((gear.pitch ?? 0) * DEG, (gear.yaw ?? 0) * DEG * side, 0, "XYZ");
-          mesh.scale.set(gear.width * side * undo, gear.width * undo, gear.width * undo);
+          mesh.scale.set(width * side * undo, width * undo, width * undo);
         }
         mesh.visible = false;
         mesh.frustumCulled = false;
