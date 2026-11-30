@@ -384,6 +384,8 @@ export class GolferRig {
           const hips = BODIES.him.rest[INDEX["Hips"]!]!;
           const offset = new THREE.Vector3(gear.at[0], gear.at[1], gear.at[2]).sub(hips);
           this.hanging.push({ mesh, offset });
+          // Placed now as well as every frame: a golfer standing still is not re-posed.
+          this.hang();
           return mesh;
         }
         const boneName = gear.slot === "shoes" ? (side === 1 ? "LeftFoot" : "RightFoot") : GEAR_BONE[gear.slot];
