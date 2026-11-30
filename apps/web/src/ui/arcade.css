@@ -811,10 +811,14 @@
 
 /* The studio's Steamy badge, for Heating Up: where the On Fire badge sits, a little smaller and calmer. */
 .fire-badge--steamy { width: clamp(120px, 14vw, 210px); animation: none; }
-.fire-badge--steamy img { animation: steamy-puff 1.6s ease-in-out infinite; transform-origin: 50% 80%; }
+.fire-badge--steamy img { animation: steamy-puff 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes steamy-puff { 50% { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .fire-badge--steamy img { animation: none; } }
-.fire-badge--ice .fire-badge__note, .fire-badge--steamy .fire-badge__note { text-align: center; white-space: nowrap; }
+/* The label sits clear of the art, on a dark pill so it reads over grass and sky alike. */
+.fire-badge--ice .fire-badge__note, .fire-badge--steamy .fire-badge__note {
+  width: max-content; margin: 6px auto 0; padding: 3px 10px; border-radius: 999px;
+  background: rgba(10, 12, 30, 0.72); text-align: center; white-space: nowrap; letter-spacing: 0.08em;
+}
 
 /* The Pro Shop by touch. */
 .locker__keys--touch { display: none; }

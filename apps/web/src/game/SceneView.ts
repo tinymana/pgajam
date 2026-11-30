@@ -274,17 +274,29 @@ export class SceneView {
   private buildMountains(look: BiomeLook, group: THREE.Group): void {
     const haze = new THREE.Color(look.haze);
     const pieces = 11;
+    // One texture and one material per model, shared by every piece that uses it.
+    const materials = new Map<string, THREE.MeshLambertMaterial>();
+    const materialFor = (name: string, skin: string): THREE.MeshLambertMaterial => {
+      let material = materials.get(name);
+      if (material) return material;
+      const texture = new THREE.TextureLoader().load(skin);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.flipY = false;
+      texture.anisotropy = 8;
+      material = new THREE.MeshLambertMaterial({ fog: false });
+      // Air between here and the hills: a light veil over all of it, thickening toward the foot so
+      // the ridges rise out of the haze on the horizon instead of standing on it like cut-outs.
+      const veil = smoothstep(float(160), float(-10), positionWorld.y).mul(0.5).add(0.12);
+      material.colorNode = mix(textureNode(texture).rgb.mul(0.82), colorNode(haze), veil);
+      material.emissive.copy(haze).multiplyScalar(0.22);
+      materials.set(name, material);
+      return material;
+    };
     for (let i = 0; i < pieces; i++) {
       const kind = look.mountains[i % look.mountains.length]!;
       const model = BACKDROP_MODELS[kind.model];
       if (!model) continue;
-      const texture = new THREE.TextureLoader().load(model.skin);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.flipY = false;
-      const material = new THREE.MeshLambertMaterial({ map: texture, fog: false });
-      material.color.setRGB(0.8, 0.8, 0.8);
-      material.emissive.copy(haze).multiplyScalar(0.3);
-      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), materialFor(kind.model, model.skin));
       const wobble = ((Math.imul(i + 3, 2654435761) >>> 0) / 4294967296 - 0.5) * 2;
       const angle = (i / pieces) * Math.PI * 2 + wobble * 0.12;
       const radius = this.span / 2 + 760 + wobble * 110;
