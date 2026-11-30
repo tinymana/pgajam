@@ -1432,7 +1432,9 @@ export class Game {
     const onGreen = result.outcome === "holed" || (result.outcome === "rest" && result.final.surface === SURFACE.GREEN);
     const cm = result.outcome === "holed" ? 0 : onGreen ? Math.round(result.stats.toPin * 100) : null;
     this.ticker = cm === null ? "MISSED THE GREEN" : `${feetInches(cm)} FROM THE PIN`;
-    this.say(cm === null ? "MISSED THE GREEN" : cm === 0 ? "IN THE HOLE!" : feetInches(cm), cm === null ? "bad" : "good", false);
+    // The result panel says how it came out; nothing is left queued to pop up on a later screen.
+    this.calloutQueue.length = 0;
+    this.callout = null;
     if (cm !== null && cm < 200) this.cheer(0.8);
     const server = this.server;
     const session = this.session;
