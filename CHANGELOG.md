@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Swing read-out.** For a few seconds after every swing a small panel shows how it was read: a bar with a mark for where the push went (left, straight or right of the green zone), a line in words (PERFECT, PUSHED RIGHT 2.1°, FACE OPEN, WOBBLY STRIKE) and the power and strike percentages. Nothing about how swings are judged has changed; this only shows it.
+
 - **Ice Cold badge art.** The studio's Ice Cold badge replaces the stand-in text badge.
 
 - **Touch: Flyover, Top View and Menu buttons** sit above the aiming hint on touch screens. Tapping anywhere ends a flyover, as before.

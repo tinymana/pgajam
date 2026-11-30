@@ -1049,6 +1049,19 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
           <span>YARDS</span>
         </div>
       )}
+      {hud.swingRead && (
+        <div className={`swingread${hud.swingRead.perfect ? " swingread--perfect" : ""}`}>
+          <div className="swingread__bar">
+            <i className="swingread__sweet" />
+            {/* Outside the forgiving zone the mark always sits clear of it, so a miss never reads as straight. */}
+            <i className="swingread__mark" style={{ left: `${50 + (hud.swingRead.path === 0 ? 0 : Math.sign(hud.swingRead.path) * (8 + Math.abs(hud.swingRead.path) * 38))}%` }} />
+          </div>
+          <div className="swingread__line">{hud.swingRead.verdict}</div>
+          <div className="swingread__nums">
+            POWER {hud.swingRead.power}% · STRIKE {hud.swingRead.strike}%
+          </div>
+        </div>
+      )}
       {hud.stamp && <img key={hud.stamp} className="stamp" src={hud.stamp === "perfect" ? perfectStamp : whoopsStamp} alt={hud.stamp === "perfect" ? "Perfect!" : "Whoops!"} />}
       {hud.phase === "flight" && (hud.airSpinOpen || hud.airSpin !== 0) && <SpinBall hud={hud} game={game} />}
       {hud.phase === "flight" && <div className="hints hints--solo">SPACE / CLICK TO FAST-FORWARD</div>}

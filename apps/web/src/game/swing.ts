@@ -205,3 +205,20 @@ export class ClickMeter {
 export function isPerfect(outcome: SwingOutcome): boolean {
   return outcome.faceCdeg === 0 && outcome.pathCdeg === 0 && outcome.strikeMil >= 940;
 }
+
+/**
+ * A swing in words and figures, for the read-out after it. `path` is where the push went, from -1
+ * (hard left) to +1 (hard right); inside the forgiving zone it is exactly 0.
+ */
+export function readSwing(outcome: SwingOutcome, putter: boolean): { path: number; strike: number; power: number; verdict: string; perfect: boolean } {
+  const perfect = isPerfect(outcome);
+  const path = outcome.pathCdeg / 800;
+  const strike = Math.round(outcome.strikeMil / 10);
+  const said: string[] = [];
+  if (outcome.pathCdeg !== 0) said.push(`${outcome.pathCdeg > 0 ? "PUSHED RIGHT" : "PULLED LEFT"} ${(Math.abs(outcome.pathCdeg) / 100).toFixed(1)}°`);
+  // The face turns when the stroke goes back on one line and through on another.
+  if (outcome.faceCdeg !== 0) said.push(outcome.faceCdeg > 0 ? "FACE OPEN · BENDS RIGHT" : "FACE SHUT · BENDS LEFT");
+  if (outcome.strikeMil < 940) said.push(outcome.strikeMil < 700 ? "WOBBLY STRIKE" : "A LITTLE WOBBLY");
+  const verdict = perfect && !putter ? "PERFECT · STRAIGHT AND CLEAN" : said.length === 0 ? "STRAIGHT AND CLEAN" : said.join(" · ");
+  return { path, strike, power: Math.round(outcome.powerMil / 10), verdict, perfect };
+}

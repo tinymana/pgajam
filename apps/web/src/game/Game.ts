@@ -50,7 +50,7 @@ import { BUFF, EMPTY_CAREER, attributes, careerFrom, formatIndex, handicapIndex,
 import { pickLine, type LineKind } from "./lines";
 import { SceneView } from "./SceneView";
 import { Store } from "./store";
-import { ClickMeter, SwingTracker, type SwingOutcome, isPerfect } from "./swing";
+import { ClickMeter, SwingTracker, type SwingOutcome, isPerfect, readSwing } from "./swing";
 import { loadVault, saveVault, type VaultEntry } from "./vault";
 
 import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
@@ -230,6 +230,11 @@ export interface HudState {
   face: Face;
   /** The stamp shown right after a swing. */
   stamp: "perfect" | "whoops" | null;
+  /**
+   * How the last swing was made, shown for a few seconds after it: where the push went
+   * (-1 hard left to +1 hard right, 0 straight), how clean the strike was, and a line saying so.
+   */
+  swingRead: { path: number; strike: number; power: number; verdict: string; perfect: boolean } | null;
   /** Half-width of the accuracy sweet spot, 0 to 1. Wider while On Fire. */
   sweet: number;
   /** Full swings left On Fire. */
@@ -385,6 +390,8 @@ export class Game {
   /** A reaction on the portrait, held briefly after each announcer call. */
   /** The PERFECT! / WHOOPS! stamp after a swing. */
   private stamp: "perfect" | "whoops" | null = null;
+  private swingRead: { path: number; strike: number; power: number; verdict: string; perfect: boolean } | null = null;
+  private swingReadUntil = 0;
   private stampUntil = 0;
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
@@ -2054,6 +2061,8 @@ export class Game {
   }
 
   private fireSwing(outcome: SwingOutcome): void {
+    this.swingRead = readSwing(outcome, this.club.putter);
+    this.swingReadUntil = this.clock + 3.5;
     if (!this.club.putter) {
       const perfect = isPerfect(outcome);
       this.stamp = perfect ? "perfect" : outcome.strikeMil < 700 || Math.abs(outcome.faceCdeg) > 450 ? "whoops" : null;
@@ -3256,6 +3265,7 @@ export class Game {
       callout: this.callout,
       face: this.face(),
       stamp: this.stamp,
+      swingRead: this.swingRead && this.clock < this.swingReadUntil && this.phase === "flight" ? this.swingRead : null,
       sweet: this.meter.sweet,
       fireShots: this.momentum.fireShots,
       perfectStreak: this.momentum.perfectStreak,
