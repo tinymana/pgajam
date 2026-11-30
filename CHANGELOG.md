@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Menus restyled.** Course Portal and Course Vault are picture panels like the lobby (one picture per kind of country; a long vault slides along). Multiplayer and Closest to the Pin are card screens like the leaderboard: a big gold button for the thing to do, then rows with each golfer's picture, DARE / WAITING / WON / LOST tags and ranks. The title screen is unchanged: its buttons are painted into the title art.
+
 - **Pause and quit.** Escape between shots (or tapping the hint at the bottom of the screen) pauses: back to the shot, or quit to the lobby. A round quit is not recorded; a dare stays open; a counted contest try is a miss.
 - **Closest to the Pin result panel.** After the shot a panel gives the distance, your best this week and the tries left today, with a Continue button. It no longer flips back to the board by itself after three seconds.
 - **Dares badge.** The title menu's Multiplayer button shows how many dares are waiting, and signing in announces them.

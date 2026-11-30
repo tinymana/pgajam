@@ -61,6 +61,16 @@ export type Phase = "loading" | "title" | "initials" | "pin" | "rival" | "card" 
 export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause";
 export interface MenuItem {
   label: string;
+  /** The picture for a panel menu, by name (see the panel art in Overlay). */
+  art?: string;
+  /** On the card menus (multiplayer, closest to the pin): whose row it is, for their picture. */
+  who?: string;
+  photo?: string | null;
+  /** A short tag at the row's left: a rank, or DARE / WAITING / WON / LOST. */
+  chip?: string;
+  tone?: "gold" | "good" | "bad" | "plain";
+  /** The row's figure, at its right. */
+  score?: string;
   /** A line about the item, shown on the lobby's panels. */
   about?: string;
   detail?: string;
@@ -654,12 +664,12 @@ export class Game {
         subtitle: `${this.initials} · ${this.who.nickname}`,
         index: 0,
         items: [
-          { label: "QUICK PLAY", detail: "MANA SPRINGS · 3 HOLES", about: "Straight to the first tee. Three holes, a few minutes, bragging rights." },
-          { label: "COURSE PORTAL", detail: "GENERATE A BRAND NEW NINE", about: "A nine nobody has played before, built while you watch. Pick the country or let fate decide." },
-          { label: "COURSE VAULT", detail: `${this.vault.length} SAVED`, about: "The courses you kept. Go back and settle the score." },
-          { label: "PRO SHOP", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP`, about: "Spend your rep. Clothes, hats, chains, patterns, and this week's drop." },
-          { label: "LEADERBOARD", detail: this.server ? "QUICK PLAY · THIS WEEK AND ALL TIME" : "NOT AVAILABLE HERE", about: "Who is top on Mana Springs. Sign in with your initials and PIN and every round you finish counts." },
-          { label: "CLOSEST TO THE PIN", detail: `THIS WEEK · ${weeklyPin().yards} YDS · WINNER GETS ${PIN_PRIZE.toLocaleString()} REP`, about: "One approach shot, the same for everyone, five tries a day. Nearest ball of the week takes the rep." },
+          { label: "QUICK PLAY", art: "quick", detail: "MANA SPRINGS · 3 HOLES", about: "Straight to the first tee. Three holes, a few minutes, bragging rights." },
+          { label: "COURSE PORTAL", art: "mystery", detail: "GENERATE A BRAND NEW NINE", about: "A nine nobody has played before, built while you watch. Pick the country or let fate decide." },
+          { label: "COURSE VAULT", art: "vault", detail: `${this.vault.length} SAVED`, about: "The courses you kept. Go back and settle the score." },
+          { label: "PRO SHOP", art: "locker", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP`, about: "Spend your rep. Clothes, hats, chains, patterns, and this week's drop." },
+          { label: "LEADERBOARD", art: "board", detail: this.server ? "QUICK PLAY · THIS WEEK AND ALL TIME" : "NOT AVAILABLE HERE", about: "Who is top on Mana Springs. Sign in with your initials and PIN and every round you finish counts." },
+          { label: "CLOSEST TO THE PIN", art: "ctp", detail: `THIS WEEK · ${weeklyPin().yards} YDS · WINNER GETS ${PIN_PRIZE.toLocaleString()} REP`, about: "One approach shot, the same for everyone, five tries a day. Nearest ball of the week takes the rep." },
           { label: "BACK" },
         ],
       };
@@ -684,9 +694,9 @@ export class Game {
         subtitle: `${spec.yards} YDS · WIND ${spec.windMph} MPH · NEAREST BALL THIS WEEK WINS ${PIN_PRIZE.toLocaleString()} REP`,
         index: at,
         items: [
-          { label: "TAKE THE SHOT", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.pinOfflineNow ? "CAN'T REACH THE SERVER · PRACTICE" : held === null ? "LOADING" : left > 0 ? `${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "NO TRIES LEFT TODAY · PRACTICE" },
-          ...(held?.rows ?? []).map((row, n) => ({ label: `${n + 1}. ${row.tag}${row.tag === this.session?.tag ? " ◀" : ""}`, detail: feetInches(row.cm) })),
-          ...(held?.last ? [{ label: `LAST WEEK: ${held.last.tag}`, detail: `${feetInches(held.last.cm)} · WON ${PIN_PRIZE.toLocaleString()} REP` }] : []),
+          { label: "TAKE THE SHOT", tone: "gold", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.pinOfflineNow ? "CAN'T REACH THE SERVER · PRACTICE" : held === null ? "LOADING" : left > 0 ? `${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "NO TRIES LEFT TODAY · PRACTICE" },
+          ...(held?.rows ?? []).map((row, n) => ({ label: `${n + 1}. ${row.tag}${row.tag === this.session?.tag ? " ◀" : ""}`, detail: feetInches(row.cm), who: row.tag, photo: row.photo, chip: String(n + 1), tone: n === 0 ? ("gold" as const) : ("plain" as const), score: feetInches(row.cm) })),
+          ...(held?.last ? [{ label: `LAST WEEK: ${held.last.tag}`, detail: `${feetInches(held.last.cm)} · WON ${PIN_PRIZE.toLocaleString()} REP`, who: held.last.tag, chip: "LAST WEEK", tone: "good" as const, score: feetInches(held.last.cm) }] : []),
           { label: "BACK" },
         ],
       };
@@ -727,10 +737,10 @@ export class Game {
         subtitle: "WHERE ARE WE PLAYING?",
         index: 0,
         items: [
-          { label: "SURPRISE ME" },
-          { label: "PARKLAND", detail: "TREES · PONDS · LIGHT BREEZE" },
-          { label: "LINKS", detail: "NO TREES · POT BUNKERS · BIG WIND" },
-          { label: "DESERT", detail: "SAND WASTE · THIN AIR · BALL FLIES" },
+          { label: "SURPRISE ME", art: "mystery", detail: "ANY COUNTRY", about: "Let the portal pick. Could be trees, dunes or cactus." },
+          { label: "PARKLAND", art: "parkland", detail: "TREES · PONDS · LIGHT BREEZE", about: "Tree-lined fairways and water to carry. The gentlest wind of the three." },
+          { label: "LINKS", art: "links", detail: "NO TREES · POT BUNKERS · BIG WIND", about: "Open ground by the sea. Nothing to stop the wind, and small deep bunkers." },
+          { label: "DESERT", art: "desert", detail: "SAND WASTE · THIN AIR · BALL FLIES", about: "Green ribbons through sand and rock. The ball carries further up here." },
           { label: "BACK" },
         ],
       };
@@ -744,15 +754,25 @@ export class Game {
         subtitle: !this.server ? "NOT AVAILABLE HERE" : !this.session ? "SIGN IN WITH YOUR INITIALS AND PIN TO PLAY FRIENDS" : this.duelsOffline ? "CAN'T REACH THE SERVER" : this.duels === null ? "LOADING" : "SAME COURSE · YOUR OWN TIME · FEWEST STROKES WINS",
         index: at,
         items: [
-          { label: "CHALLENGE A FRIEND", detail: last ? `${last.name.toUpperCase()} · ${last.holes} HOLES · YOUR ${sign(last.toPar)}` : "PLAY A ROUND FIRST · THEN SEND IT" },
+          { label: "CHALLENGE A FRIEND", tone: "gold", detail: last ? `${last.name.toUpperCase()} · ${last.holes} HOLES · YOUR ${sign(last.toPar)}` : "PLAY A ROUND FIRST · THEN SEND IT" },
           ...rows.map((row) => {
             const where = `${row.name.toUpperCase()} · ${row.holes}H`;
             const result = outcome(row);
-            if (result === null) return row.sent ? { label: `WAITING ON ${row.to}`, detail: `${where} · YOUR ${sign(row.fromToPar)}` } : { label: `▶ ${row.from} DARES YOU`, detail: `${where} · BEAT ${sign(row.fromToPar)} · ENTER TO PLAY` };
+            if (result === null)
+              return row.sent
+                ? { label: `WAITING ON ${row.to}`, detail: `${where} · YOUR ${sign(row.fromToPar)}`, who: row.to, chip: "WAITING", tone: "plain" as const, score: sign(row.fromToPar) }
+                : { label: `▶ ${row.from} DARES YOU`, detail: `${where} · BEAT ${sign(row.fromToPar)} · ENTER TO PLAY`, who: row.from, chip: "DARE", tone: "gold" as const, score: sign(row.fromToPar) };
             const rival = row.sent ? row.to : row.from;
             const mine = row.sent ? row.fromToPar : (row.toToPar ?? 0);
             const theirs = row.sent ? (row.toToPar ?? 0) : row.fromToPar;
-            return { label: result === "won" ? `WON vs ${rival}` : result === "lost" ? `LOST TO ${rival}` : `TIED ${rival}`, detail: `${where} · YOU ${sign(mine)} · ${rival} ${sign(theirs)}` };
+            return {
+              label: result === "won" ? `WON vs ${rival}` : result === "lost" ? `LOST TO ${rival}` : `TIED ${rival}`,
+              detail: `${where} · YOU ${sign(mine)} · ${rival} ${sign(theirs)}`,
+              who: rival,
+              chip: result === "won" ? "WON" : result === "lost" ? "LOST" : "TIED",
+              tone: result === "won" ? ("good" as const) : result === "lost" ? ("bad" as const) : ("plain" as const),
+              score: `${sign(mine)} / ${sign(theirs)}`,
+            };
           }),
           { label: "BACK" },
         ],
@@ -768,7 +788,7 @@ export class Game {
             const best = Object.entries(entry.best)
               .map(([length, score]) => `${length}H ${score === 0 ? "E" : score > 0 ? `+${score}` : score}`)
               .join(" ");
-            return { label: entry.name.toUpperCase(), detail: `${entry.biome.toUpperCase()} · PAR ${entry.par} · ${entry.yards} YDS${best ? ` · BEST ${best}` : ""}` };
+            return { label: entry.name.toUpperCase(), art: entry.biome, about: `Built ${new Date(entry.created).toLocaleDateString()}.`, detail: `${entry.biome.toUpperCase()} · PAR ${entry.par} · ${entry.yards} YDS${best ? ` · BEST ${best}` : ""}` };
           }),
           { label: "BACK" },
         ],
@@ -2383,8 +2403,8 @@ export class Game {
         else if (key === "ArrowUp" || key === "w") this.menuMove(-1);
         else if (key === "ArrowDown" || key === "s") this.menuMove(1);
         // The lobby's panels stand side by side, so left and right move along them too.
-        else if (this.menu?.id === "lobby" && (key === "ArrowLeft" || key === "a")) this.menuMove(-1);
-        else if (this.menu?.id === "lobby" && (key === "ArrowRight" || key === "d")) this.menuMove(1);
+        else if (PANEL_MENUS.has(this.menu?.id ?? "title") && (key === "ArrowLeft" || key === "a")) this.menuMove(-1);
+        else if (PANEL_MENUS.has(this.menu?.id ?? "title") && (key === "ArrowRight" || key === "d")) this.menuMove(1);
         else if (confirm) this.menuActivate();
         else if (key === "Escape" || key === "Backspace") this.menuBack();
         break;
@@ -3255,6 +3275,9 @@ function accountsOff(): boolean {
     return false;
   }
 }
+
+/** The menus drawn as picture panels standing side by side. */
+export const PANEL_MENUS: ReadonlySet<MenuId> = new Set<MenuId>(["lobby", "biome", "vault"]);
 
 /** What the week's closest to the pin pays its winner. The server pays it; this is for the screens. */
 const PIN_PRIZE = 1000;

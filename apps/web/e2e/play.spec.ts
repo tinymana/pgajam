@@ -58,6 +58,17 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   expect((await state(page)).menu?.id).toBe("lobby");
   await shot(page, "03b-lobby-menu");
 
+  // The Course Portal is a panel menu too: one picture per kind of country.
+  await page.keyboard.press("d");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "biome");
+  await page.keyboard.press("d");
+  await page.keyboard.press("d");
+  expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("LINKS");
+  await shot(page, "03u-course-portal", 500);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
+
   // Locker room: dress the golfer from the free starter items, then head out.
   for (let i = 0; i < 3; i++) await page.keyboard.press("s");
   await page.keyboard.press("Enter");

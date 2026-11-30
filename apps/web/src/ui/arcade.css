@@ -721,3 +721,20 @@
 .pinresult__note { font-size: clamp(9px, 1.2vw, 15px); font-weight: 800; letter-spacing: 0.06em; }
 .pinresult__line { font-size: clamp(9px, 1.1vw, 14px); font-weight: 700; opacity: 0.85; }
 .pinresult__go { margin-top: clamp(4px, 0.8vh, 10px); padding: 0.55em 1.4em; font: inherit; font-size: clamp(10px, 1.2vw, 15px); font-weight: 900; font-style: italic; color: #1a0b33; background: linear-gradient(180deg, #ffe66a, #ffb400); border: 0; border-radius: 999px; cursor: pointer; pointer-events: auto; text-shadow: none; }
+
+/* Panel menus longer than the row: arrows mark that there is more either side. */
+.lobby__more { align-self: center; flex: none; font-size: clamp(12px, 1.6vw, 22px); color: var(--gold); opacity: 0.8; }
+/* Card menus (multiplayer, closest to the pin). */
+.board__lead { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-bottom: clamp(4px, 0.8vh, 10px); padding: clamp(10px, 1.8vh, 18px) clamp(14px, 2vw, 28px); font: inherit; color: #1a0b33; text-align: left; text-transform: uppercase; background: linear-gradient(180deg, #ffe66a, #ffb400); border: 2px solid rgba(255, 255, 255, 0.6); border-radius: 16px; cursor: pointer; pointer-events: auto; text-shadow: none; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.board__lead--on { transform: scale(1.02); border-color: #fff; box-shadow: 0 0 0 2px #1a0b33, 0 0 28px rgba(255, 200, 40, 0.75); }
+.board__leadname { font-size: clamp(14px, 2.2vw, 30px); font-weight: 900; font-style: italic; white-space: nowrap; }
+.board__leadnote { font-size: clamp(8px, 1vw, 13px); font-weight: 800; text-align: right; }
+.board__row--card { grid-template-columns: auto auto 1fr auto auto; width: 100%; font: inherit; font-size: clamp(11px, 1.4vw, 19px); color: #fff; text-transform: uppercase; cursor: pointer; }
+.board__chip { min-width: 5.2em; padding: 0.35em 0.7em; font-size: 0.55em; font-weight: 900; letter-spacing: 0.06em; text-align: center; border-radius: 999px; background: rgba(255, 255, 255, 0.16); text-shadow: none; }
+.board__chip--gold { color: #1a0b33; background: linear-gradient(180deg, #ffe66a, #ffb400); }
+.board__chip--good { color: #06250f; background: #6dff9c; }
+.board__chip--bad { color: #fff; background: #d8344a; }
+.board__score--wide { min-width: 0; font-size: 1em; white-space: nowrap; }
+.board__row--card .board__tag { white-space: nowrap; }
+@media (max-width: 720px) { .board__row--card .board__strokes { display: none; } }
+.board__row--card .board__strokes { min-width: 0; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }

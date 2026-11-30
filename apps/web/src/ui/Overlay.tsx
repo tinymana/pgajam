@@ -1,6 +1,7 @@
 import type { Attributes } from "../game/career";
 import { FACES, type Face, type Game, type HudState } from "../game/Game";
 import { PATTERNS, PATTERN_COLUMNS } from "../game/locker";
+import { PANEL_MENUS } from "../game/Game";
 import { FAN_THUMBS } from "../game/fanpack";
 import patternAtlasUrl from "../assets/patterns/atlas.jpg";
 import titleArt from "../assets/title.jpg";
@@ -10,6 +11,9 @@ import lobbyVault from "../assets/menu/vault.jpg";
 import lobbyLocker from "../assets/menu/locker.jpg";
 import lobbyBoard from "../assets/menu/board.jpg";
 import lobbyPin from "../assets/menu/ctp.jpg";
+import artParkland from "../assets/menu/parkland.jpg";
+import artLinks from "../assets/menu/links.jpg";
+import artDesert from "../assets/menu/desert.jpg";
 import portraitsUrl from "../assets/portraits.png";
 import windArrow from "../assets/ui2/arrow.webp";
 import gaugeBlank from "../assets/ui2/circle_blank.webp";
@@ -155,31 +159,39 @@ function CourseScreen({ hud, game }: { hud: HudState; game: Game }) {
   );
 }
 
-const LOBBY_ART = [lobbyQuick, lobbyMystery, lobbyVault, lobbyLocker, lobbyBoard, lobbyPin];
+/** The pictures the panel menus use, by the name a menu item gives. */
+const PANEL_ART: Record<string, string> = { quick: lobbyQuick, mystery: lobbyMystery, vault: lobbyVault, locker: lobbyLocker, board: lobbyBoard, ctp: lobbyPin, parkland: artParkland, links: artLinks, desert: artDesert };
+/** The most panels shown at once; a longer menu slides along as the focus moves. */
+const PANEL_MAX = 7;
 
 /**
- * The lobby: tall panels standing side by side, each a picture of where it leads. The one in
- * focus opens wide and says what it is; the rest stand narrow with their names running up them.
- * The last menu item (BACK) is a small button underneath.
+ * A panel menu (the lobby, the Course Portal, the Course Vault): tall panels standing side by
+ * side, each a picture of where it leads. The one in focus opens wide and says what it is; the
+ * rest stand narrow with their names running up them. The last menu item (BACK) is a small
+ * button underneath.
  */
-function Lobby({ hud, game }: { hud: HudState; game: Game }) {
+function PanelMenu({ hud, game }: { hud: HudState; game: Game }) {
   const menu = hud.menu;
   if (!menu) return null;
   const back = menu.items.length - 1;
+  // A long menu shows a window of panels that keeps the focus in view.
+  const first = Math.max(0, Math.min(back - PANEL_MAX, Math.min(menu.index, back - 1) - Math.floor(PANEL_MAX / 2)));
+  const shown = menu.items.slice(0, back).map((item, i) => ({ item, i })).slice(first, first + PANEL_MAX);
   return (
     <div className="screen screen--menu lobby">
       <h1 className="headline">{menu.title}</h1>
       <div className="menu__subtitle">{menu.subtitle}</div>
       <div className="lobby__row">
-        {menu.items.slice(0, back).map((item, i) => (
+        {first > 0 && <span className="lobby__more">◀</span>}
+        {shown.map(({ item, i }) => (
           <button
-            key={item.label}
+            key={`${item.label}-${i}`}
             type="button"
             className={`lobby__panel${menu.index === i ? " lobby__panel--on" : ""}`}
             onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(i)}
             onPointerDown={() => game.menuActivate(i)}
           >
-            <span className="lobby__art" style={{ backgroundImage: `url(${LOBBY_ART[i] ?? ""})` }} />
+            <span className="lobby__art" style={{ backgroundImage: `url(${PANEL_ART[item.art ?? ""] ?? lobbyMystery})` }} />
             <span className="lobby__name">{item.label}</span>
             <span className="lobby__open">
               <span className="lobby__title">{item.label}</span>
@@ -189,6 +201,7 @@ function Lobby({ hud, game }: { hud: HudState; game: Game }) {
             </span>
           </button>
         ))}
+        {first + PANEL_MAX < back && <span className="lobby__more">▶</span>}
       </div>
       <button type="button" className={`lobby__back${menu.index === back ? " lobby__back--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(back)} onPointerDown={() => game.menuActivate(back)}>
         ◀ {menu.items[back]?.label}
@@ -198,11 +211,63 @@ function Lobby({ hud, game }: { hud: HudState; game: Game }) {
   );
 }
 
+/**
+ * A card menu (multiplayer, closest to the pin): the first item is the thing to do, as a big gold
+ * button; the rows under it are people, with their pictures; the last item is BACK.
+ */
+function CardMenu({ hud, game }: { hud: HudState; game: Game }) {
+  const menu = hud.menu;
+  if (!menu) return null;
+  const back = menu.items.length - 1;
+  const lead = menu.items[0];
+  return (
+    <div className="screen screen--menu board">
+      <h1 className="headline">{menu.title}</h1>
+      <div className="menu__subtitle">{menu.subtitle}</div>
+      <div className="board__panel">
+        {lead && (
+          <button type="button" className={`board__lead${menu.index === 0 ? " board__lead--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(0)} onPointerDown={() => game.menuActivate(0)}>
+            <span className="board__leadname">{lead.label} ▶</span>
+            {lead.detail && <span className="board__leadnote">{lead.detail}</span>}
+          </button>
+        )}
+        {menu.items.slice(1, back).map((item, n) => {
+          const i = n + 1;
+          const rank = /^[0-9]+$/.test(item.chip ?? "");
+          return (
+            <button
+              key={`${item.label}-${i}`}
+              type="button"
+              className={`board__row board__row--card${rank && n < 3 ? ` board__row--${n + 1}` : ""}${item.who === hud.account ? " board__row--you" : ""}${menu.index === i ? " board__row--on" : ""}`}
+              onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(i)}
+              onPointerDown={() => game.menuActivate(i)}
+            >
+              {rank ? <span className="board__rank">{item.chip}</span> : <span className={`board__chip board__chip--${item.tone ?? "plain"}`}>{item.chip}</span>}
+              <Avatar tag={item.who ?? "?"} photo={item.photo ?? null} />
+              <span className="board__tag">
+                {rank ? item.who : item.label.replace(/^▶ /, "")}
+                {item.who === hud.account && <em>YOU</em>}
+              </span>
+              <span className="board__strokes">{rank ? "" : item.detail}</span>
+              <span className="board__score board__score--wide">{rank || item.chip === "LAST WEEK" ? item.score : ""}</span>
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" className={`lobby__back board__back${menu.index === back ? " lobby__back--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(back)} onPointerDown={() => game.menuActivate(back)}>
+        ◀ BACK
+      </button>
+      <div className="smallprint">W / S TO MOVE · ENTER TO CHOOSE · ESC TO GO BACK</div>
+    </div>
+  );
+}
+
 function Menu({ hud, game }: { hud: HudState; game: Game }) {
   const menu = hud.menu;
   if (!menu) return null;
   if (menu.id === "course") return <CourseScreen hud={hud} game={game} />;
-  if (menu.id === "lobby") return <Lobby hud={hud} game={game} />;
+  if (PANEL_MENUS.has(menu.id)) return <PanelMenu hud={hud} game={game} />;
+  if (menu.id === "duels" || menu.id === "pin") return <CardMenu hud={hud} game={game} />;
   if (menu.id === "board") return <BoardScreen hud={hud} game={game} />;
   return (
     <div className="screen screen--menu">
