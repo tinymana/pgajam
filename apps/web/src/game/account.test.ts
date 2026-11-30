@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { board, cleanTag, load, myPhoto, postScore, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+import { answerChallenge, board, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
 
 const SERVER = { url: "https://example.test", key: "public-key" };
 const answer = (body: unknown, ok = true) => {
@@ -80,6 +80,32 @@ describe("accounts", () => {
     expect(await myPhoto(SERVER, "t-1", answer({ ok: true, photo: "data:image/jpeg;base64,AAAA" }).fetcher)).toBe("data:image/jpeg;base64,AAAA");
     expect(await myPhoto(SERVER, "t-1", answer({ ok: true, photo: "https://example.test/x.jpg" }).fetcher)).toBeNull();
     expect(await myPhoto(SERVER, "t-1", answer({ ok: true, photo: null }).fetcher)).toBeNull();
+  });
+
+  it("a challenge is sent to a tag, listed, answered and scored", async () => {
+    const round = { course: "mana-springs", name: "Mana Springs", spec: { kind: "demo" } as const, holes: 3, strokes: 10, toPar: -2 };
+    const sent = answer({ ok: true, id: 1 });
+    expect(await sendChallenge(SERVER, "t-1", "abc", round, sent.fetcher)).toEqual({ ok: true });
+    expect(sent.calls[0]!.body).toMatchObject({ p_token: "t-1", p_to_tag: "ABC", p_course: "mana-springs", p_spec: { kind: "demo" }, p_holes: 3, p_strokes: 10, p_to_par: -2 });
+    expect(await sendChallenge(SERVER, "t-1", "NOB", round, answer({ ok: false, reason: "no-such-tag" }).fetcher)).toEqual({ ok: false, reason: "no-such-tag" });
+    expect(await sendChallenge(SERVER, "t-1", "NOB", round, answer({}, false).fetcher)).toEqual({ ok: false, reason: "offline" });
+
+    const row = { id: 7, from: "TMS", to: "ABC", sent: false, open: true, course: "g3:links:s1:01", name: "Gull Point", spec: { kind: "gen", seed: "s1", biome: "links", loops: [0, 1], version: "3" }, holes: 6, from_strokes: 22, from_to_par: -2, to_strokes: null, to_to_par: null };
+    const listed = await challenges(SERVER, "t-2", answer({ ok: true, rows: [row, { ...row, id: 8, spec: { kind: "gen", seed: "s1", biome: "links", loops: [9] } }] }).fetcher);
+    expect(listed?.[0]).toMatchObject({ id: 7, from: "TMS", open: true, sent: false, spec: { kind: "gen", seed: "s1", loops: [0, 1] }, fromToPar: -2, toStrokes: null });
+    // A course that cannot be built again is listed but cannot be played.
+    expect(listed?.[1]?.spec).toBeNull();
+    expect(await challenges(SERVER, "t-2", answer({ ok: false, reason: "session" }).fetcher)).toBeNull();
+
+    const answered = answer({ ok: true });
+    expect(await answerChallenge(SERVER, "t-2", 7, 21, -3, answered.fetcher)).toBe(true);
+    expect(answered.calls[0]!.body).toEqual({ p_token: "t-2", p_id: 7, p_strokes: 21, p_to_par: -3 });
+
+    const base = listed![0]!;
+    expect(outcome(base)).toBeNull();
+    expect(outcome({ ...base, open: false, toStrokes: 21, toToPar: -3 })).toBe("won");
+    expect(outcome({ ...base, open: false, toStrokes: 21, toToPar: -3, sent: true })).toBe("lost");
+    expect(outcome({ ...base, open: false, toStrokes: 22, toToPar: -2 })).toBe("tied");
   });
 
   it("on sign-in a copy is kept whole, and nobody is handed someone else's progress", () => {

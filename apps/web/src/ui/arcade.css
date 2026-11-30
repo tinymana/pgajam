@@ -695,3 +695,12 @@
 .keypad__key--wide { color: #1a0b33; background: linear-gradient(180deg, #ffe66a, #ffb400); border-color: rgba(255, 255, 255, 0.7); }
 /* Room for the pad: the big slots give some up on short screens. */
 @media (max-height: 620px) { .initials__slot { font-size: clamp(28px, 9vh, 64px); } }
+
+/* Challenges. */
+.dueltag { position: absolute; top: clamp(64px, 11.5vh, 104px); left: 50%; transform: translateX(-50%); padding: 0.35em 1.1em; font-size: clamp(8px, 1vw, 13px); font-weight: 900; font-style: italic; color: #1a0b33; white-space: nowrap; background: linear-gradient(180deg, #ffe66a, #ffb400); border-radius: 999px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); text-shadow: none; }
+.duelresult { padding: clamp(8px, 1.4vh, 16px) clamp(12px, 1.6vw, 24px); text-align: center; background: var(--glass, rgba(12, 10, 40, 0.8)); border: 2px solid rgba(255, 255, 255, 0.4); border-radius: 16px; }
+.duelresult__title { font-size: clamp(16px, 2.6vw, 36px); font-weight: 900; font-style: italic; line-height: 1.1; }
+.duelresult__line { font-size: clamp(9px, 1.1vw, 14px); font-weight: 800; white-space: nowrap; }
+.duelresult--won { border-color: var(--gold); box-shadow: 0 0 26px rgba(255, 190, 40, 0.5); }
+.duelresult--won .duelresult__title { color: var(--gold); }
+.duelresult--lost .duelresult__title { color: #ff8a7a; }

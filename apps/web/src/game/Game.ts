@@ -1,4 +1,4 @@
-import { SERVER, board, myPhoto, postScore, reconcile, save, setPhoto as sendPhoto, signIn, type BoardRow, type Save, type Server } from "./account";
+import { SERVER, answerChallenge, board, challenges, myPhoto, outcome, postScore, reconcile, save, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type RoundToBeat, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -56,9 +56,9 @@ import { loadVault, saveVault, type VaultEntry } from "./vault";
 import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
 
 import { touchLevel, touchMeterSpeed, touchSweet, visionLevel, visionShare, type TraitLevel } from "./traits";
-export type Phase = "loading" | "title" | "initials" | "pin" | "card" | "menu" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
+export type Phase = "loading" | "title" | "initials" | "pin" | "rival" | "card" | "menu" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
 
-export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options";
+export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels";
 export interface MenuItem {
   label: string;
   /** A line about the item, shown on the lobby's panels. */
@@ -124,6 +124,10 @@ export interface HudState {
   account: string | null;
   /** The online board for the course just played (or being looked at). Null when there is no server. */
   leaders: Leaders | null;
+  /** Choosing who to challenge: the tag typed so far and what to say. Null when that screen is not up. */
+  rival: { tag: string; busy: boolean; message: string; round: string } | null;
+  /** The challenge being played, or just finished, for the HUD and the final screen. */
+  duel: { rival: string; rivalStrokes: number; rivalToPar: number; result: "won" | "lost" | "tied" | null } | null;
   nickname: string;
   /** The edge the golfer's leading strength gives them, as text. Empty for a rookie. */
   buff: string;
@@ -292,6 +296,16 @@ export class Game {
   private saving = false;
   private unsaved = false;
   private leaders: Leaders | null = null;
+  // Challenges (multiplayer): the last round finished this visit can be sent to a friend to beat.
+  private lastRound: RoundToBeat | null = null;
+  private duels: Challenge[] | null = null;
+  private duelsOffline = false;
+  /** The challenge being played (or, on the final screen, just played). */
+  private duel: Challenge | null = null;
+  private duelResult: "won" | "lost" | "tied" | null = null;
+  private rival = "";
+  private rivalBusy = false;
+  private rivalMessage = "";
   private career: CareerStats = { ...EMPTY_CAREER, holeScores: [] };
   private roundNumber = 0;
   private roundRng = Rng.fromString("round");
@@ -387,7 +401,7 @@ export class Game {
   private roundPars: number[] = [];
   private menu: MenuState | null = null;
   private titleAwake = false;
-  private afterInitials: "lobby" | "card" | "vault" = "lobby";
+  private afterInitials: "lobby" | "card" | "vault" | "duels" = "lobby";
   private generation: { steps: Generator<unknown, GeneratedCourse, void>; seed: string; biome: BiomeId | undefined } | null = null;
   private generatingText = "";
 
@@ -556,6 +570,29 @@ export class Game {
           { label: "BACK" },
         ],
       };
+    } else if (id === "duels") {
+      const sign = (n: number): string => (n === 0 ? "E" : n > 0 ? `+${n}` : String(n));
+      const rows = this.duels ?? [];
+      const last = this.lastRound;
+      menu = {
+        id,
+        title: "MULTIPLAYER",
+        subtitle: !this.server ? "NOT AVAILABLE HERE" : !this.session ? "SIGN IN WITH YOUR INITIALS AND PIN TO PLAY FRIENDS" : this.duelsOffline ? "CAN'T REACH THE SERVER" : this.duels === null ? "LOADING" : "SAME COURSE · YOUR OWN TIME · FEWEST STROKES WINS",
+        index: at,
+        items: [
+          { label: "CHALLENGE A FRIEND", detail: last ? `${last.name.toUpperCase()} · ${last.holes} HOLES · YOUR ${sign(last.toPar)}` : "PLAY A ROUND FIRST · THEN SEND IT" },
+          ...rows.map((row) => {
+            const where = `${row.name.toUpperCase()} · ${row.holes}H`;
+            const result = outcome(row);
+            if (result === null) return row.sent ? { label: `WAITING ON ${row.to}`, detail: `${where} · YOUR ${sign(row.fromToPar)}` } : { label: `▶ ${row.from} DARES YOU`, detail: `${where} · BEAT ${sign(row.fromToPar)} · ENTER TO PLAY` };
+            const rival = row.sent ? row.to : row.from;
+            const mine = row.sent ? row.fromToPar : (row.toToPar ?? 0);
+            const theirs = row.sent ? (row.toToPar ?? 0) : row.fromToPar;
+            return { label: result === "won" ? `WON vs ${rival}` : result === "lost" ? `LOST TO ${rival}` : `TIED ${rival}`, detail: `${where} · YOU ${sign(mine)} · ${rival} ${sign(theirs)}` };
+          }),
+          { label: "BACK" },
+        ],
+      };
     } else if (id === "vault") {
       menu = {
         id,
@@ -627,7 +664,7 @@ export class Game {
     switch (menu.id) {
       case "title":
         if (i === 0) this.needInitials("lobby");
-        else if (i === 1) this.say("MULTIPLAYER ARRIVES WITH DYNASTY MODE", "neutral", false);
+        else if (i === 1) this.needInitials("duels");
         else if (i === 2) this.needInitials("card");
         else if (i === 3) this.needInitials("vault");
         else this.openMenu("options");
@@ -664,6 +701,13 @@ export class Game {
         if (last) this.openMenu("lobby");
         else this.beginGeneration(newSeed(), ([undefined, "parkland", "links", "desert"] as const)[i]);
         break;
+      case "duels": {
+        const row = (this.duels ?? [])[i - 1];
+        if (last) this.openMenu("title");
+        else if (i === 0) this.pickRival();
+        else if (row && row.open && !row.sent) this.playDuel(row);
+        break;
+      }
       case "vault": {
         const entry = this.vault[i];
         if (last || !entry) this.openMenu("lobby");
@@ -877,7 +921,7 @@ export class Game {
 
   private menuBack(): void {
     const id = this.menu?.id;
-    if (id === "lobby" || id === "options") this.openMenu("title");
+    if (id === "lobby" || id === "options" || id === "duels") this.openMenu("title");
     else if (id === "biome" || id === "vault" || id === "course" || id === "board") this.openMenu("lobby");
   }
 
@@ -889,7 +933,7 @@ export class Game {
   }
 
   /** Go on to `next`, asking for initials first if we do not have them yet. */
-  private needInitials(next: "lobby" | "card" | "vault"): void {
+  private needInitials(next: "lobby" | "card" | "vault" | "duels"): void {
     this.afterInitials = next;
     if (this.initials.length === 3) return this.afterCard(next === "card");
     this.initials = "";
@@ -915,6 +959,7 @@ export class Game {
   /** A key for the initials or PIN screen: from the keyboard, or from the on-screen pad on a phone. */
   keypad(key: string): void {
     if (this.phase === "pin") return this.pinKey(key);
+    if (this.phase === "rival") return this.rivalKey(key);
     if (this.phase !== "initials") return;
     this.audio.unlock();
     if (/^[a-z]$/i.test(key) && this.initials.length < 3) {
@@ -1035,6 +1080,108 @@ export class Game {
     void postScore(server, session.token, course, this.roundHoles.length, strokes, toPar).then(() => this.showBoard(course, name, false));
   }
 
+  /** A round is over: it can now be sent as a challenge, it answers the challenge it was played for, and it goes on the board. */
+  private finishRound(strokes: number, toPar: number): void {
+    const { course, name } = this.boardCourse();
+    const made = this.course;
+    this.lastRound = {
+      course,
+      name,
+      spec: made ? { kind: "gen", seed: made.seed, biome: made.biome, loops: [...new Set(this.roundHoles.map((entry) => entry.loop))], version: GENERATOR_VERSION } : { kind: "demo" },
+      holes: this.roundHoles.length,
+      strokes,
+      toPar,
+    };
+    const duel = this.duel;
+    if (duel) {
+      this.duelResult = strokes < duel.fromStrokes ? "won" : strokes > duel.fromStrokes ? "lost" : "tied";
+      this.say(this.duelResult === "won" ? `YOU BEAT ${duel.from}!` : this.duelResult === "lost" ? `${duel.from} HOLDS ON` : `ALL SQUARE WITH ${duel.from}`, this.duelResult === "lost" ? "bad" : "good", false);
+      if (this.server && this.session) void answerChallenge(this.server, this.session.token, duel.id, strokes, toPar);
+      this.duels = null;
+    }
+    this.postRound(strokes, toPar);
+  }
+
+  /** The multiplayer menu, with the golfer's challenges fetched fresh. */
+  private openDuels(at = 0): void {
+    const server = this.server;
+    const session = this.session;
+    this.openMenu("duels", at);
+    if (!server || !session) return;
+    void challenges(server, session.token).then((rows) => {
+      if (this.session !== session) return;
+      this.duels = rows ?? this.duels;
+      this.duelsOffline = rows === null;
+      if (this.menu?.id === "duels") this.openMenu("duels", this.menu.index);
+      this.publish();
+    });
+  }
+
+  /** Plays a challenge: the same course over the same holes. */
+  private playDuel(duel: Challenge): void {
+    const spec = duel.spec;
+    if (!spec) return this.say("THAT COURSE CAN'T BE BUILT HERE", "bad", false);
+    if (spec.kind === "demo") return this.startDemoRound(duel);
+    if (spec.version !== GENERATOR_VERSION) return this.say("THAT COURSE IS FROM AN OLDER VERSION OF THE GAME", "bad", false);
+    this.duel = duel;
+    this.beginGeneration(spec.seed, spec.biome as BiomeId);
+  }
+
+  /** Opens the screen that asks who to send the last round to. */
+  private pickRival(): void {
+    if (!this.server || !this.session) return this.say("SIGN IN WITH A PIN FIRST", "neutral", false);
+    if (!this.lastRound) return this.say("PLAY A ROUND FIRST, THEN SEND IT", "neutral", false);
+    this.rival = "";
+    this.rivalBusy = false;
+    this.rivalMessage = "";
+    this.menu = null;
+    this.phase = "rival";
+    this.publish();
+  }
+
+  private rivalKey(key: string): void {
+    if (this.rivalBusy) return;
+    if (/^[a-z0-9]$/i.test(key) && this.rival.length < 3) {
+      this.rival += key.toUpperCase();
+      this.rivalMessage = "";
+      this.audio.blip();
+    } else if (key === "Backspace" && this.rival.length > 0) {
+      this.rival = this.rival.slice(0, -1);
+      this.audio.blip();
+    } else if (key === "Escape" || key === "Backspace") {
+      this.openDuels();
+      return;
+    } else if (key === "Enter" && this.rival.length === 3) {
+      const server = this.server;
+      const session = this.session;
+      const round = this.lastRound;
+      if (!server || !session || !round) return this.openDuels();
+      const tag = this.rival;
+      this.rivalBusy = true;
+      this.rivalMessage = "SENDING";
+      this.publish();
+      void sendChallenge(server, session.token, tag, round).then((result) => {
+        if (this.phase !== "rival") return;
+        this.rivalBusy = false;
+        if (result.ok) {
+          this.say(`CHALLENGE SENT TO ${tag}`, "good", false);
+          this.openDuels();
+          return;
+        }
+        this.rival = "";
+        this.rivalMessage =
+          result.reason === "no-such-tag" ? `NOBODY CALLED ${tag} HAS SIGNED IN YET`
+          : result.reason === "yourself" ? "THAT'S YOU · PICK SOMEONE ELSE"
+          : result.reason === "too-many" ? `${tag} ALREADY HAS PLENTY FROM YOU · WAIT FOR AN ANSWER`
+          : result.reason === "session" ? "SIGN IN AGAIN FIRST"
+          : "CAN'T REACH THE SERVER · TRY AGAIN";
+        this.publish();
+      });
+      return;
+    }
+    this.publish();
+  }
+
   /** Sends rep and wardrobe to the server when signed in. A change made while one save is in flight goes in the next. */
   private sync(): void {
     const server = this.server;
@@ -1069,6 +1216,7 @@ export class Game {
   /** Leave the player card (or skip it) for wherever the player was heading. */
   private afterCard(showCard = false): void {
     if (showCard) return this.toCard();
+    if (this.afterInitials === "duels") return this.openDuels();
     this.openMenu(this.afterInitials === "vault" ? "vault" : "lobby");
   }
 
@@ -1123,6 +1271,12 @@ export class Game {
     }
     this.useTerrain(buildLoop(course, 0));
     this.audio.fanfare(1);
+    // A challenge's course was being built: straight to the holes it was played over.
+    const duel = this.duel;
+    if (duel?.spec?.kind === "gen" && duel.spec.seed === course.seed) {
+      this.startRound(duel.spec.loops.flatMap((loop) => [0, 1, 2].map((hole) => ({ loop, hole }))), duel);
+      return;
+    }
     this.openMenu("course");
   }
 
@@ -1134,13 +1288,16 @@ export class Game {
 
   // --- Rounds ---------------------------------------------------------------------------
 
-  private startDemoRound(): void {
+  private startDemoRound(duel: Challenge | null = null): void {
     this.course = null;
     this.useTerrain(demoCourse());
-    this.startRound([0, 1, 2].map((hole) => ({ loop: 0, hole })));
+    this.startRound([0, 1, 2].map((hole) => ({ loop: 0, hole })), duel);
   }
 
-  private startRound(holes: { loop: number; hole: number }[]): void {
+  /** `duel`: the challenge this round answers. Any other round leaves a challenge behind. */
+  private startRound(holes: { loop: number; hole: number }[], duel: Challenge | null = null): void {
+    this.duel = duel;
+    this.duelResult = null;
     this.audio.unlock();
     this.audio.start();
     this.menu = null;
@@ -1709,7 +1866,7 @@ export class Game {
     c.differentials = [...c.differentials, roundDifferential(total, this.roundHoles.length, this.course?.difficulty ?? 2)].slice(-20);
     saveCareer(this.initials, c);
     this.phase = "summary";
-    this.postRound(this.scores.reduce<number>((sum, score) => sum + (score ?? 0), 0), total);
+    this.finishRound(this.scores.reduce<number>((sum, score) => sum + (score ?? 0), 0), total);
     this.calloutQueue.length = 0;
     this.callout = null;
     if (this.course) {
@@ -1828,7 +1985,7 @@ export class Game {
     const confirm = key === "Enter" || key === " ";
     if ([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) event.preventDefault();
 
-    if (this.phase === "initials" || this.phase === "pin") {
+    if (this.phase === "initials" || this.phase === "pin" || this.phase === "rival") {
       this.keypad(key);
       return;
     }
@@ -2119,6 +2276,7 @@ export class Game {
       case "title":
       case "initials":
       case "pin":
+      case "rival":
       case "card":
       case "menu":
       case "summary": {
@@ -2473,6 +2631,8 @@ export class Game {
       pin: this.phase === "pin" ? { digits: this.pin.length, busy: this.pinBusy, message: this.pinMessage, offline: this.pinOffline } : null,
       account: this.session?.tag ?? null,
       leaders: this.leaders,
+      rival: this.phase === "rival" ? { tag: this.rival, busy: this.rivalBusy, message: this.rivalMessage, round: this.lastRound ? `${this.lastRound.name.toUpperCase()} · ${this.lastRound.holes} HOLES · YOUR ${this.lastRound.toPar === 0 ? "E" : this.lastRound.toPar > 0 ? `+${this.lastRound.toPar}` : this.lastRound.toPar}` : "" } : null,
+      duel: this.duel ? { rival: this.duel.from, rivalStrokes: this.duel.fromStrokes, rivalToPar: this.duel.fromToPar, result: this.duelResult } : null,
       nickname: this.who.nickname,
       buff: this.who.buff,
       attributes: attributes(this.career),

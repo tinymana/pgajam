@@ -347,6 +347,38 @@ function Initials({ hud, game }: { hud: HudState; game: Game }) {
   );
 }
 
+/** Who to send the last round to: a friend's three-letter tag. */
+function Rival({ hud, game }: { hud: HudState; game: Game }) {
+  const rival = hud.rival;
+  if (!rival) return null;
+  return (
+    <div className="screen screen--panel">
+      <h1 className="headline">CHALLENGE WHO?</h1>
+      <div className="menu__subtitle">{rival.round}</div>
+      <div className="initials">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className={`initials__slot${i === rival.tag.length && !rival.busy ? " initials__slot--cursor" : ""}`}>
+            {rival.tag[i] ?? "_"}
+          </span>
+        ))}
+      </div>
+      <Keypad game={game} keys={LETTER_KEYS} wide />
+      <div className={`smallprint${rival.message ? " smallprint--loud" : ""}`}>{rival.message || "YOUR FRIEND'S INITIALS · OK TO SEND · ⌫ ON EMPTY GOES BACK"}</div>
+    </div>
+  );
+}
+
+/** The challenge being played: who set the target and what it is. Sits under the scoreboard. */
+function DuelTag({ hud }: { hud: HudState }) {
+  const duel = hud.duel;
+  if (!duel || duel.result !== null) return null;
+  return (
+    <div className="dueltag">
+      VS {duel.rival} · BEAT {duel.rivalStrokes} STROKES ({toPar(duel.rivalToPar)})
+    </div>
+  );
+}
+
 function Pin({ hud, game }: { hud: HudState; game: Game }) {
   const pin = hud.pin;
   if (!pin) return null;
@@ -583,6 +615,14 @@ function Summary({ hud }: { hud: HudState }) {
           </table>
           <div className={`bigscore ${hud.totalToPar < 0 ? "bigscore--good" : hud.totalToPar > 0 ? "bigscore--bad" : ""}`}>{toPar(hud.totalToPar)}</div>
         </div>
+        {hud.duel?.result && (
+          <div className={`duelresult duelresult--${hud.duel.result}`}>
+            <div className="duelresult__title">{hud.duel.result === "won" ? "YOU WIN" : hud.duel.result === "lost" ? "YOU LOSE" : "ALL SQUARE"}</div>
+            <div className="duelresult__line">
+              YOU {toPar(hud.totalToPar)} · {hud.duel.rival} {toPar(hud.duel.rivalToPar)}
+            </div>
+          </div>
+        )}
         <Leaderboard hud={hud} />
         <div className="card card--compact">
           <Portrait face={hud.totalToPar < 0 ? "triumphant" : hud.totalToPar === 0 ? "smug" : hud.totalToPar > 3 ? "defeated" : "idle"} small />
@@ -847,6 +887,8 @@ export function Overlay({ game }: { game: Game }) {
       {hud.phase === "generating" && <Generating hud={hud} />}
       {hud.phase === "initials" && <Initials hud={hud} game={game} />}
       {hud.phase === "pin" && <Pin hud={hud} game={game} />}
+      {hud.phase === "rival" && <Rival hud={hud} game={game} />}
+      {(hud.phase === "aim" || hud.phase === "intro") && <DuelTag hud={hud} />}
       {hud.phase === "card" && <Card hud={hud} game={game} />}
       {hud.phase === "summary" && <Summary hud={hud} />}
       {inPlay && <Play hud={hud} />}

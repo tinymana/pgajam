@@ -178,3 +178,14 @@ Momentum was already kept between rounds within one visit but was lost when the 
 - The server checks a score is possible for the number of holes and takes at most one round per golfer every twenty seconds. It does **not** check the round was really played: like rep (D-34), scores are trusted from the game, which is fine among friends and must change before anything public or ranked.
 - Database side in `supabase/migrations/0002_leaderboards.sql`, exercised on a local Postgres; the creative director runs it on the project.
 - **Profile pictures (added the same day):** the career card photo is uploaded when signed in, shrunk to 128 px, and shown on the boards to everyone. Only a small JPEG data URL is accepted, on the server and again in the game before it is drawn. **Open:** there is no way to report or remove someone else's picture; fine among friends, needed before anything public.
+
+## D-37 — Multiplayer starts as challenges played in your own time (29 Nov 2026)
+
+**Chosen by the creative director** ("Ok go") from the options offered after leaderboards.
+
+- A challenge is a finished round sent to another golfer's tag: the course (the built-in one, or a generated course's seed, biome, loops and generator version), the holes, and the score to beat. Fewest strokes wins; equal strokes is a tie.
+- The friend plays whenever they like. Both see the result in the MULTIPLAYER menu; the one answering also sees it on the final screen.
+- Wind, pins and anything else drawn from the round's own random numbers differ between the two rounds; only the course is the same. Making those match as well is a possible later step.
+- A course from another generator version cannot be played as a challenge (it would not be the same course).
+- Limits on the server: five unanswered challenges to the same golfer, thirty sent an hour. Scores are trusted from the game, as with boards (D-36).
+- Not built: playing at the same time, more than two golfers, declining a challenge, any notice outside the game that a dare is waiting.

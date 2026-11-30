@@ -136,6 +136,101 @@ export async function board(server: Server, course: string, week: boolean, fetch
     .map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), toPar: Math.round(Number(row["to_par"])) || 0, strokes: count(row["strokes"]), photo: pictureOf(row["photo"]) }));
 }
 
+// --- Challenges: one golfer dares another to beat their round on the same course and holes ---
+
+/** How to build a challenge's course again. */
+export type CourseSpec = { kind: "demo" } | { kind: "gen"; seed: string; biome: string; loops: number[]; version: string };
+
+export interface Challenge {
+  id: number;
+  from: string;
+  to: string;
+  /** True when the signed-in golfer sent it. */
+  sent: boolean;
+  /** Not yet answered. */
+  open: boolean;
+  course: string;
+  name: string;
+  /** Null when the server's copy cannot be read; such a challenge cannot be played. */
+  spec: CourseSpec | null;
+  holes: number;
+  fromStrokes: number;
+  fromToPar: number;
+  toStrokes: number | null;
+  toToPar: number | null;
+}
+
+/** A round as a challenge carries it. */
+export interface RoundToBeat {
+  course: string;
+  name: string;
+  spec: CourseSpec;
+  holes: number;
+  strokes: number;
+  toPar: number;
+}
+
+export type ChallengeFailure = "session" | "no-such-tag" | "yourself" | "bad-score" | "too-many" | "offline";
+
+const specOf = (value: unknown): CourseSpec | null => {
+  if (typeof value !== "object" || value === null) return null;
+  const spec = value as Record<string, unknown>;
+  if (spec["kind"] === "demo") return { kind: "demo" };
+  const loops = spec["loops"];
+  if (spec["kind"] !== "gen" || typeof spec["seed"] !== "string" || typeof spec["biome"] !== "string" || !Array.isArray(loops)) return null;
+  const clean = loops.filter((loop): loop is number => loop === 0 || loop === 1 || loop === 2);
+  if (clean.length === 0 || clean.length !== loops.length || spec["seed"].length > 40) return null;
+  return { kind: "gen", seed: spec["seed"], biome: spec["biome"], loops: clean, version: String(spec["version"] ?? "") };
+};
+
+/** Dares the golfer with that tag to beat a round. */
+export async function sendChallenge(server: Server, token: string, toTag: string, round: RoundToBeat, fetcher: Fetch = defaultFetch): Promise<{ ok: true } | { ok: false; reason: ChallengeFailure }> {
+  const body = await call(server, "teejam_challenge", { p_token: token, p_to_tag: cleanTag(toTag), p_course: round.course, p_name: round.name.slice(0, 60), p_spec: round.spec, p_holes: round.holes, p_strokes: round.strokes, p_to_par: round.toPar }, fetcher);
+  if (!body || body[NOT_SET_UP] === true) return { ok: false, reason: "offline" };
+  if (body["ok"] === true) return { ok: true };
+  const reason = body["reason"];
+  return { ok: false, reason: reason === "session" || reason === "no-such-tag" || reason === "yourself" || reason === "bad-score" || reason === "too-many" ? reason : "offline" };
+}
+
+/** The signed-in golfer's challenges, sent and received, newest first. Null when they cannot be had. */
+export async function challenges(server: Server, token: string, fetcher: Fetch = defaultFetch): Promise<Challenge[] | null> {
+  const body = await call(server, "teejam_challenges", { p_token: token }, fetcher);
+  const rows = body?.["rows"];
+  if (!body || body["ok"] !== true || !Array.isArray(rows)) return null;
+  const score = (value: unknown): number | null => (value === null || value === undefined ? null : Math.round(Number(value)) || 0);
+  return rows
+    .filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null)
+    .map((row) => ({
+      id: count(row["id"]),
+      from: String(row["from"] ?? "???").slice(0, 12),
+      to: String(row["to"] ?? "???").slice(0, 12),
+      sent: row["sent"] === true,
+      open: row["open"] === true,
+      course: String(row["course"] ?? ""),
+      name: String(row["name"] ?? "").slice(0, 60),
+      spec: specOf(row["spec"]),
+      holes: count(row["holes"]),
+      fromStrokes: count(row["from_strokes"]),
+      fromToPar: score(row["from_to_par"]) ?? 0,
+      toStrokes: score(row["to_strokes"]),
+      toToPar: score(row["to_to_par"]),
+    }));
+}
+
+/** Answers a challenge with the round just played. */
+export async function answerChallenge(server: Server, token: string, id: number, strokes: number, toPar: number, fetcher: Fetch = defaultFetch): Promise<boolean> {
+  const body = await call(server, "teejam_answer", { p_token: token, p_id: id, p_strokes: strokes, p_to_par: toPar }, fetcher);
+  return body !== null && body["ok"] === true;
+}
+
+/** How a finished challenge came out for the signed-in golfer, or null while it is open. Fewer strokes wins. */
+export function outcome(challenge: Challenge): "won" | "lost" | "tied" | null {
+  if (challenge.open || challenge.toStrokes === null) return null;
+  const mine = challenge.sent ? challenge.fromStrokes : challenge.toStrokes;
+  const theirs = challenge.sent ? challenge.toStrokes : challenge.fromStrokes;
+  return mine < theirs ? "won" : mine > theirs ? "lost" : "tied";
+}
+
 /**
  * Which copy to keep when a golfer signs in. `owner` is the tag the progress on this device
  * belongs to, or null when it was made before anyone signed in here.
