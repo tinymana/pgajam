@@ -19,7 +19,13 @@ test.describe("on a phone", () => {
   };
   const shot = async (page: Page, name: string, settle = 500): Promise<void> => {
     await page.waitForTimeout(settle);
-    await page.screenshot({ path: `${SHOTS}/${name}.jpg`, type: "jpeg", quality: 80 });
+    const buffer = await page.screenshot({ path: `${SHOTS}/${name}.jpg`, type: "jpeg", quality: 72 });
+    // On CI the pictures go into the log too, which is how they get looked at.
+    if (process.env["CI"]) {
+      const data = buffer.toString("base64");
+      for (let i = 0, part = 0; i < data.length; i += 3000, part++) console.log(`SHOT|${name}|${part}|${data.slice(i, i + 3000)}`);
+      console.log(`SHOT-END|${name}`);
+    }
   };
 
   test("every screen fits, held sideways", async ({ page }) => {

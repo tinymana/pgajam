@@ -623,8 +623,8 @@
 
 /* The lobby: tall upright panels side by side; the one in focus opens wide. The row is kept well inside the screen's edges. */
 .lobby__row { display: flex; gap: clamp(6px, 0.9vw, 14px); width: min(80vw, 1080px); height: min(56vh, 560px); }
-.lobby__panel { position: relative; flex: 0 0 10%; min-width: 0; padding: 0; overflow: hidden; font: inherit; color: #fff; text-align: left; text-transform: uppercase; background: #0b0a24; border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 14px; cursor: pointer; pointer-events: auto; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55); transition: flex-basis 0.28s ease, flex-grow 0.28s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
-.lobby__panel--on { flex: 1 1 auto; border-color: var(--gold); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 34px rgba(255, 190, 40, 0.45), 0 14px 34px rgba(0, 0, 0, 0.6); }
+.lobby__panel { position: relative; flex: 0 0 10%; min-width: 0; padding: 0; overflow: hidden; font: inherit; color: #fff; text-align: left; text-transform: uppercase; background: #0b0a24; border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 14px; cursor: pointer; pointer-events: auto; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55); transition: flex-grow 0.28s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+.lobby__panel--on { flex: 1 1 10%; border-color: var(--gold); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 34px rgba(255, 190, 40, 0.45), 0 14px 34px rgba(0, 0, 0, 0.6); }
 .lobby__art { position: absolute; inset: 0; background-size: cover; background-position: center; filter: grayscale(1) brightness(0.5); transition: filter 0.28s ease; }
 .lobby__panel--on .lobby__art { filter: none; }
 .lobby__panel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 6, 26, 0) 35%, rgba(8, 6, 26, 0.92) 100%); pointer-events: none; }
@@ -842,3 +842,25 @@
   .locker__back, .locker__act { padding: 10px 16px; }
   .locker__keys { display: none !important; }
 }
+
+/* The skill build on the player card: a point to spend glows; − and + sit either side of the dots. */
+.skills { display: grid; gap: clamp(4px, 0.7vh, 7px); padding: clamp(8px, 1.2vh, 12px) clamp(10px, 1.2vw, 14px); border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 207, 31, 0.22); }
+.skills__head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 2px; }
+.skills__head b { font: 900 italic clamp(12px, 1.3vw, 17px)/1 "Montserrat", system-ui, sans-serif; color: var(--gold); letter-spacing: 0.04em; }
+.skills__head small { font: 700 clamp(7px, 0.7vw, 10px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.1em; color: #b3a9d6; margin-left: auto; }
+.skills__left { font: 800 clamp(8px, 0.85vw, 11px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.1em; padding: 4px 10px; border-radius: 999px; color: #b3a9d6; background: rgba(255, 255, 255, 0.06); }
+.skills__left--on { color: #241300; background: linear-gradient(180deg, #ffe26a, #ffcf1f 55%, #ff9a00); box-shadow: 0 0 14px rgba(255, 190, 0, 0.6); animation: skill-glow 1.4s ease-in-out infinite; }
+@keyframes skill-glow { 50% { box-shadow: 0 0 4px rgba(255, 190, 0, 0.2); } }
+@media (prefers-reduced-motion: reduce) { .skills__left--on { animation: none; } }
+.skills__row { display: grid; grid-template-columns: clamp(90px, 11vw, 150px) auto auto auto 1fr; align-items: center; gap: clamp(4px, 0.6vw, 9px); padding: 2px 6px; border-radius: 8px; }
+.skills__row--on { background: rgba(255, 207, 31, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 207, 31, 0.45); }
+.skills__label { font: 800 clamp(7px, 0.9vw, 12px)/1 "Montserrat", system-ui, sans-serif; color: var(--gold); letter-spacing: 0.04em; }
+.skills__step { all: unset; cursor: pointer; display: grid; place-items: center; width: clamp(20px, 2vw, 26px); height: clamp(20px, 2vw, 26px); border-radius: 50%; font: 900 clamp(12px, 1.2vw, 16px)/1 "Montserrat", system-ui, sans-serif; color: #fff; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25); touch-action: manipulation; }
+.skills__step:disabled { cursor: default; opacity: 0.25; }
+.skills__note { font: 700 clamp(7px, 0.72vw, 10px)/1.2 "Montserrat", system-ui, sans-serif; letter-spacing: 0.08em; color: #d9d2f5; }
+@media (pointer: coarse) { .skills__step { width: 30px; height: 30px; } }
+.form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.form small { width: 100%; font: 700 clamp(7px, 0.7vw, 10px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.12em; color: #b3a9d6; }
+.form__chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); font: 700 clamp(7px, 0.72vw, 10px)/1 "Montserrat", system-ui, sans-serif; letter-spacing: 0.06em; color: #d9d2f5; }
+.form__chip i { width: 8px; height: 8px; border-radius: 2px; }
+.form__chip b { color: #fff; }

@@ -52,6 +52,7 @@ import { SceneView } from "./SceneView";
 import { Store } from "./store";
 import { ClickMeter, SwingTracker, type SwingOutcome, isPerfect, readSwing } from "./swing";
 import { loadVault, saveVault, type VaultEntry } from "./vault";
+import { SKILLS, SKILL_LABELS, MAX_LEVEL, REP_PER_POINT, airSpinScale, buildOf, lieRelief, nextPointAt, pointsLeft, pointsSpent, powerCarry, shapeSwing, shapingScale, skillNote, storedBuild, type Build } from "./skills";
 
 import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
 
@@ -153,7 +154,10 @@ export interface HudState {
   nickname: string;
   /** The edge the golfer's leading strength gives them, as text. Empty for a rookie. */
   buff: string;
+  /** Performance ratings ("form"): what the golfer has shown. They do not change the ball. */
   attributes: Attributes;
+  /** The skill build (skills.ts): spent points, which do change the ball. */
+  skills: { rows: { id: string; label: string; level: number; note: string }[]; left: number; nextAt: number; index: number };
   career: CareerStats;
   /** Earned traits: Touch (sweet spot) and Vision (putting line). */
   touch: TraitLevel;
@@ -350,7 +354,7 @@ export class Game {
   private pinLast: { cm: number | null; counts: boolean } = { cm: null, counts: false };
   private rivalBusy = false;
   private rivalMessage = "";
-  private career: CareerStats = { ...EMPTY_CAREER, holeScores: [] };
+  private career: CareerStats = { ...EMPTY_CAREER, holeScores: [], differentials: [], skills: [...EMPTY_CAREER.skills] };
   private roundNumber = 0;
   private roundRng = Rng.fromString("round");
   private scores: (number | null)[] = [];
@@ -369,6 +373,8 @@ export class Game {
   private lockerTouch: { id: number; x: number; y: number } | null = null;
   private spinX = 0;
   private spinY = 0;
+  /** The skill highlighted on the player card. */
+  private skillIndex = 0;
   private topView = false;
   /** Controls list: hidden unless asked for with H, to keep the screen clear. */
   private help = false;
@@ -566,12 +572,13 @@ export class Game {
     void profile(server, session.token).then((held) => {
       if (this.session !== session || held === null) return;
       const theirs = held.career === null ? null : careerFrom(held.career);
-      if (theirs && theirs.holes > this.career.holes) {
+      // The server's career wins if it has more holes on it, or as many and more skill points spent.
+      if (theirs && (theirs.holes > this.career.holes || (theirs.holes === this.career.holes && pointsSpent(buildOf(theirs.skills)) > pointsSpent(this.build)))) {
         this.career = theirs;
         saveCareer(this.initials, theirs);
         this.applyTouch();
         this.publish();
-      } else if (!theirs || this.career.holes > theirs.holes) this.pushProfile();
+      } else if (!theirs || this.career.holes > theirs.holes || pointsSpent(this.build) > pointsSpent(buildOf(theirs.skills))) this.pushProfile();
     });
   }
 
@@ -673,6 +680,7 @@ export class Game {
     const course = this.course;
     let menu: MenuState;
     const dares = (this.duels ?? []).filter((row) => row.open && !row.sent).length;
+    const skillPoints = pointsLeft(this.build, this.repEarned);
     if (id === "title") {
       // The start screen has nothing to choose: any key or tap goes in.
       menu = { id, title: "", subtitle: "", index: 0, items: [] };
@@ -686,7 +694,13 @@ export class Game {
         items: [
           { label: "PLAY", art: "quick", detail: "QUICK PLAY · COURSE PORTAL · COURSE VAULT", about: "Straight to the first tee, a brand new nine, or a course you kept." },
           { label: "COMPETE", art: "ctp", detail: "MULTIPLAYER · CLOSEST TO THE PIN · LEADERBOARD", about: "Dare a friend, take this week's shot at the pin, and see who is top.", ...(dares > 0 ? { badge: dares } : {}) },
-          { label: "MY CAREER", art: "career", detail: `HANDICAP ${formatIndex(handicapIndex(this.career))} · ${this.career.rounds} ROUNDS`, about: "Your card: stats, strengths, handicap, nickname and photo." },
+          {
+            label: "MY CAREER",
+            art: "career",
+            detail: skillPoints > 0 ? `${skillPoints} SKILL POINT${skillPoints === 1 ? "" : "S"} TO SPEND` : `HANDICAP ${formatIndex(handicapIndex(this.career))} · ${this.career.rounds} ROUNDS`,
+            about: "Your card: spend skill points, see your stats, handicap, nickname and photo.",
+            ...(skillPoints > 0 ? { badge: skillPoints } : {}),
+          },
           { label: "PRO SHOP", art: "locker", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP`, about: "Spend your rep. Clothes, hats, chains, patterns, and this week's drop." },
           { label: "OPTIONS", small: true },
           { label: "EXIT" },
@@ -874,12 +888,14 @@ export class Game {
   }
 
   /** Highlight a menu item without choosing it (the pointer moving over it). */
-  menuPoint(index: number): void {
+  /** Highlight a menu item by pointing at it. True if the highlight moved. */
+  menuPoint(index: number): boolean {
     const menu = this.menu;
-    if (!menu || this.phase !== "menu" || menu.index === index || index < 0 || index >= menu.items.length) return;
+    if (!menu || this.phase !== "menu" || menu.index === index || index < 0 || index >= menu.items.length) return false;
     menu.index = index;
     this.audio.blip();
     this.publish();
+    return true;
   }
 
   /** Choose a menu item (by keyboard on the highlighted one, or by clicking any). */
@@ -1105,7 +1121,7 @@ export class Game {
   lockerTap(index: number): void {
     if (this.phase !== "locker") return;
     const item = this.lockerItems()[index];
-    if (index === this.lockerIndex && item && owns(this.locker.owned, item.id) && this.locker.equipped[item.slot] !== item.id) this.lockerAct();
+    if (index === this.lockerIndex && item && owns(this.locker.owned, item.id) && this.locker.equipped[item.slot] !== (/^pat-\d+$/.test(item.id) ? `${item.id}-top` : item.id)) this.lockerAct();
     else this.lockerSelect(index);
   }
 
@@ -1134,11 +1150,12 @@ export class Game {
       writeRep(this.rep);
       this.sync();
       this.audio.fanfare(1);
-      this.say(this.lockerSlot === "patterns" ? `${item.name.toUpperCase()} UNLOCKED: WEAR IT FROM TOPS, BOTTOMS, GLOVE OR BALL` : `${item.name.toUpperCase()} UNLOCKED`, "good", false);
+      this.say(this.lockerSlot === "patterns" ? `${item.name.toUpperCase()} ON! ALSO IN TOPS, BOTTOMS, HATS, SHOES, GLOVE AND BALL` : `${item.name.toUpperCase()} UNLOCKED`, "good", false);
     } else {
       this.audio.select();
     }
-    this.locker = equip(this.locker, item.id);
+    // A pattern bought (or chosen) on the patterns tab goes on as a shirt, so it shows at once.
+    this.locker = equip(this.locker, /^pat-\d+$/.test(item.id) ? `${item.id}-top` : item.id);
     writeLocker(this.locker);
     this.sync();
     this.applyLook();
@@ -1171,7 +1188,8 @@ export class Game {
     const hours = Math.floor((left % 86_400_000) / 3_600_000);
     const owned = item ? owns(this.locker.owned, item.id) : false;
     const shop = this.lockerSlot === "patterns";
-    const worn = item && !shop ? this.locker.equipped[item.slot] === item.id : false;
+    // On the patterns tab, an owned pattern is worn as a shirt straight from here.
+    const worn = item ? this.locker.equipped[item.slot] === (shop ? `${item.id}-top` : item.id) : false;
     const short = item ? item.price - this.rep : 0;
     return {
       slot: this.lockerSlot,
@@ -1182,7 +1200,7 @@ export class Game {
         name: entry.name,
         price: entry.price,
         owned: owns(this.locker.owned, entry.id),
-        equipped: !shop && this.locker.equipped[entry.slot] === entry.id,
+        equipped: this.locker.equipped[entry.slot] === (shop ? `${entry.id}-top` : entry.id),
         swatch: entry.swatch,
         tile: entry.tile ?? null,
         // The two golfers show their faces on their tiles.
@@ -1192,8 +1210,8 @@ export class Game {
       })),
       index: this.lockerIndex,
       rep: this.rep,
-      action: shop && owned ? "OWNED · WEAR IT FROM TOPS, BOTTOMS, GLOVE OR BALL" : worn ? "WEARING" : owned ? "WEAR IT" : short > 0 ? `NEED ${short.toLocaleString()} MORE REP` : `BUY · ${item?.price.toLocaleString()} REP`,
-      canAct: !worn && !(shop && owned) && (owned || short <= 0),
+      action: shop && worn ? "WEARING AS A SHIRT" : shop && owned ? "WEAR AS A SHIRT" : worn ? "WEARING" : owned ? "WEAR IT" : short > 0 ? `NEED ${short.toLocaleString()} MORE REP` : `BUY · ${item?.price.toLocaleString()} REP`,
+      canAct: !worn && (owned || short <= 0),
       wheel: item?.custom && owned ? this.locker.lineColor : null,
     };
   }
@@ -1631,6 +1649,7 @@ export class Game {
     void pinClaim(server, session.token).then((won) => {
       if (won <= 0 || this.session !== session) return;
       this.rep += won;
+      this.skillPointCheck(this.repEarned, this.repEarned + won);
       this.repEarned += won;
       writeRep(this.rep);
       writeRepEarned(this.repEarned);
@@ -1976,9 +1995,9 @@ export class Game {
     const taps = Math.max(-3, Math.min(3, shot.airSpin + direction));
     if (taps === shot.airSpin) return;
     shot.airSpin = taps;
-    // The Flag Hunter's roll and spin count for more.
-    const grip = this.who.strength === "ballControl" ? BUFF.spin : 1;
-    shot.input = { ...shot.input, landingSpinMil: Math.max(-1000, Math.min(1000, Math.round(((taps * 1000) / 3) * grip))) };
+    // The Flag Hunter's roll and spin count for more, and so does the Ball Control skill.
+    const grip = (this.who.strength === "ballControl" ? BUFF.spin : 1) * airSpinScale(this.build);
+    shot.input = { ...shot.input, landingSpinMil: Math.max(-1500, Math.min(1500, Math.round(((taps * 1000) / 3) * grip))) };
     shot.result = simulateShot(this.terrain, shot.ctx, shot.input);
     this.audio.spinTap(taps);
     this.dirty = true;
@@ -2065,14 +2084,14 @@ export class Game {
       aimCdeg: this.aimCdeg,
       powerMil: 1000,
       pathCdeg: 0,
-      faceCdeg: Math.round(this.spinX * 300),
+      faceCdeg: Math.round(this.spinX * 300 * shapingScale(this.build)),
       strikeMil: 1000,
       shotType: "full",
-      spinBiasMil: Math.round(this.spinY * 1000),
+      spinBiasMil: Math.round(this.spinY * 1000 * shapingScale(this.build)),
     };
     const result = simulateShot(
       this.terrain,
-      { ball: this.ball, pin: this.hole.pin, env: { airDensity: this.env.airDensity, windX: 0, windZ: 0 }, carryBonus: this.carryBonus, seed: 0 },
+      { ball: this.ball, pin: this.hole.pin, env: { airDensity: this.env.airDensity, windX: 0, windZ: 0 }, carryBonus: this.carryBonus, lieReliefMil: lieRelief(this.build), seed: 0 },
       input,
     );
     const landing = result.events.find((e) => e.type === "land" || e.type === "water" || e.type === "ob");
@@ -2108,16 +2127,21 @@ export class Game {
         saveCareer(this.initials, this.career);
       }
     }
+    // The skills shape the swing before the engine sees it (skills.ts): the read-out and the
+    // perfect stamp above are about the swing itself.
+    const build = this.build;
+    const swung = shapeSwing(outcome, build, this.club.putter);
+    const shape = shapingScale(build);
     this.fireInput({
       clubId: this.club.id,
       aimCdeg: this.aimCdeg,
-      powerMil: Math.round(outcome.powerMil * this.powerSpan.span),
-      pathCdeg: outcome.pathCdeg,
+      powerMil: Math.round(swung.powerMil * this.powerSpan.span),
+      pathCdeg: swung.pathCdeg,
       // The chosen impact point leans the face (draw / fade) and sets the spin bias (run / bite).
-      faceCdeg: Math.max(-800, Math.min(800, outcome.faceCdeg + (this.club.putter ? 0 : Math.round(this.spinX * 300)))),
-      strikeMil: outcome.strikeMil,
+      faceCdeg: Math.max(-800, Math.min(800, swung.faceCdeg + (this.club.putter ? 0 : Math.round(this.spinX * 300 * shape)))),
+      strikeMil: swung.strikeMil,
       shotType: this.club.putter ? "putt" : "full",
-      spinBiasMil: this.club.putter ? 0 : Math.round(this.spinY * 1000),
+      spinBiasMil: this.club.putter ? 0 : Math.round(this.spinY * 1000 * shape),
     });
   }
 
@@ -2150,9 +2174,15 @@ export class Game {
     return identity(this.career, touchLevel(this.career.perfects).level, visionLevel(this.career.holes).level);
   }
 
-  /** Extra carry on a full shot, in metres: On Fire, plus The Bomber's edge. */
+  /** Extra carry on a full shot with the club in hand, in metres: On Fire, The Bomber's edge, and the Power skill. */
   private get carryBonus(): number {
-    return (this.fireActive ? momentumCarryBonus(this.momentum) : 0) + (this.who.strength === "power" ? BUFF.powerYards * 0.9144 : 0);
+    const skill = this.club.putter ? 0 : powerCarry(this.build, fullCarry(this.club));
+    return (this.fireActive ? momentumCarryBonus(this.momentum) : 0) + (this.who.strength === "power" ? BUFF.powerYards * 0.9144 : 0) + skill;
+  }
+
+  /** The golfer's skill build. */
+  private get build(): Build {
+    return buildOf(this.career.skills);
   }
 
   /** Sets how forgiving the swing is: the golfer's earned Touch, their leading strength's edge, and On Fire on top. */
@@ -2183,6 +2213,7 @@ export class Game {
     // A contest shot earns nothing by itself (and five a day could otherwise be farmed).
     if (this.pinActive) return;
     this.rep += points;
+    this.skillPointCheck(this.repEarned, this.repEarned + points);
     this.repEarned += points;
     this.holeRep += points;
     writeRep(this.rep);
@@ -2191,6 +2222,45 @@ export class Game {
     this.popupId += 1;
     this.popups.push({ id: this.popupId, text: `+${points} REP`, why, until: this.clock + 1.9 });
     this.dirty = true;
+  }
+
+  /** A skill point comes with every REP_PER_POINT rep earned: say so when one arrives. */
+  private skillPointCheck(before: number, after: number): void {
+    if (Math.floor(after / REP_PER_POINT) <= Math.floor(before / REP_PER_POINT)) return;
+    this.say("SKILL POINT! SPEND IT IN MY CAREER", "good", false);
+    this.audio.fanfare(1);
+  }
+
+  /** Highlight a skill on the player card. */
+  skillSelect(index: number): void {
+    const next = Math.max(0, Math.min(SKILLS.length - 1, index));
+    if (next === this.skillIndex) return;
+    this.skillIndex = next;
+    this.audio.blip();
+    this.publish();
+  }
+
+  /**
+   * Put a point into a skill (+1) or take one back (−1). Points can be moved freely between
+   * skills; how many there are is set by rep earned.
+   */
+  skillAdjust(index: number, delta: 1 | -1): void {
+    const skill = SKILLS[index];
+    if (!skill) return;
+    this.skillIndex = index;
+    const build = this.build;
+    const level = build[skill] + delta;
+    if (level < 1 || level > MAX_LEVEL || (delta > 0 && pointsLeft(build, this.repEarned) <= 0)) {
+      this.audio.blip();
+      this.publish();
+      return;
+    }
+    build[skill] = level;
+    this.career.skills = storedBuild(build);
+    saveCareer(this.initials, this.career);
+    this.pushProfile();
+    this.audio.select();
+    this.publish();
   }
 
   private fireInput(input: ShotInput): void {
@@ -2203,7 +2273,7 @@ export class Game {
     // This shot uses the momentum it was struck with; the swing then moves momentum for the next one.
     if (!club.putter) this.shotMomentum(this.pendingMomentum);
     this.pendingMomentum = false;
-    const ctx: ShotContext = { ball: this.ball, pin: this.hole.pin, env: this.env, carryBonus, seed };
+    const ctx: ShotContext = { ball: this.ball, pin: this.hole.pin, env: this.env, carryBonus, lieReliefMil: lieRelief(this.build), seed };
     const result = simulateShot(this.terrain, ctx, input);
 
     let launchLine: LineKind | null = null;
@@ -2577,6 +2647,10 @@ export class Game {
       case "card":
         if (confirm && !event.repeat) this.afterCard();
         else if (key === "Escape") this.afterCard();
+        else if (key === "ArrowUp" || key === "w") this.skillSelect(this.skillIndex - 1);
+        else if (key === "ArrowDown" || key === "s") this.skillSelect(this.skillIndex + 1);
+        else if (key === "ArrowRight" || key === "d") this.skillAdjust(this.skillIndex, 1);
+        else if (key === "ArrowLeft" || key === "a") this.skillAdjust(this.skillIndex, -1);
         break;
       case "summary":
         if (confirm && !event.repeat) this.openMenu(this.course ? "course" : "lobby");
@@ -3251,6 +3325,12 @@ export class Game {
       nickname: this.who.nickname,
       buff: this.who.buff,
       attributes: attributes(this.career),
+      skills: {
+        rows: SKILLS.map((id) => ({ id, label: SKILL_LABELS[id], level: this.build[id], note: skillNote(id, this.build[id]) })),
+        left: pointsLeft(this.build, this.repEarned),
+        nextAt: nextPointAt(this.repEarned),
+        index: this.skillIndex,
+      },
       career: { ...this.career },
       touch: touchLevel(this.career.perfects),
       vision: visionLevel(this.career.holes),

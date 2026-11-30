@@ -35,6 +35,8 @@ export interface CareerStats {
   holeScores: number[]; // score to par per hole, most recent last
   /** One number per finished round, most recent last, at most twenty: see roundDifferential. */
   differentials: number[];
+  /** The golfer's skill build, one level per skill in skills.ts's SKILLS order (read it with buildOf). */
+  skills: number[];
 }
 
 export const EMPTY_CAREER: CareerStats = {
@@ -62,6 +64,7 @@ export const EMPTY_CAREER: CareerStats = {
   perfects: 0,
   holeScores: [],
   differentials: [],
+  skills: [1, 1, 1, 1, 1, 1],
 };
 
 // --- Handicap index ----------------------------------------------------------------
@@ -220,7 +223,7 @@ const KEY = "arcade-golf-career-v1";
 
 /** A career from whatever was stored (on the device or the server): anything missing starts at nothing. */
 export function careerFrom(stored: unknown): CareerStats {
-  const career: CareerStats = { ...EMPTY_CAREER, holeScores: [], differentials: [] };
+  const career: CareerStats = { ...EMPTY_CAREER, holeScores: [], differentials: [], skills: [...EMPTY_CAREER.skills] };
   if (typeof stored !== "object" || stored === null) return career;
   const given = stored as Record<string, unknown>;
   // Only fields a career has, and only of the kind it has them, are taken.
@@ -239,7 +242,7 @@ export function loadCareer(initials: string): CareerStats {
   } catch {
     // Storage can be unavailable; the career is then per-session.
   }
-  return { ...EMPTY_CAREER, holeScores: [], differentials: [] };
+  return { ...EMPTY_CAREER, holeScores: [], differentials: [], skills: [...EMPTY_CAREER.skills] };
 }
 
 export function saveCareer(initials: string, career: CareerStats): void {

@@ -87,6 +87,19 @@ describe("bounce and roll", () => {
     }
   });
 
+  it("lie relief (the Recovery skill) takes back part of a bad lie's loss, and none from a good lie", () => {
+    const clean = simulateShot(fairway, ctx(), full("7i")).stats.carry;
+    for (const [terrain, seed] of [[rough, 3], [sand, 11]] as const) {
+      const none = simulateShot(terrain, ctx({ seed }), full("7i")).stats.carry;
+      const zero = simulateShot(terrain, ctx({ seed, lieReliefMil: 0 }), full("7i")).stats.carry;
+      const some = simulateShot(terrain, ctx({ seed, lieReliefMil: 400 }), full("7i")).stats.carry;
+      expect(zero).toBe(none);
+      expect(some).toBeGreaterThan(none);
+      expect(some).toBeLessThan(clean);
+    }
+    expect(simulateShot(fairway, ctx({ lieReliefMil: 400 }), full("7i")).stats.carry).toBe(clean);
+  });
+
   it("every shot comes to rest in finite time with finite numbers", () => {
     const terrain = demoCourse();
     const rng = Rng.fromString("rest");

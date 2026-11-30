@@ -29,15 +29,15 @@ export interface ShotInput {
   readonly strikeMil: number;
   readonly shotType: ShotType;
   /**
-   * Optional: where on the ball it is struck, −1000 to 1000. Positive strikes
+   * Optional: where on the ball it is struck, −1500 to 1500 (beyond ±1000 only with the Ball Control skill). Positive strikes
    * low on the ball for more backspin and a higher flight that bites;
    * negative strikes higher for less spin and a lower flight that runs.
    * Absent or 0 is a neutral strike.
    */
   readonly spinBiasMil?: number;
   /**
-   * Optional: spin applied by the player while the ball is in the air, −1000
-   * to 1000. It changes nothing about the flight; it takes effect at the first
+   * Optional: spin applied by the player while the ball is in the air, −1500
+   * to 1500 (beyond ±1000 only with the Ball Control skill). It changes nothing about the flight; it takes effect at the first
    * landing. Negative releases the ball forward so it rolls out; positive
    * makes it check and, with enough backspin on the ball, spin back.
    */

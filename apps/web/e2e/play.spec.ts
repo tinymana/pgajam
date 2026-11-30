@@ -357,6 +357,61 @@ test("patterns printed on a cap and shoes", async ({ page, browserName }) => {
   await shot(page, "03k-locker-printed-shoes", 3000);
 });
 
+test("spending skill points on the player card", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Runs once, in Chromium");
+  test.setTimeout(240_000);
+  mkdirSync(SHOTS, { recursive: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/?detail=low&accounts=off");
+  await waitPhase(page, ["title", "error"]);
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["initials"]);
+  await page.keyboard.type("SKL");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["card"]);
+  let skills = (await state(page)).skills;
+  expect(skills.left).toBe(3);
+  expect(skills.rows.map((row) => row.level)).toEqual([1, 1, 1, 1, 1, 1]);
+  await shot(page, "03s-skills-new", 800);
+  // Two on Power, one on Recovery; a fourth has nothing to spend, and taking one back frees it.
+  await page.keyboard.press("d");
+  await page.keyboard.press("d");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("s");
+  await page.keyboard.press("d");
+  await page.keyboard.press("d");
+  skills = (await state(page)).skills;
+  expect(skills.left).toBe(0);
+  expect(skills.rows.map((row) => row.level)).toEqual([3, 1, 1, 2, 1, 1]);
+  await shot(page, "03t-skills-spent", 500);
+  await page.keyboard.press("a");
+  expect((await state(page)).skills.left).toBe(1);
+  await page.keyboard.press("d");
+  // Kept with the career between visits.
+  await page.reload();
+  await waitPhase(page, ["title", "error"]);
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["initials"]);
+  await page.keyboard.type("SKL");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["card"]);
+  expect((await state(page)).skills.rows.map((row) => row.level)).toEqual([3, 1, 1, 2, 1, 1]);
+
+  // In the clubhouse the mouse picks a panel and stays on it, however the panels open around it.
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
+  const panel = (await page.locator(".lobby__panel", { hasText: "PRO SHOP" }).first().boundingBox())!;
+  await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height / 2, { steps: 4 });
+  await page.waitForTimeout(700);
+  expect((await state(page)).menu?.index).toBe(3);
+  const seen = new Set<number>();
+  for (let i = 0; i < 12; i++) {
+    await page.mouse.move(panel.x + panel.width / 2 + (i % 2), panel.y + panel.height / 2);
+    await page.waitForTimeout(60);
+    seen.add((await state(page)).menu?.index ?? -1);
+  }
+  expect([...seen]).toEqual([3]);
+});
+
 test("playing as her", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Runs once, in Chromium");
   test.setTimeout(600_000);

@@ -37,9 +37,10 @@ export function computeLaunch(
   let mishit = tuning.impact.mishitSpeedLoss * miss * miss * mods.mishitScale;
   if (mishit > 0.9) mishit = 0.9;
   const speed = club.ballSpeed * power * (1 - mishit) * tuning.impact.arcadeBallSpeedScale * mods.speedFactor;
+  // Up to 1.5 either way: a full strike point (1) with the Ball Control skill's extra on top.
   let bias = (input.spinBiasMil ?? 0) / 1000;
-  if (bias > 1) bias = 1;
-  else if (bias < -1) bias = -1;
+  if (bias > 1.5) bias = 1.5;
+  else if (bias < -1.5) bias = -1.5;
   const spinRate = club.spin * power * mods.spinFactor * (1 + tuning.impact.spinBiasSpin * bias);
   const launchAngle = club.launchAngle * (1 + tuning.impact.spinBiasLaunch * bias);
 

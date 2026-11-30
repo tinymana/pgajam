@@ -56,7 +56,7 @@ interface TraitRow {
   note: string;
 }
 
-function Dots({ attributes, traits = [] }: { attributes: Attributes; traits?: TraitRow[] }) {
+function Dots({ attributes, traits = [] }: { attributes?: Attributes; traits?: TraitRow[] }) {
   return (
     <div className="dots">
       {traits.map((trait) => (
@@ -70,7 +70,7 @@ function Dots({ attributes, traits = [] }: { attributes: Attributes; traits?: Tr
           <span className="dots__note">{trait.note}</span>
         </div>
       ))}
-      {DOT_ROWS.map(({ key, label, color }) => (
+      {attributes && DOT_ROWS.map(({ key, label, color }) => (
         <div className="dots__row" key={key}>
           <span className="dots__label">{label}</span>
           <span className="dots__track" aria-label={`${label} ${attributes[key]} of 10`}>
@@ -79,6 +79,79 @@ function Dots({ attributes, traits = [] }: { attributes: Attributes; traits?: Tr
             ))}
           </span>
         </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The skill build on the player card: six skills from 1 to 10, points to spend, and what each
+ * level gives. W/S pick a skill and A/D take a point off or put one on; the − and + buttons do the
+ * same by touch.
+ */
+function Skills({ hud, game }: { hud: HudState; game: Game }) {
+  const s = hud.skills;
+  return (
+    <div className="skills">
+      <div className="skills__head">
+        <b>SKILLS</b>
+        <span className={s.left > 0 ? "skills__left skills__left--on" : "skills__left"}>
+          {s.left} POINT{s.left === 1 ? "" : "S"} TO SPEND
+        </span>
+        <small>NEXT POINT AT {s.nextAt.toLocaleString()} REP EARNED</small>
+      </div>
+      {s.rows.map((row, i) => {
+        const color = DOT_ROWS.find((d) => d.key === row.id)?.color ?? "#fff";
+        return (
+          <div className={i === s.index ? "skills__row skills__row--on" : "skills__row"} key={row.id}>
+            <span className="skills__label">{row.label}</span>
+            <button
+              type="button"
+              className="skills__step"
+              aria-label={`Take a point off ${row.label}`}
+              disabled={row.level <= 1}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                game.skillAdjust(i, -1);
+              }}
+            >
+              −
+            </button>
+            <span className="dots__track" aria-label={`${row.label} ${row.level} of 10`}>
+              {Array.from({ length: 10 }, (_, k) => (
+                <i key={k} className={k < row.level ? "dot dot--on" : "dot"} style={k < row.level ? { background: color } : undefined} />
+              ))}
+            </span>
+            <button
+              type="button"
+              className="skills__step"
+              aria-label={`Put a point on ${row.label}`}
+              disabled={row.level >= 10 || s.left <= 0}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                game.skillAdjust(i, 1);
+              }}
+            >
+              +
+            </button>
+            <span className="skills__note">{row.note}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The ratings worked out from how the golfer has played. They name the golfer; they do not change the ball. */
+function Form({ attributes }: { attributes: Attributes }) {
+  return (
+    <div className="form">
+      <small>FORM · FROM HOW YOU PLAY</small>
+      {DOT_ROWS.map(({ key, label, color }) => (
+        <span className="form__chip" key={key}>
+          <i style={{ background: color }} />
+          {label} <b>{attributes[key]}</b>
+        </span>
       ))}
     </div>
   );
@@ -157,17 +230,38 @@ const PANEL_ART: Record<string, string> = { quick: lobbyQuick, mystery: lobbyMys
 const PANEL_MAX = 7;
 
 /**
+ * Mouse hover picks a menu item, but only when the mouse itself moves. When the menu reflows under
+ * a still pointer (a panel opening wider, a long menu scrolling) the browser reports the pointer
+ * over a different item; treating that as a choice made the menus flicker between items.
+ */
+const hoverGate = { x: -1, y: -1 };
+function hoverPoint(event: React.PointerEvent, game: Game, index: number): void {
+  if (event.pointerType !== "mouse") return;
+  if (Math.hypot(event.clientX - hoverGate.x, event.clientY - hoverGate.y) < 4) return;
+  hoverGate.x = event.clientX;
+  hoverGate.y = event.clientY;
+  game.menuPoint(index);
+}
+
+/**
  * A panel menu (the lobby, the Course Portal, the Course Vault): tall panels standing side by
  * side, each a picture of where it leads. The one in focus opens wide and says what it is; the
  * rest stand narrow with their names running up them. The last menu item (BACK) is a small
  * button underneath.
  */
 function PanelMenu({ hud, game }: { hud: HudState; game: Game }) {
+  const windowStart = useRef<{ id: string; first: number }>({ id: "", first: 0 });
   const menu = hud.menu;
   if (!menu) return null;
   const back = menu.items.length - 1;
-  // A long menu shows a window of panels that keeps the focus in view.
-  const first = Math.max(0, Math.min(back - PANEL_MAX, Math.min(menu.index, back - 1) - Math.floor(PANEL_MAX / 2)));
+  // A long menu shows a window of panels that keeps the focus in view. The window only moves when
+  // the focus would leave it, so pointing at a panel never slides another one under the mouse.
+  const focus = Math.min(menu.index, back - 1);
+  let first = windowStart.current.id === menu.id ? windowStart.current.first : focus - Math.floor(PANEL_MAX / 2);
+  if (focus < first) first = focus;
+  else if (focus >= first + PANEL_MAX) first = focus - PANEL_MAX + 1;
+  first = Math.max(0, Math.min(Math.max(0, back - PANEL_MAX), first));
+  windowStart.current = { id: menu.id, first };
   const all = menu.items.slice(0, back).map((item, i) => ({ item, i }));
   const shown = all.filter(({ item }) => !item.small).slice(first, first + PANEL_MAX);
   const small = all.filter(({ item }) => item.small);
@@ -182,7 +276,7 @@ function PanelMenu({ hud, game }: { hud: HudState; game: Game }) {
             key={`${item.label}-${i}`}
             type="button"
             className={`lobby__panel${menu.index === i ? " lobby__panel--on" : ""}`}
-            onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(i)}
+            onPointerMove={(event) => hoverPoint(event, game, i)}
             onPointerDown={() => game.menuActivate(i)}
           >
             <span className="lobby__art" style={{ backgroundImage: `url(${PANEL_ART[item.art ?? ""] ?? lobbyMystery})` }} />
@@ -199,11 +293,11 @@ function PanelMenu({ hud, game }: { hud: HudState; game: Game }) {
         {first + PANEL_MAX < back && <span className="lobby__more">▶</span>}
       </div>
       <div className="lobby__foot">
-        <button type="button" className={`lobby__back${menu.index === back ? " lobby__back--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(back)} onPointerDown={() => game.menuActivate(back)}>
+        <button type="button" className={`lobby__back${menu.index === back ? " lobby__back--on" : ""}`} onPointerMove={(event) => hoverPoint(event, game, back)} onPointerDown={() => game.menuActivate(back)}>
           ◀ {menu.items[back]?.label}
         </button>
         {small.map(({ item, i }) => (
-          <button key={item.label} type="button" className={`lobby__back${menu.index === i ? " lobby__back--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(i)} onPointerDown={() => game.menuActivate(i)}>
+          <button key={item.label} type="button" className={`lobby__back${menu.index === i ? " lobby__back--on" : ""}`} onPointerMove={(event) => hoverPoint(event, game, i)} onPointerDown={() => game.menuActivate(i)}>
             ⚙ {item.label}
           </button>
         ))}
@@ -228,7 +322,7 @@ function CardMenu({ hud, game }: { hud: HudState; game: Game }) {
       <div className="menu__subtitle">{menu.subtitle}</div>
       <div className="board__panel">
         {lead && (
-          <button type="button" className={`board__lead${menu.index === 0 ? " board__lead--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(0)} onPointerDown={() => game.menuActivate(0)}>
+          <button type="button" className={`board__lead${menu.index === 0 ? " board__lead--on" : ""}`} onPointerMove={(event) => hoverPoint(event, game, 0)} onPointerDown={() => game.menuActivate(0)}>
             <span className="board__leadname">{lead.label} ▶</span>
             {lead.detail && <span className="board__leadnote">{lead.detail}</span>}
           </button>
@@ -241,7 +335,7 @@ function CardMenu({ hud, game }: { hud: HudState; game: Game }) {
               key={`${item.label}-${i}`}
               type="button"
               className={`board__row board__row--card${rank && n < 3 ? ` board__row--${n + 1}` : ""}${item.who === hud.account ? " board__row--you" : ""}${menu.index === i ? " board__row--on" : ""}`}
-              onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(i)}
+              onPointerMove={(event) => hoverPoint(event, game, i)}
               onPointerDown={() => game.menuActivate(i)}
             >
               {rank ? <span className="board__rank">{item.chip}</span> : <span className={`board__chip board__chip--${item.tone ?? "plain"}`}>{item.chip}</span>}
@@ -256,7 +350,7 @@ function CardMenu({ hud, game }: { hud: HudState; game: Game }) {
           );
         })}
       </div>
-      <button type="button" className={`lobby__back board__back${menu.index === back ? " lobby__back--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(back)} onPointerDown={() => game.menuActivate(back)}>
+      <button type="button" className={`lobby__back board__back${menu.index === back ? " lobby__back--on" : ""}`} onPointerMove={(event) => hoverPoint(event, game, back)} onPointerDown={() => game.menuActivate(back)}>
         ◀ BACK
       </button>
       <div className="smallprint">W / S TO MOVE · ENTER TO CHOOSE · ESC TO GO BACK</div>
@@ -550,13 +644,14 @@ function Card({ hud, game }: { hud: HudState; game: Game }) {
             <b>{hud.handicap}</b>
             {hud.handicap === "—" && <i>PLAY {Math.max(1, 3 - c.rounds)} MORE ROUND{3 - c.rounds === 1 ? "" : "S"} TO GET ONE</i>}
           </div>
+          <Skills hud={hud} game={game} />
           <Dots
-            attributes={hud.attributes}
             traits={[
               { label: "TOUCH", level: hud.touch.level, max: hud.touch.max, color: "#ffffff", note: hud.touch.next === null ? "MAXED OUT" : `${hud.touch.have} / ${hud.touch.next} PERFECT SWINGS` },
               { label: "VISION", level: hud.vision.level, max: hud.vision.max, color: "#ffcf1f", note: hud.vision.next === null ? "MAXED OUT" : `${hud.vision.have} / ${hud.vision.next} HOLES PLAYED` },
             ]}
           />
+          <Form attributes={hud.attributes} />
           <div className="career__stats">
             {stats.map(([label, value]) => (
               <div key={label} className="career__stat">
@@ -607,7 +702,7 @@ function BoardScreen({ hud, game }: { hud: HudState; game: Game }) {
         </button>
         {rows.length === 0 && <div className="board__empty">{!leaders ? "NO SERVER HERE" : leaders.offline ? "CAN'T REACH THE SERVER" : leaders.rows === null ? "LOADING" : "NOBODY YET · BE THE FIRST"}</div>}
         {rows.map((row, n) => (
-          <div key={row.tag} className={`board__row${n < 3 ? ` board__row--${n + 1}` : ""}${row.tag === hud.account ? " board__row--you" : ""}${menu.index === n + 1 ? " board__row--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(n + 1)}>
+          <div key={row.tag} className={`board__row${n < 3 ? ` board__row--${n + 1}` : ""}${row.tag === hud.account ? " board__row--you" : ""}${menu.index === n + 1 ? " board__row--on" : ""}`} onPointerMove={(event) => hoverPoint(event, game, n + 1)}>
             <span className="board__rank">{n + 1}</span>
             <Avatar tag={row.tag} photo={row.photo} />
             <span className="board__tag">
@@ -619,7 +714,7 @@ function BoardScreen({ hud, game }: { hud: HudState; game: Game }) {
           </div>
         ))}
       </div>
-      <button type="button" className={`lobby__back board__back${menu.index === back ? " lobby__back--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(back)} onPointerDown={() => game.menuActivate(back)}>
+      <button type="button" className={`lobby__back board__back${menu.index === back ? " lobby__back--on" : ""}`} onPointerMove={(event) => hoverPoint(event, game, back)} onPointerDown={() => game.menuActivate(back)}>
         ◀ BACK
       </button>
       <div className="smallprint">W / S TO MOVE · ENTER ON THE TOP ROW SWITCHES WEEK AND ALL TIME · ESC TO GO BACK</div>

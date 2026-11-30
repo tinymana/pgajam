@@ -233,3 +233,19 @@ Every round and every contest shot starts with no heat and no cold spell. This r
 - One rig serves both: it swaps joint rest positions, mesh and skin when the choice changes. Worn models are re-attached at her joints. The clothes painter uses her own region map.
 - The choice is a free wardrobe slot, GOLFER (HIM / HER), saved with the rest of the locker (and so with the account).
 - **Open:** worn models (hats, chains, shoes) were fitted on him; they may sit a little off on her. The golf skirt model he also sent is not used yet.
+
+## D-43 — Skill points that change the ball (30 Nov 2026)
+
+**Decided by:** creative director. He asked for skills that "should affect play", with everyone starting on 1 in each and 3 to spend, then chose from options: skills change the ball (not only the controls), a point every 1,500 rep earned, builds count in every mode, and the performance dots kept as "form".
+
+This deliberately departs from the brief's line that attributes "describe demonstrated player ability rather than automatically modifying gameplay physics". The brief's other line, that new players must be able to beat experienced ones on execution, is why the effects stay modest.
+
+- **Effects** live in `apps/web/src/game/skills.ts` as fixed numbers (`AT_TEN`), rising evenly from nothing at level 1 to the full amount at 10. The card prints them, so no effect is hidden.
+- **Where they act.** Accuracy, Putting and Consistency scale the swing's errors before the engine sees the shot. Power adds to `carryBonus`, the same lever On Fire uses. Ball Control scales the shaping and spin inputs. Recovery is a new optional engine input, `ShotContext.lieReliefMil`.
+- **Engine changes:** `lieReliefMil`, which takes back part of a bad lie's speed, spin and mis-hit penalty, and spin-bias and in-air spin limits raised from ±1000 to ±1500 so Ball Control's extra isn't clipped at full taps. Inputs inside the old limits behave exactly as before, so the golden hashes are unchanged.
+- **Determinism** holds: a skill build is an input like any other, and the same inputs give the same shot.
+- **Storage.** The build is stored on the career (`skills`, so it syncs with the account). Points available = 3 + floor(career rep / 1,500) − points spent. Points can be moved freely.
+- **Open:**
+  - Whether respecs should cost something.
+  - Whether competitive modes should later level everyone (as D-28 also asks for Touch).
+  - The 1,500-rep pace has not been play-tested; every skill maxed is about 76,500 rep.

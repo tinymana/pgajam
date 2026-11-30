@@ -22,10 +22,16 @@ export interface ShotContext {
   readonly pin: Point2;
   readonly env: Environment;
   /**
-   * Explicit, HUD-visible extra carry in metres (the On Fire bonus). This is
-   * the only way presentation-layer state can influence a shot.
+   * Explicit, HUD-visible extra carry in metres (On Fire, and the Power skill). This and
+   * lieReliefMil are the only ways presentation-layer state can influence a shot.
    */
   readonly carryBonus: number;
+  /**
+   * Optional, 0–1000: how much of a bad lie's penalty the golfer's Recovery skill takes away
+   * (ball speed and spin lost, and the extra cost of a mis-hit). Absent or 0 is the full penalty.
+   * Like carryBonus, it is shown to the player (on their card) and is part of the shot's inputs.
+   */
+  readonly lieReliefMil?: number;
   /** Seed for the bounded randomness of a bad lie. */
   readonly seed: number;
 }
@@ -198,14 +204,19 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
     return Math.sqrt(dx * dx + dz * dz);
   };
 
+  // Up to 1.5 either way: three taps (1) with the Ball Control skill's extra on top.
   let landingSpin = (input.landingSpinMil ?? 0) / 1000;
-  if (landingSpin > 1) landingSpin = 1;
-  else if (landingSpin < -1) landingSpin = -1;
+  if (landingSpin > 1.5) landingSpin = 1.5;
+  else if (landingSpin < -1.5) landingSpin = -1.5;
 
   // --- Impact -------------------------------------------------------------
   const lie = tuning.surfaces[startSurface]!;
   const lieRng = new Rng(ctx.seed, 0x11e);
-  const lieSpeed = lie.lieSpeedMin + (lie.lieSpeedMax - lie.lieSpeedMin) * lieRng.next();
+  const relief = ctx.lieReliefMil === undefined || ctx.lieReliefMil <= 0 ? 0 : ctx.lieReliefMil >= 1000 ? 1 : ctx.lieReliefMil / 1000;
+  const rawLieSpeed = lie.lieSpeedMin + (lie.lieSpeedMax - lie.lieSpeedMin) * lieRng.next();
+  const lieSpeed = relief === 0 ? rawLieSpeed : rawLieSpeed + (1 - rawLieSpeed) * relief;
+  const lieSpin = relief === 0 ? lie.lieSpin : lie.lieSpin + (1 - lie.lieSpin) * relief;
+  const lieMishit = relief === 0 ? lie.lieMishit : lie.lieMishit + (1 - lie.lieMishit) * relief;
   event("launch");
 
   if (club.putter) {
@@ -221,7 +232,7 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
     out.push(0, px, py, pz);
   } else {
     const bonus = ctx.carryBonus > 0 ? carryBonusFactor(club, ctx.carryBonus, tuning) : 1;
-    const mods: ImpactModifiers = { speedFactor: lieSpeed * bonus, spinFactor: lie.lieSpin, mishitScale: lie.lieMishit };
+    const mods: ImpactModifiers = { speedFactor: lieSpeed * bonus, spinFactor: lieSpin, mishitScale: lieMishit };
     let launch = computeLaunch(input, club, { x: px, y: py + 0.02, z: pz }, tuning, mods);
 
     // --- Flight and bounces -------------------------------------------------
