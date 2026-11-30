@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Start screen and clubhouse (D-40).** The start screen is the new title art alone ("press start to enter" is painted in; any key or tap goes in). Everything else lives in one hub, the **Clubhouse**: PLAY (Quick Play, Course Portal, Course Vault), COMPETE (Multiplayer, Closest to the Pin, Leaderboard), MY CAREER and PRO SHOP as panels, with OPTIONS as a small button underneath. Dares waiting show as a badge on Compete and on Multiplayer. Going back returns to the panel you came from.
+
 - **Menus restyled.** Course Portal and Course Vault are picture panels like the lobby (one picture per kind of country; a long vault slides along). Multiplayer and Closest to the Pin are card screens like the leaderboard: a big gold button for the thing to do, then rows with each golfer's picture, DARE / WAITING / WON / LOST tags and ranks. The title screen is unchanged: its buttons are painted into the title art.
 
 - **Pause and quit.** Escape between shots (or tapping the hint at the bottom of the screen) pauses: back to the shot, or quit to the lobby. A round quit is not recorded; a dare stays open; a counted contest try is a miss.

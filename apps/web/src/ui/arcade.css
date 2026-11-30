@@ -738,3 +738,13 @@
 .board__row--card .board__tag { white-space: nowrap; }
 @media (max-width: 720px) { .board__row--card .board__strokes { display: none; } }
 .board__row--card .board__strokes { min-width: 0; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
+
+/* The start screen is one big button: the art, with "press start" painted into it. */
+.title--start { padding: 0; border: 0; cursor: pointer; pointer-events: auto; }
+/* Under the panels: back on the left, the small items (options) on the right. */
+.lobby__foot { display: flex; justify-content: space-between; width: min(80vw, 1080px); }
+.lobby__foot .lobby__back { margin-left: 0; align-self: auto; }
+.lobby__badge { position: absolute; z-index: 2; top: 8px; right: 8px; display: grid; place-items: center; min-width: 1.9em; height: 1.9em; padding: 0 0.4em; font-size: clamp(10px, 1.2vw, 16px); font-weight: 900; color: #fff; background: #e5283c; border: 2px solid #fff; border-radius: 999px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6); text-shadow: none; animation: badge-pulse 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .lobby__badge { animation: none; } }
+@media (max-aspect-ratio: 1/1) { .lobby__foot { width: 88vw; } }
+.title__press--start { left: 24.3%; width: 51.4%; top: 78.2%; height: 10.4%; }

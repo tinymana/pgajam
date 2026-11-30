@@ -58,9 +58,13 @@ import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patte
 import { touchLevel, touchMeterSpeed, touchSweet, visionLevel, visionShare, type TraitLevel } from "./traits";
 export type Phase = "loading" | "title" | "initials" | "pin" | "rival" | "card" | "menu" | "pinDone" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
 
-export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause";
+export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete";
 export interface MenuItem {
   label: string;
+  /** On a panel menu: drawn as a small button under the panels instead of a panel (options). */
+  small?: boolean;
+  /** A count to flag on the item (dares waiting). */
+  badge?: number;
   /** The picture for a panel menu, by name (see the panel art in Overlay). */
   art?: string;
   /** On the card menus (multiplayer, closest to the pin): whose row it is, for their picture. */
@@ -655,21 +659,49 @@ export class Game {
     this.menuOpenedAt = this.clock;
     const course = this.course;
     let menu: MenuState;
+    const dares = (this.duels ?? []).filter((row) => row.open && !row.sent).length;
     if (id === "title") {
-      menu = { id, title: "", subtitle: "", index: 0, items: ["ARCADE PLAY", "MULTIPLAYER", "MY CAREER", "COURSE VAULT", "OPTIONS"].map((label) => ({ label })) };
+      // The start screen has nothing to choose: any key or tap goes in.
+      menu = { id, title: "", subtitle: "", index: 0, items: [] };
     } else if (id === "lobby") {
+      // The clubhouse: everything in the game is reached from here.
       menu = {
         id,
-        title: "ARCADE PLAY",
+        title: "CLUBHOUSE",
         subtitle: `${this.initials} · ${this.who.nickname}`,
-        index: 0,
+        index: at,
+        items: [
+          { label: "PLAY", art: "quick", detail: "QUICK PLAY · COURSE PORTAL · COURSE VAULT", about: "Straight to the first tee, a brand new nine, or a course you kept." },
+          { label: "COMPETE", art: "ctp", detail: "MULTIPLAYER · CLOSEST TO THE PIN · LEADERBOARD", about: "Dare a friend, take this week's shot at the pin, and see who is top.", ...(dares > 0 ? { badge: dares } : {}) },
+          { label: "MY CAREER", art: "career", detail: `HANDICAP ${formatIndex(handicapIndex(this.career))} · ${this.career.rounds} ROUNDS`, about: "Your card: stats, strengths, handicap, nickname and photo." },
+          { label: "PRO SHOP", art: "locker", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP`, about: "Spend your rep. Clothes, hats, chains, patterns, and this week's drop." },
+          { label: "OPTIONS", small: true },
+          { label: "EXIT" },
+        ],
+      };
+    } else if (id === "play") {
+      menu = {
+        id,
+        title: "PLAY",
+        subtitle: "PICK YOUR COURSE",
+        index: at,
         items: [
           { label: "QUICK PLAY", art: "quick", detail: "MANA SPRINGS · 3 HOLES", about: "Straight to the first tee. Three holes, a few minutes, bragging rights." },
           { label: "COURSE PORTAL", art: "mystery", detail: "GENERATE A BRAND NEW NINE", about: "A nine nobody has played before, built while you watch. Pick the country or let fate decide." },
           { label: "COURSE VAULT", art: "vault", detail: `${this.vault.length} SAVED`, about: "The courses you kept. Go back and settle the score." },
-          { label: "PRO SHOP", art: "locker", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP`, about: "Spend your rep. Clothes, hats, chains, patterns, and this week's drop." },
-          { label: "LEADERBOARD", art: "board", detail: this.server ? "QUICK PLAY · THIS WEEK AND ALL TIME" : "NOT AVAILABLE HERE", about: "Who is top on Mana Springs. Sign in with your initials and PIN and every round you finish counts." },
+          { label: "BACK" },
+        ],
+      };
+    } else if (id === "compete") {
+      menu = {
+        id,
+        title: "COMPETE",
+        subtitle: this.session ? `SIGNED IN AS ${this.session.tag}` : this.server ? "SIGN IN WITH A PIN TO COUNT" : "NOT AVAILABLE HERE",
+        index: at,
+        items: [
+          { label: "MULTIPLAYER", art: "duel", detail: dares > 0 ? `${dares} ${dares === 1 ? "DARE" : "DARES"} WAITING` : "DARE A FRIEND TO BEAT YOUR ROUND", about: "Send a round to a friend. They play the same course in their own time. Fewest strokes wins.", ...(dares > 0 ? { badge: dares } : {}) },
           { label: "CLOSEST TO THE PIN", art: "ctp", detail: `THIS WEEK · ${weeklyPin().yards} YDS · WINNER GETS ${PIN_PRIZE.toLocaleString()} REP`, about: "One approach shot, the same for everyone, five tries a day. Nearest ball of the week takes the rep." },
+          { label: "LEADERBOARD", art: "board", detail: this.server ? "QUICK PLAY · THIS WEEK AND ALL TIME" : "NOT AVAILABLE HERE", about: "Who is top on Mana Springs. Every round you finish signed in counts." },
           { label: "BACK" },
         ],
       };
@@ -840,21 +872,17 @@ export class Game {
   menuActivate(index?: number): void {
     const menu = this.menu;
     if (!menu || (this.phase !== "menu" && this.phase !== "title")) return;
-    if (this.phase === "title" && !this.titleAwake) return this.wakeTitle();
+    if (this.phase === "title") return this.start();
     const i = index ?? menu.index;
     menu.index = i;
     const last = i === menu.items.length - 1;
     this.audio.select();
     switch (menu.id) {
       case "title":
-        if (i === 0) this.needInitials("lobby");
-        else if (i === 1) this.needInitials("duels");
-        else if (i === 2) this.needInitials("card");
-        else if (i === 3) this.needInitials("vault");
-        else this.openMenu("options");
-        break;
+        this.start();
+        return;
       case "options":
-        if (last) this.openMenu("title");
+        if (last) this.openMenu("lobby", 4);
         else {
           const channel = (["music", "effects", "announcer"] as const)[i];
           const chosen = menu.items[i]?.label;
@@ -876,50 +904,61 @@ export class Game {
         }
         break;
       case "lobby":
+        if (i === 0) this.openMenu("play");
+        else if (i === 1) this.openMenu("compete");
+        else if (i === 2) this.toCard();
+        else if (i === 3) this.openLocker();
+        else if (i === 4) this.openMenu("options");
+        else this.openMenu("title");
+        break;
+      case "play":
         if (i === 0) this.startDemoRound();
         else if (i === 1) this.openMenu("biome");
         else if (i === 2) this.openMenu("vault");
-        else if (i === 3) this.openLocker();
-        else if (i === 4) {
+        else this.openMenu("lobby");
+        break;
+      case "compete":
+        if (i === 0) this.openDuels();
+        else if (i === 1) this.openPin();
+        else if (i === 2) {
           this.showBoard(QUICK_PLAY_BOARD, "MANA SPRINGS", true);
           this.openMenu("board");
-        } else if (i === 5) this.openPin();
-        else this.openMenu("title");
+        } else this.openMenu("lobby", 1);
         break;
       case "pause":
         if (i === 0) this.resumeShot();
         else this.quitRound();
         break;
       case "pin":
-        if (last) this.openMenu("lobby");
+        if (last) this.menuBack();
         else if (i === 0) this.takePinShot();
         break;
       case "board":
-        if (last) this.openMenu("lobby");
+        if (last) this.menuBack();
         else if (i === 0 && this.leaders) {
           this.showBoard(this.leaders.course, this.leaders.name, !this.leaders.week);
           this.openMenu("board");
         }
         break;
       case "biome":
-        if (last) this.openMenu("lobby");
+        if (last) this.menuBack();
         else this.beginGeneration(newSeed(), ([undefined, "parkland", "links", "desert"] as const)[i]);
         break;
       case "duels": {
         const row = (this.duels ?? [])[i - 1];
-        if (last) this.openMenu("title");
+        if (last) this.menuBack();
         else if (i === 0) this.pickRival();
         else if (row && row.open && !row.sent) this.playDuel(row);
         break;
       }
       case "vault": {
         const entry = this.vault[i];
-        if (last || !entry) this.openMenu("lobby");
+        if (last || !entry) this.menuBack();
         else this.beginGeneration(entry.seed, entry.biome);
         break;
       }
       case "course":
-        if (last || !this.course) this.openMenu("lobby");
+        if (last || !this.course) this.menuBack();
         else {
           const loops = i < 3 ? [i] : i === 3 ? [0, 1] : [0, 1, 2];
           this.startRound(loops.flatMap((loop) => [0, 1, 2].map((hole) => ({ loop, hole }))));
@@ -1083,7 +1122,7 @@ export class Game {
 
   lockerClose(): void {
     if (this.phase !== "locker") return;
-    this.openMenu("lobby");
+    this.openMenu("lobby", 3);
     this.applyLook();
   }
 
@@ -1126,8 +1165,19 @@ export class Game {
   private menuBack(): void {
     const id = this.menu?.id;
     if (id === "pause") return this.resumeShot();
-    if (id === "lobby" || id === "options" || id === "duels") this.openMenu("title");
-    else if (id === "biome" || id === "vault" || id === "course" || id === "board" || id === "pin") this.openMenu("lobby");
+    if (id === "lobby") this.openMenu("title");
+    else if (id === "options") this.openMenu("lobby", 4);
+    else if (id === "play") this.openMenu("lobby");
+    else if (id === "compete") this.openMenu("lobby", 1);
+    else if (id === "biome" || id === "vault" || id === "course") this.openMenu("play", id === "vault" ? 2 : 1);
+    else if (id === "duels" || id === "board" || id === "pin") this.openMenu("compete", id === "duels" ? 0 : id === "pin" ? 1 : 2);
+  }
+
+  /** From the start screen: in to the clubhouse, by way of the initials when they are not known yet. */
+  start(): void {
+    if (this.phase !== "title") return;
+    this.wakeTitle();
+    this.needInitials("lobby");
   }
 
   private wakeTitle(): void {
@@ -2399,7 +2449,7 @@ export class Game {
       case "title":
       case "menu":
         if (event.repeat) break;
-        if (this.phase === "title" && !this.titleAwake) this.wakeTitle();
+        if (this.phase === "title") this.start();
         else if (key === "ArrowUp" || key === "w") this.menuMove(-1);
         else if (key === "ArrowDown" || key === "s") this.menuMove(1);
         // The lobby's panels stand side by side, so left and right move along them too.
@@ -2421,7 +2471,7 @@ export class Game {
       }
       case "card":
         if (confirm && !event.repeat) this.afterCard();
-        else if (key === "Escape") this.openMenu("title");
+        else if (key === "Escape") this.afterCard();
         break;
       case "summary":
         if (confirm && !event.repeat) this.openMenu(this.course ? "course" : "lobby");
@@ -2529,7 +2579,7 @@ export class Game {
     if (event.button !== 0) return;
     switch (this.phase) {
       case "title":
-        if (!this.titleAwake) this.wakeTitle();
+        this.start();
         break;
       case "initials":
         if (this.initials.length > 0) this.afterName();
@@ -3277,7 +3327,7 @@ function accountsOff(): boolean {
 }
 
 /** The menus drawn as picture panels standing side by side. */
-export const PANEL_MENUS: ReadonlySet<MenuId> = new Set<MenuId>(["lobby", "biome", "vault"]);
+export const PANEL_MENUS: ReadonlySet<MenuId> = new Set<MenuId>(["lobby", "play", "compete", "biome", "vault"]);
 
 /** What the week's closest to the pin pays its winner. The server pays it; this is for the screens. */
 const PIN_PRIZE = 1000;

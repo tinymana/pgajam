@@ -14,6 +14,8 @@ import lobbyPin from "../assets/menu/ctp.jpg";
 import artParkland from "../assets/menu/parkland.jpg";
 import artLinks from "../assets/menu/links.jpg";
 import artDesert from "../assets/menu/desert.jpg";
+import artCareer from "../assets/menu/career.jpg";
+import artDuel from "../assets/menu/duel.jpg";
 import portraitsUrl from "../assets/portraits.png";
 import windArrow from "../assets/ui2/arrow.webp";
 import gaugeBlank from "../assets/ui2/circle_blank.webp";
@@ -90,33 +92,19 @@ function Portrait({ face, small = false }: { face: Face; small?: boolean }) {
   );
 }
 
-/** Where the five menu buttons painted into the title art sit, as a percentage of its height. */
-const TITLE_BUTTON_TOPS = [72.8, 77.6, 82.5, 87.3, 92.1];
 
-/** The studio's title art, with live hotspots over the menu painted into it. */
 // Fetched as soon as the page opens, so the title screen is drawn whole the moment loading ends.
 if (typeof Image !== "undefined") new Image().src = titleArt;
 
-function Title({ hud, game }: { hud: HudState; game: Game }) {
+function Title({ game }: { game: Game }) {
+  // The start screen is the art alone; "press start" is painted into it. Any key or tap goes in.
   return (
-    <div className="title">
+    <button type="button" className="title title--start" aria-label="Press start to enter" onPointerDown={() => game.start()}>
       <div className="title__art" style={{ backgroundImage: `url(${titleArt})` }}>
-        {!hud.titleAwake && <div className="title__press" />}
-        {hud.menu?.items.map((item, i) => (
-          <button
-            key={item.label}
-            type="button"
-            aria-label={item.label}
-            className={`title__hot${hud.titleAwake && hud.menu?.index === i ? " title__hot--on" : ""}`}
-            style={{ top: `${TITLE_BUTTON_TOPS[i]}%` }}
-            onPointerDown={() => game.menuActivate(i)}
-          >
-            {/* Multiplayer wears a badge while dares are waiting. */}
-            {i === 1 && hud.dares > 0 && <span className="title__badge">{hud.dares}</span>}
-          </button>
-        ))}
+        {/* A glow that pulses over the painted "press start" button. */}
+        <div className="title__press title__press--start" />
       </div>
-    </div>
+    </button>
   );
 }
 
@@ -160,7 +148,7 @@ function CourseScreen({ hud, game }: { hud: HudState; game: Game }) {
 }
 
 /** The pictures the panel menus use, by the name a menu item gives. */
-const PANEL_ART: Record<string, string> = { quick: lobbyQuick, mystery: lobbyMystery, vault: lobbyVault, locker: lobbyLocker, board: lobbyBoard, ctp: lobbyPin, parkland: artParkland, links: artLinks, desert: artDesert };
+const PANEL_ART: Record<string, string> = { quick: lobbyQuick, mystery: lobbyMystery, vault: lobbyVault, locker: lobbyLocker, board: lobbyBoard, ctp: lobbyPin, parkland: artParkland, links: artLinks, desert: artDesert, career: artCareer, duel: artDuel };
 /** The most panels shown at once; a longer menu slides along as the focus moves. */
 const PANEL_MAX = 7;
 
@@ -176,7 +164,9 @@ function PanelMenu({ hud, game }: { hud: HudState; game: Game }) {
   const back = menu.items.length - 1;
   // A long menu shows a window of panels that keeps the focus in view.
   const first = Math.max(0, Math.min(back - PANEL_MAX, Math.min(menu.index, back - 1) - Math.floor(PANEL_MAX / 2)));
-  const shown = menu.items.slice(0, back).map((item, i) => ({ item, i })).slice(first, first + PANEL_MAX);
+  const all = menu.items.slice(0, back).map((item, i) => ({ item, i }));
+  const shown = all.filter(({ item }) => !item.small).slice(first, first + PANEL_MAX);
+  const small = all.filter(({ item }) => item.small);
   return (
     <div className="screen screen--menu lobby">
       <h1 className="headline">{menu.title}</h1>
@@ -192,6 +182,7 @@ function PanelMenu({ hud, game }: { hud: HudState; game: Game }) {
             onPointerDown={() => game.menuActivate(i)}
           >
             <span className="lobby__art" style={{ backgroundImage: `url(${PANEL_ART[item.art ?? ""] ?? lobbyMystery})` }} />
+            {item.badge !== undefined && <span className="lobby__badge">{item.badge}</span>}
             <span className="lobby__name">{item.label}</span>
             <span className="lobby__open">
               <span className="lobby__title">{item.label}</span>
@@ -203,9 +194,16 @@ function PanelMenu({ hud, game }: { hud: HudState; game: Game }) {
         ))}
         {first + PANEL_MAX < back && <span className="lobby__more">▶</span>}
       </div>
-      <button type="button" className={`lobby__back${menu.index === back ? " lobby__back--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(back)} onPointerDown={() => game.menuActivate(back)}>
-        ◀ {menu.items[back]?.label}
-      </button>
+      <div className="lobby__foot">
+        <button type="button" className={`lobby__back${menu.index === back ? " lobby__back--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(back)} onPointerDown={() => game.menuActivate(back)}>
+          ◀ {menu.items[back]?.label}
+        </button>
+        {small.map(({ item, i }) => (
+          <button key={item.label} type="button" className={`lobby__back${menu.index === i ? " lobby__back--on" : ""}`} onPointerEnter={(event) => event.pointerType === "mouse" && game.menuPoint(i)} onPointerDown={() => game.menuActivate(i)}>
+            ⚙ {item.label}
+          </button>
+        ))}
+      </div>
       <div className="smallprint">A / D TO MOVE · ENTER TO CHOOSE · ESC TO GO BACK</div>
     </div>
   );
@@ -946,7 +944,7 @@ export function Overlay({ game }: { game: Game }) {
           <div className="smallprint">{hud.error}</div>
         </div>
       )}
-      {hud.phase === "title" && <Title hud={hud} game={game} />}
+      {hud.phase === "title" && <Title game={game} />}
       {(hud.phase === "menu" || hud.phase === "card" || hud.phase === "summary") && hud.initials.length >= 3 && (
         <div className="repbadge" aria-label={`${hud.rep} rep to spend, ${hud.repEarned} earned in all`}>
           <b>{hud.rep.toLocaleString()}</b>

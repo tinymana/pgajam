@@ -209,3 +209,12 @@ Momentum was already kept between rounds within one visit but was lost when the 
 - The nearest ball of the week wins **1,000 rep** (my number; his to change). The server settles a finished week the next time anyone signs in and pays the winner on their next sign-in. This is the first rep the server hands out itself.
 - Contest shots earn no other rep and do not change heat.
 - As with boards, distances are trusted from the game (D-34, D-36).
+
+## D-40 — One start screen, one clubhouse (29 Nov 2026)
+
+**Decided with the creative director**, who asked whether the start menu should "just be the start menu" with the options inside the game, and answered the proposal by sending new title art with PRESS START TO ENTER painted in.
+
+- The start screen has no menu. Any key or tap goes in: to the initials (and PIN) when they are not known, otherwise straight to the clubhouse.
+- The clubhouse replaces both the old title menu and the old Arcade Play lobby. Four panels: PLAY, COMPETE, MY CAREER, PRO SHOP. OPTIONS is a small button; EXIT returns to the start screen.
+- PLAY and COMPETE are panel menus of three each. Nothing is reachable from only one place any more.
+- The old title art, with five buttons painted into it, is replaced by the new art.

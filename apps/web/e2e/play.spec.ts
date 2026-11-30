@@ -43,10 +43,7 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await shot(page, "01-title");
 
   // Arcade front end, driven by the keyboard like a player would.
-  await page.keyboard.press("Enter"); // any key wakes the title
-  expect((await state(page)).titleAwake).toBe(true);
-  await shot(page, "01b-title-menu");
-  await page.keyboard.press("Enter"); // ARCADE PLAY
+  await page.keyboard.press("Enter"); // any key goes in from the start screen
   await waitPhase(page, ["initials"]);
   await page.keyboard.type("TMS");
   await shot(page, "02-initials");
@@ -58,7 +55,10 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   expect((await state(page)).menu?.id).toBe("lobby");
   await shot(page, "03b-lobby-menu");
 
-  // The Course Portal is a panel menu too: one picture per kind of country.
+  // Play holds the three ways onto a course; the Course Portal is a panel menu too, one picture per kind of country.
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "play");
+  await shot(page, "03v-play-menu", 400);
   await page.keyboard.press("d");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "biome");
@@ -66,6 +66,8 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await page.keyboard.press("d");
   expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("LINKS");
   await shot(page, "03u-course-portal", 500);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "play");
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
 
@@ -116,6 +118,10 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await page.keyboard.press("Escape");
   await waitPhase(page, ["menu"]);
   expect((await state(page)).menu?.id).toBe("lobby");
+  // Back in the clubhouse on Pro Shop; Play is three to the left, and Quick Play is first inside it.
+  for (let i = 0; i < 3; i++) await page.keyboard.press("a");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "play");
   await page.keyboard.press("Enter");
   await waitPhase(page, ["intro"]);
   await shot(page, "04-hole-intro", 900);
@@ -417,9 +423,16 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   // The leaderboard, from the lobby: this week first, Enter on the top row switches to all time.
   await page.keyboard.press("Escape");
   await waitPhase(page, ["menu"]);
-  for (let i = 0; i < 4; i++) await page.keyboard.press("d");
+  // Back in the clubhouse on Pro Shop. Compete (with its badge for the dare waiting) is two to the left.
+  expect((await state(page)).dares).toBe(1);
+  await shot(page, "03l-clubhouse", 800);
+  for (let i = 0; i < 2; i++) await page.keyboard.press("a");
+  expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]).toMatchObject({ label: "COMPETE", badge: 1 });
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "compete");
+  await shot(page, "03w-compete-menu", 400);
+  for (let i = 0; i < 2; i++) await page.keyboard.press("d");
   expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("LEADERBOARD");
-  await shot(page, "03l-lobby-leaderboard", 800);
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "board" && window.__arcadeGolf!.state().menu?.items.length === 4);
   expect((await state(page)).menu?.items[2]?.label).toContain("TMS");
@@ -430,8 +443,9 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
 
   // The weekly closest to the pin, from the lobby: one shot, measured, and back to the board.
   await page.keyboard.press("Escape");
-  await waitPhase(page, ["menu"]);
-  for (let i = 0; i < 5; i++) await page.keyboard.press("d");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "compete");
+  // Back on Leaderboard; Closest to the Pin is one to the left.
+  await page.keyboard.press("a");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pin" && window.__arcadeGolf!.state().menu?.items.length === 5);
   expect((await state(page)).menu?.items[0]?.detail).toBe("5 TRIES LEFT TODAY");
@@ -451,22 +465,24 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pin", undefined, { timeout: 30_000 });
   expect(pinTries).toHaveLength(1);
 
-  // Multiplayer, from the title menu: a dare from ABC is waiting; taking it starts the same course with the target shown.
+  // The options, from the clubhouse: signed in, they offer changing the PIN and signing out.
   await page.keyboard.press("Escape");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "compete");
   await page.keyboard.press("Escape");
-  await waitPhase(page, ["title"]);
-  // The dare waiting for TMS shows as a badge on Multiplayer.
-  expect((await state(page)).dares).toBe(1);
-  await shot(page, "01c-title-dare-badge", 300);
-  // Signed in, the options offer changing the PIN and signing out.
-  for (let i = 0; i < 4; i++) await page.keyboard.press("s");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("d");
+  expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("OPTIONS");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "options");
   expect((await state(page)).menu?.items.map((item) => item.label)).toEqual(["MUSIC", "SOUND EFFECTS", "ANNOUNCER", "CHANGE PIN", "SIGN OUT", "BACK"]);
   await shot(page, "03p-options", 300);
   await page.keyboard.press("Escape");
-  await waitPhase(page, ["title"]);
-  await page.keyboard.press("s");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
+
+  // Multiplayer, under Compete: a dare from ABC is waiting; taking it starts the same course with the target shown.
+  for (let i = 0; i < 3; i++) await page.keyboard.press("a");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "compete");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "duels" && window.__arcadeGolf!.state().menu?.items.length === 4);
   const duels = (await state(page)).menu;
