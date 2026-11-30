@@ -3460,6 +3460,8 @@ export class Game {
   /** Used by automated play-throughs. Not reachable from normal play. */
   readonly debug = {
     state: (): HudState => this.store.get(),
+    /** The studio models the 3D golfer has on: each one's key, whether it shows, and whether it is attached. */
+    gear: (): { key: string; visible: boolean; attached: boolean }[] => this.view.golferGear(),
     /** Point the game at an accounts server (or none). */
     useServer: (server: Server | null): void => {
       this.server = server;

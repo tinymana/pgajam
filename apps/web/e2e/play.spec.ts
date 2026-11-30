@@ -421,6 +421,11 @@ test("playing as her", async ({ page, browserName }) => {
   test.setTimeout(600_000);
   mkdirSync(SHOTS, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 720 });
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") pageErrors.push(message.text());
+  });
   // A locker that has chosen her, with a cap, a chain, the golf skirt and golf shoes on.
   await page.addInitScript(() => {
     const equipped = { body: "body-her", hat: "hat-cap", chain: "chain-chaincuban", shoes: "shoes-shoegolf", top: "pat-5-top", bottom: "bottom-skirt" };
@@ -459,6 +464,7 @@ test("playing as her", async ({ page, browserName }) => {
   await page.keyboard.press("Enter");
   for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "glove"; i++) await page.keyboard.press("a");
   await shot(page, "04h-his-hands", 3500);
+  console.log(`GEAR on him: ${JSON.stringify(await page.evaluate(() => window.__arcadeGolf!.gear()))}`);
   for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "body"; i++) await page.keyboard.press("d");
   for (let i = 0; i < 4 && ((await state(page)).locker?.index ?? 0) <= himAt; i++) await page.keyboard.press("s");
   await page.keyboard.press("Enter");
@@ -474,6 +480,8 @@ test("playing as her", async ({ page, browserName }) => {
   await page.keyboard.press("Enter");
   await waitPhase(page, ["aim"]);
   await shot(page, "04d-her-address", 2500);
+  console.log(`GEAR on her: ${JSON.stringify(await page.evaluate(() => window.__arcadeGolf!.gear()))}`);
+  console.log(`PAGE ERRORS: ${JSON.stringify(pageErrors)}`);
   const box = (await page.locator("canvas").boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height * 0.45;

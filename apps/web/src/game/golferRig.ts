@@ -304,6 +304,7 @@ export class GolferRig {
     });
     for (const meshes of this.gear.values()) for (const mesh of meshes) mesh.removeFromParent();
     this.gear.clear();
+    this.hanging.length = 0;
     this.worn = [];
     this.paintSource = null;
     this.outfitKey = "";
@@ -370,6 +371,18 @@ export class GolferRig {
           this.group.add(mesh);
           return mesh;
         }
+        if (gear.slot === "bottom") {
+          // A skirt hangs from the hips but does not tip as far as they do: placed each frame (see hang).
+          const mesh = new THREE.Mesh(geometry, material);
+          mesh.scale.setScalar(gear.width);
+          mesh.visible = false;
+          mesh.frustumCulled = false;
+          this.group.add(mesh);
+          const hips = BODIES.him.rest[INDEX["Hips"]!]!;
+          const offset = new THREE.Vector3(gear.at[0], gear.at[1], gear.at[2]).sub(hips);
+          this.hanging.push({ mesh, offset });
+          return mesh;
+        }
         const boneName = gear.slot === "shoes" ? (side === 1 ? "LeftFoot" : "RightFoot") : GEAR_BONE[gear.slot];
         const bone = this.bones[INDEX[boneName]!]!;
         const rest = this.rest[INDEX[boneName]!]!;
@@ -427,6 +440,32 @@ export class GolferRig {
     for (const name of ["LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase"]) this.bones[INDEX[name]!]!.scale.setScalar(size);
   }
   private worn: string[] = [];
+  /** Models hung from the hips (a skirt), and where each sits from the hip joint at rest. */
+  private readonly hanging: { mesh: THREE.Mesh; offset: THREE.Vector3 }[] = [];
+  private readonly q2 = new THREE.Quaternion();
+  private readonly q3 = new THREE.Quaternion();
+
+  /**
+   * Hangs a skirt from the hips: it turns with them fully, but tips only half as far as they do
+   * when the golfer bends over the ball, as cloth would.
+   */
+  private hang(): void {
+    if (this.hanging.length === 0) return;
+    const hips = INDEX["Hips"]!;
+    const turned = this.rot[hips]!;
+    const ahead = this.v1.set(0, 0, 1).applyQuaternion(turned);
+    this.q2.setFromAxisAngle(this.v2.set(0, 1, 0), Math.atan2(ahead.x, ahead.z));
+    this.q3.copy(this.q2).slerp(turned, 0.5);
+    for (const { mesh, offset } of this.hanging) {
+      mesh.quaternion.copy(this.q3);
+      mesh.position.copy(offset).applyQuaternion(this.q3).add(this.pos[hips]!);
+    }
+  }
+
+  /** For tests: each model worn, whether it shows, and whether it is attached to the body. */
+  gearState(): { key: string; visible: boolean; attached: boolean }[] {
+    return [...this.gear].map(([key, meshes]) => ({ key, visible: meshes.every((mesh) => mesh.visible), attached: meshes.every((mesh) => mesh.parent !== null) }));
+  }
 
   /** Dresses the golfer: paints the loadout's clothes, hair and skin tone onto the body texture, and puts on its models. */
   setOutfit(loadout: Loadout): void {
@@ -520,6 +559,7 @@ export class GolferRig {
       bone.quaternion.copy(this.rot[i]!);
       bone.position.copy(this.pos[i]!);
     });
+    this.hang();
     this.placeClub();
   }
 

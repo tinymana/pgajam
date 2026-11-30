@@ -1147,6 +1147,11 @@ export class SceneView {
     (this.aimLine.material as THREE.MeshBasicMaterial).color.set(color);
   }
 
+  /** For tests: the studio models the 3D golfer has on. */
+  golferGear(): { key: string; visible: boolean; attached: boolean }[] {
+    return this.golferModel?.gearState() ?? [];
+  }
+
   /** Where the 3D golfer stands and which way he faces, in the world. */
   golferFocus(): { x: number; y: number; z: number; fx: number; fz: number } | null {
     if (!this.golferModel || !this.modelRig) return null;
