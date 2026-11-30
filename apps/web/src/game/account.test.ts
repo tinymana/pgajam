@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, dailyStart, dailyFinish, dailyBoard, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
 
 const SERVER = { url: "https://example.test", key: "public-key" };
 const answer = (body: unknown, ok = true) => {
@@ -167,5 +167,17 @@ describe("accounts", () => {
     // Another golfer's progress stays theirs, even for a brand-new account.
     expect(reconcile(server, empty, true, "TMS", "ABC")).toEqual({ keep: "server", save: empty });
     expect(reconcile(server, device, false, "TMS", "ABC")).toEqual({ keep: "server", save: device });
+  });
+
+  it("daily challenges: a try is started, its score recorded, and the board read", async () => {
+    const started = answer({ ok: true, id: 12, left: 4 });
+    expect(await dailyStart(SERVER, "t-1", "targets", started.fetcher)).toEqual({ id: 12, left: 4 });
+    expect(started.calls[0]!.body).toEqual({ p_token: "t-1", p_kind: "targets" });
+    expect(await dailyStart(SERVER, "t-1", "drive", answer({ ok: false, reason: "no-tries", left: 0 }).fetcher)).toBeNull();
+    const finished = answer({ ok: true });
+    expect(await dailyFinish(SERVER, "t-1", 12, 225.4, finished.fetcher)).toBe(true);
+    expect(finished.calls[0]!.body).toEqual({ p_token: "t-1", p_id: 12, p_score: 225 });
+    const board = await dailyBoard(SERVER, "t-1", "drive", answer({ ok: true, left: 3, rows: [{ tag: "IAN", score: 341, photo: null }], last: [{ tag: "AAA", place: 1, rep: 750 }, { tag: "BBB", place: 1, rep: 750 }] }).fetcher);
+    expect(board).toEqual({ left: 3, rows: [{ tag: "IAN", score: 341, photo: null }], last: [{ tag: "AAA", place: 1, rep: 750 }, { tag: "BBB", place: 1, rep: 750 }] });
   });
 });

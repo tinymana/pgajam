@@ -278,3 +278,31 @@ This deliberately departs from the brief's line that attributes "describe demons
 **Asked for by:** creative director (players had trouble finding the daily shot under Compete).
 
 It is a fifth clubhouse panel, after Pro Shop, so the existing panels keep their places. When signed in, it shows a badge with the tries left today. It stays in Compete too, and BACK returns to wherever it was opened from.
+
+## D-47 — Three daily challenges, top three paid, ties shared (30 Nov 2026)
+
+**Decided by:** creative director. He chose Target Practice and Long Drive from the options I offered, then refined them:
+- He suggested "a longest drive to the bullseye", which became Bullseye Drive.
+- He set Target Practice as "3 different distances, 3 shots at each, 9 shots total", scored by bullseye ring.
+- He chose to pay the top three, with "ties get split, rep points shared".
+
+**Rules** (`apps/web/src/game/dailies.ts`, tested):
+- **Target Practice:** rings at 75, 125 and 175 yards scoring 50 / 25 / 10 within 2.5 / 6 / 12 yards of the middle, with three balls at each distance.
+- **Bullseye Drive:** total yards plus 50 / 25 / 10 within 8 / 16 / 25 yards of a bullseye 290 yards out. It scores nothing if the ball finishes off the fairway and outside the rings.
+- Both are scored where the ball stops, and both are played on Mana Springs' long par 5.
+- Wind is set per challenge per week, so it is the same for everyone all week.
+
+**Server** (`0008_daily_challenges.sql`):
+- Five tries a day per challenge.
+- Each golfer's best score counts for the week.
+- Weekly payouts of 1,000 / 500 / 250. Golfers tied on the same score share the prizes for the places they cover, so two tied for first get 750 each and the next golfer is third.
+- Payouts go straight into rep on the server, and are collected on sign-in through the existing `teejam_ctp_claim`.
+- Closest to the Pin moves from its single 1,000 prize (0005) to the same top-three payout for weeks not already paid.
+
+**Open:** scores are reported by the game, as with Closest to the Pin; the server bounds them (450 and 700) and allows one result per try within 15 minutes.
+
+## D-48 — Light from the cup while putting (30 Nov 2026)
+
+**Asked for by:** creative director (on long putts the hole is "an absolute guess"; he asked for "a light shine out like a tracer, maybe custom, or leave the flag in").
+
+I chose the light over leaving the flag in: a 3.2 m shaft rising from the cup, brightest at the hole, in the aim line's colour, so the existing AIM LINE items in the Pro Shop make it customisable. The flag still comes out on the green. He also said he wasn't keen on the flyover and top view when putting, so those buttons are hidden for putts; the keys still work.

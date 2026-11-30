@@ -417,6 +417,72 @@ test("spending skill points on the player card", async ({ page, browserName }) =
   expect([...seen]).toEqual([3]);
 });
 
+test("daily challenges: target practice and bullseye drive, as practice", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Runs once, in Chromium");
+  test.setTimeout(600_000);
+  mkdirSync(SHOTS, { recursive: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/?detail=low&accounts=off");
+  await waitPhase(page, ["title", "error"]);
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["initials"]);
+  await page.keyboard.type("TDC");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["card"]);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("d");
+  expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("DAILY CHALLENGES");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "daily");
+  expect((await state(page)).menu?.items.map((item) => item.label)).toEqual(["CLOSEST TO THE PIN", "TARGET PRACTICE", "BULLSEYE DRIVE", "BACK"]);
+  await shot(page, "05a-daily-menu", 800);
+
+  // Target practice: nine balls, three at each of three bullseyes.
+  await page.keyboard.press("d");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "dailyBoard");
+  expect((await state(page)).menu?.title).toBe("TARGET PRACTICE");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["aim"]);
+  expect((await state(page)).contest).toContain("BALL 1 OF 9");
+  await shot(page, "05b-targets-tee", 2500);
+  for (let ball = 1; ball <= 9; ball++) {
+    expect(await page.evaluate(() => window.__arcadeGolf!.autoShot())).toBe(true);
+    await page.waitForTimeout(400);
+    await page.evaluate(() => window.__arcadeGolf!.settle());
+    await waitPhase(page, ["pinDone"]);
+    if (ball === 1) await shot(page, "05c-targets-ball", 300);
+    if (ball < 9) {
+      expect((await state(page)).pinResult?.line).toContain(`BALL ${ball} OF 9`);
+      await page.keyboard.press("Enter");
+      await waitPhase(page, ["aim"]);
+    }
+  }
+  expect((await state(page)).pinResult?.title).toMatch(/PTS$/);
+  await shot(page, "05d-targets-final", 500);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "dailyBoard");
+
+  // Bullseye drive: one drive at the rings 290 yards out.
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "daily");
+  await page.keyboard.press("d");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.title === "BULLSEYE DRIVE");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["aim"]);
+  expect((await state(page)).clubName).toBe("Driver");
+  await shot(page, "05e-drive-tee", 2500);
+  expect(await page.evaluate(() => window.__arcadeGolf!.autoShot())).toBe(true);
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.__arcadeGolf!.settle());
+  await waitPhase(page, ["pinDone"]);
+  await shot(page, "05f-drive-result", 500);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "dailyBoard");
+});
+
 test("playing as her", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Runs once, in Chromium");
   test.setTimeout(600_000);
@@ -609,9 +675,9 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "compete");
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
-  // The daily pin shot has its own panel in the clubhouse too, flagged with the tries left today.
+  // The daily challenges have their own panel in the clubhouse, flagged with the tries left today.
   for (let i = 0; i < 3; i++) await page.keyboard.press("d");
-  expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("CLOSEST TO THE PIN");
+  expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("DAILY CHALLENGES");
   await page.keyboard.press("d");
   expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("OPTIONS");
   await page.keyboard.press("Enter");

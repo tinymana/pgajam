@@ -1,4 +1,4 @@
-import { SERVER, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
+import { SERVER, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyBoard, dailyFinish, dailyStart, type DailyBoard, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -52,6 +52,7 @@ import { SceneView } from "./SceneView";
 import { Store } from "./store";
 import { ClickMeter, SwingTracker, type SwingOutcome, isPerfect, readSwing } from "./swing";
 import { loadVault, saveVault, type VaultEntry } from "./vault";
+import { DAILY_HOLE, DAILY_NAMES, DRIVE_RINGS, DRIVE_YARDS, TARGET_RINGS, TARGET_SHOTS, TARGET_YARDS, driveScore, targetOf, targetPoints, weeklyWind, type DailyKind } from "./dailies";
 import { SKILLS, SKILL_LABELS, airSpinScale, buildOf, freeLeft, lieRelief, nextPrice, pointsSpent, powerCarry, shapeSwing, shapingScale, skillNote, storedBuild, type Build } from "./skills";
 
 import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
@@ -61,7 +62,7 @@ export type Phase = "loading" | "title" | "initials" | "pin" | "rival" | "card" 
 
 declare const __BUILD__: string;
 
-export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete";
+export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete" | "daily" | "dailyBoard";
 export interface MenuItem {
   label: string;
   /** On a panel menu: drawn as a small button under the panels instead of a panel (options). */
@@ -385,7 +386,13 @@ export class Game {
   /** When the clubhouse last asked how many pin tries are left. */
   private pinCheckedAt = -Infinity;
   /** Where the closest-to-the-pin screen was opened from, for its BACK. */
-  private pinFrom: "lobby" | "compete" = "lobby";
+  private pinFrom: "daily" | "compete" = "daily";
+  /** The daily challenge being played: its tries so far, and whether it counts. */
+  private challenge: { kind: DailyKind; counts: boolean; id: number | null; shot: number; points: number[]; score: number | null; note: string } | null = null;
+  /** The daily challenges' boards as last read, and which one is open. */
+  private dailyBoards: Partial<Record<DailyKind, DailyBoard>> = {};
+  private dailyOffline = false;
+  private dailyKind: DailyKind = "targets";
   /** Where the swinging pointer last was, to measure its moves (see onPointerMove). */
   private swingAt: { id: number; x: number; y: number } | null = null;
   /** The skill highlighted on the player card. */
@@ -698,14 +705,17 @@ export class Game {
     let menu: MenuState;
     const dares = (this.duels ?? []).filter((row) => row.open && !row.sent).length;
     const skillPoints = freeLeft(this.build);
-    const pinLeft = this.session ? (this.pinBoardNow?.left ?? 0) : 0;
+    const dailyLeft = this.session ? (this.pinBoardNow?.left ?? 0) + (this.dailyBoards.targets?.left ?? 0) + (this.dailyBoards.drive?.left ?? 0) : 0;
     // Signed in, the clubhouse checks how many of today's pin tries are left (once a minute at most).
     if (id === "lobby" && this.server && this.session && this.clock - this.pinCheckedAt > 60) {
       this.pinCheckedAt = this.clock;
       const session = this.session;
-      void pinBoard(this.server, session.token).then((held) => {
-        if (!held || this.session !== session) return;
-        this.pinBoardNow = held;
+      const server = this.server;
+      void Promise.all([pinBoard(server, session.token), dailyBoard(server, session.token, "targets"), dailyBoard(server, session.token, "drive")]).then(([pin, targets, drive]) => {
+        if (this.session !== session) return;
+        if (pin) this.pinBoardNow = pin;
+        if (targets) this.dailyBoards.targets = targets;
+        if (drive) this.dailyBoards.drive = drive;
         if (this.menu?.id === "lobby" && this.phase === "menu") this.openMenu("lobby", this.menu.index);
       });
     }
@@ -730,13 +740,13 @@ export class Game {
             ...(skillPoints > 0 ? { badge: skillPoints } : {}),
           },
           { label: "PRO SHOP", art: "locker", detail: `THIS WEEK: ${dropFor(weekOf(Date.now())).name} · ${this.rep.toLocaleString()} REP`, about: "Spend your rep. Clothes, hats, chains, patterns, and this week's drop." },
-          // The daily shot has a panel of its own, so nobody has to hunt for it under Compete.
+          // The three daily challenges have a panel of their own on the main menu.
           {
-            label: "CLOSEST TO THE PIN",
+            label: "DAILY CHALLENGES",
             art: "ctp",
-            detail: pinLeft > 0 ? `${pinLeft} ${pinLeft === 1 ? "TRY" : "TRIES"} LEFT TODAY · ${weeklyPin().yards} YDS` : `DAILY SHOT · ${weeklyPin().yards} YDS · WIN ${PIN_PRIZE.toLocaleString()} REP`,
-            about: "One approach shot, the same for everyone, five tries a day. Nearest ball of the week takes the rep.",
-            ...(pinLeft > 0 ? { badge: pinLeft } : {}),
+            detail: dailyLeft > 0 ? `${dailyLeft} ${dailyLeft === 1 ? "TRY" : "TRIES"} LEFT TODAY · WEEKLY REP` : "PIN · TARGETS · BULLSEYE DRIVE · WEEKLY REP",
+            about: "Closest to the Pin, Target Practice and Bullseye Drive. Five tries a day at each; the week's top three win rep.",
+            ...(dailyLeft > 0 ? { badge: dailyLeft } : {}),
           },
           { label: "OPTIONS", small: true },
           { label: "EXIT" },
@@ -765,6 +775,39 @@ export class Game {
           { label: "MULTIPLAYER", art: "duel", detail: dares > 0 ? `${dares} ${dares === 1 ? "DARE" : "DARES"} WAITING` : "DARE A FRIEND TO BEAT YOUR ROUND", about: "Send a round to a friend. They play the same course in their own time. Fewest strokes wins.", ...(dares > 0 ? { badge: dares } : {}) },
           { label: "CLOSEST TO THE PIN", art: "ctp", detail: `THIS WEEK · ${weeklyPin().yards} YDS · WINNER GETS ${PIN_PRIZE.toLocaleString()} REP`, about: "One approach shot, the same for everyone, five tries a day. Nearest ball of the week takes the rep." },
           { label: "LEADERBOARD", art: "board", detail: this.server ? "QUICK PLAY · THIS WEEK AND ALL TIME" : "NOT AVAILABLE HERE", about: "Who is top on Mana Springs. Every round you finish signed in counts." },
+          { label: "BACK" },
+        ],
+      };
+    } else if (id === "daily") {
+      const pin = weeklyPin();
+      const left = (n: number | undefined): string => (this.session && n !== undefined ? `${n} ${n === 1 ? "TRY" : "TRIES"} LEFT TODAY · ` : "");
+      menu = {
+        id,
+        title: "DAILY CHALLENGES",
+        subtitle: "FIVE TRIES A DAY EACH · THE WEEK'S TOP THREE WIN 1,000 / 500 / 250 REP",
+        index: at,
+        items: [
+          { label: "CLOSEST TO THE PIN", art: "ctp", detail: `${left(this.pinBoardNow?.left)}${pin.yards} YDS · ONE SHOT`, about: "One approach shot, the same for everyone. Nearest ball of the week wins.", ...(this.session && (this.pinBoardNow?.left ?? 0) > 0 ? { badge: this.pinBoardNow!.left } : {}) },
+          { label: "TARGET PRACTICE", art: "mystery", detail: `${left(this.dailyBoards.targets?.left)}9 BALLS · 3 TARGETS`, about: "Bullseyes at 75, 125 and 175 yards, three balls at each. 50, 25 or 10 a ball by the ring it stops in.", ...(this.session && (this.dailyBoards.targets?.left ?? 0) > 0 ? { badge: this.dailyBoards.targets!.left } : {}) },
+          { label: "BULLSEYE DRIVE", art: "quick", detail: `${left(this.dailyBoards.drive?.left)}ONE DRIVE · ${DRIVE_YARDS} YD BULLSEYE`, about: "Yards plus a ring bonus of 50, 25 or 10. Off the fairway and out of the rings scores nothing.", ...(this.session && (this.dailyBoards.drive?.left ?? 0) > 0 ? { badge: this.dailyBoards.drive!.left } : {}) },
+          { label: "BACK" },
+        ],
+      };
+    } else if (id === "dailyBoard") {
+      const kind = this.dailyKind;
+      const held = this.dailyBoards[kind];
+      const left = held?.left ?? 0;
+      const wind = weeklyWind(kind, weekOf(Date.now()));
+      const unit = kind === "targets" ? "PTS" : "";
+      menu = {
+        id,
+        title: DAILY_NAMES[kind],
+        subtitle: kind === "targets" ? `9 BALLS AT 75 · 125 · 175 YDS · WIND ${wind.mph} MPH · TOP THREE THIS WEEK WIN REP` : `ONE DRIVE · BULLSEYE AT ${DRIVE_YARDS} YDS · WIND ${wind.mph} MPH · TOP THREE THIS WEEK WIN REP`,
+        index: at,
+        items: [
+          { label: kind === "targets" ? "TAKE THE SHOTS" : "TAKE THE SHOT", tone: "gold", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.dailyOffline ? "CAN'T REACH THE SERVER · PRACTICE" : !held ? "LOADING" : left > 0 ? `${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "NO TRIES LEFT TODAY · PRACTICE" },
+          ...(held?.rows ?? []).map((row, n) => ({ label: `${n + 1}. ${row.tag}${row.tag === this.session?.tag ? " ◀" : ""}`, detail: `${row.score}${unit ? ` ${unit}` : " YDS+"}`, who: row.tag, photo: row.photo, chip: String(n + 1), tone: n === 0 ? ("gold" as const) : ("plain" as const), score: `${row.score}` })),
+          ...(held?.last ?? []).map((row) => ({ label: `LAST WEEK: ${row.tag}`, detail: `PLACE ${row.place} · WON ${row.rep.toLocaleString()} REP`, who: row.tag, chip: "LAST WEEK", tone: "good" as const, score: `${row.rep.toLocaleString()} REP` })),
           { label: "BACK" },
         ],
       };
@@ -979,10 +1022,8 @@ export class Game {
         else if (i === 1) this.openMenu("compete");
         else if (i === 2) this.toCard();
         else if (i === 3) this.openLocker();
-        else if (i === 4) {
-          this.pinFrom = "lobby";
-          this.openPin();
-        } else if (i === 5) this.openMenu("options");
+        else if (i === 4) this.openMenu("daily");
+        else if (i === 5) this.openMenu("options");
         else this.openMenu("title");
         break;
       case "play":
@@ -1000,6 +1041,17 @@ export class Game {
           this.showBoard(QUICK_PLAY_BOARD, "MANA SPRINGS", true);
           this.openMenu("board");
         } else this.openMenu("lobby", 1);
+        break;
+      case "daily":
+        if (last) this.openMenu("lobby", 4);
+        else if (i === 0) {
+          this.pinFrom = "daily";
+          this.openPin();
+        } else this.openDaily(i === 1 ? "targets" : "drive");
+        break;
+      case "dailyBoard":
+        if (last) this.menuBack();
+        else if (i === 0) this.takeDaily();
         break;
       case "pause":
         if (i === 0) this.resumeShot();
@@ -1262,7 +1314,9 @@ export class Game {
     if (id === "pause") return this.resumeShot();
     if (id === "lobby") this.openMenu("title");
     else if (id === "options") this.openMenu("lobby", 5);
-    else if (id === "pin" && this.pinFrom === "lobby") this.openMenu("lobby", 4);
+    else if (id === "pin" && this.pinFrom === "daily") this.openMenu("daily", 0);
+    else if (id === "daily") this.openMenu("lobby", 4);
+    else if (id === "dailyBoard") this.openMenu("daily", this.dailyKind === "targets" ? 1 : 2);
     else if (id === "play") this.openMenu("lobby");
     else if (id === "compete") this.openMenu("lobby", 1);
     else if (id === "biome" || id === "vault" || id === "course") this.openMenu("play", id === "vault" ? 2 : 1);
@@ -1558,6 +1612,20 @@ export class Game {
     const session = this.session;
     // A counted contest try that is walked away from is a miss.
     if (this.pinActive && this.pinCounts && server && session) void pinFinish(server, session.token, null);
+    // A counted challenge walked away from keeps the points it has so far.
+    const challenge = this.challenge;
+    if (challenge?.counts && challenge.id !== null && challenge.score === null && server && session) void dailyFinish(server, session.token, challenge.id, challenge.points.reduce((a, b) => a + b, 0));
+    if (challenge) {
+      this.challenge = null;
+      this.view.setTargets(null);
+      this.pinActive = false;
+      this.duel = null;
+      this.ticker = null;
+      this.calloutQueue.length = 0;
+      this.openDaily(challenge.kind);
+      this.publish();
+      return;
+    }
     const contest = this.pinActive;
     this.pinActive = false;
     this.duel = null;
@@ -1572,6 +1640,20 @@ export class Game {
   // --- The weekly closest to the pin ---
 
   private pinResultHud(): { title: string; note: string; line: string } {
+    const c = this.challenge;
+    if (c) {
+      const total = c.points.reduce((a, b) => a + b, 0);
+      const last = c.points[c.points.length - 1] ?? 0;
+      const held = this.dailyBoards[c.kind];
+      const mine = held?.rows.find((row) => row.tag === this.session?.tag);
+      if (c.score === null) return { title: `+${last}`, note: c.note, line: `BALL ${c.shot} OF ${TARGET_SHOTS} · ${total} PTS SO FAR` };
+      const unit = c.kind === "targets" ? " PTS" : "";
+      return {
+        title: `${c.score}${unit}`,
+        note: c.kind === "targets" ? `${c.note} · FINAL SCORE` : c.note,
+        line: c.counts ? `${mine ? `YOUR BEST THIS WEEK: ${Math.max(mine.score, c.score)}${unit} · ` : ""}${held?.left ?? 0} ${(held?.left ?? 0) === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "PRACTICE · IT DIDN'T COUNT",
+      };
+    }
     const { cm, counts } = this.pinLast;
     const mine = this.pinBoardNow?.rows.find((row) => row.tag === this.session?.tag);
     const left = this.pinBoardNow?.left ?? 0;
@@ -1610,6 +1692,8 @@ export class Game {
 
   private beginPinShot(counts: boolean): void {
     const spec = weeklyPin();
+    this.challenge = null;
+    this.view.setTargets(null);
     this.course = null;
     this.useTerrain(demoCourse());
     this.duel = null;
@@ -1690,7 +1774,183 @@ export class Game {
 
   /** Leaves the contest result for the board. */
   pinContinue(): void {
-    if (this.phase === "pinDone") this.openPin();
+    if (this.phase !== "pinDone") return;
+    if (this.challenge) this.challengeContinue();
+    else this.openPin();
+  }
+
+  // --- The daily challenges: Target Practice and Bullseye Drive (dailies.ts) ---
+
+  /** Where the challenge's bullseyes are, in order: three for Target Practice, one for the drive. */
+  private challengeTargets(kind: DailyKind): { x: number; z: number }[] {
+    const hole = this.terrain.course.holes[DAILY_HOLE] ?? this.hole;
+    return (kind === "targets" ? [...TARGET_YARDS] : [DRIVE_YARDS]).map((yds) => targetAlong(hole, hole.tee, yds * units.YARD));
+  }
+
+  /** Where the ball is aimed and measured: the bullseye in play during a challenge, the pin otherwise. */
+  private get goal(): { x: number; z: number } {
+    const c = this.challenge;
+    if (!c) return this.hole.pin;
+    return this.challengeTargets(c.kind)[c.kind === "targets" ? targetOf(c.shot) : 0] ?? this.hole.pin;
+  }
+
+  /** Paints the bullseyes, the one in play bright and the rest faint. */
+  private showTargets(): void {
+    const c = this.challenge;
+    if (!c) return this.view.setTargets(null);
+    const rings = c.kind === "targets" ? TARGET_RINGS : DRIVE_RINGS;
+    const colors = c.kind === "targets" ? ["#ff3b30", "#ffffff", "#2f6bff"] : ["#ff3b30", "#ffffff", "#ffcf1f"];
+    const live = c.kind === "targets" ? targetOf(c.shot) : 0;
+    this.view.setTargets(
+      this.challengeTargets(c.kind).map((at, i) => ({ x: at.x, z: at.z, lit: i === live, rings: rings.map((ring, k) => ({ radius: ring.yards * units.YARD, color: colors[k]! })) })),
+    );
+  }
+
+  /** A challenge's board, read fresh. */
+  private openDaily(kind: DailyKind, at = 0): void {
+    this.challenge = null;
+    this.view.setTargets(null);
+    this.dailyKind = kind;
+    this.openMenu("dailyBoard", at);
+    const server = this.server;
+    if (!server) return;
+    const session = this.session;
+    void dailyBoard(server, session?.token ?? null, kind).then((held) => {
+      if (held) this.dailyBoards[kind] = held;
+      this.dailyOffline = held === null;
+      if (this.menu?.id === "dailyBoard" && this.dailyKind === kind) this.openMenu("dailyBoard", this.menu.index);
+      this.publish();
+    });
+  }
+
+  /** Spends a try (signed in, with tries left) and starts; otherwise it is practice. */
+  private takeDaily(): void {
+    const kind = this.dailyKind;
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session || (this.dailyBoards[kind]?.left ?? 0) <= 0) return this.beginDaily(kind, null);
+    void dailyStart(server, session.token, kind).then((started) => {
+      if (this.menu?.id !== "dailyBoard") return;
+      this.beginDaily(kind, started?.id ?? null);
+    });
+  }
+
+  private beginDaily(kind: DailyKind, id: number | null): void {
+    const week = weekOf(Date.now());
+    this.course = null;
+    this.useTerrain(demoCourse());
+    this.duel = null;
+    this.duelResult = null;
+    this.menu = null;
+    this.audio.unlock();
+    this.audio.start();
+    this.roundNumber += 1;
+    this.resetMomentum();
+    this.roundSeed = `daily-${kind}-${week}-${this.initials}-${this.roundNumber}`;
+    this.roundRng = Rng.fromString(this.roundSeed);
+    this.roundHoles = [{ loop: 0, hole: DAILY_HOLE }];
+    this.holeIndex = 0;
+    this.roundPars = [this.hole.par];
+    this.scores = [null];
+    this.roundPutts = 0;
+    // The same wind for everyone, all week.
+    const wind = weeklyWind(kind, week);
+    this.windMph = wind.mph;
+    this.windBearing = wind.bearing;
+    const biome = BIOMES[this.terrain.course.biome as BiomeId] ?? BIOMES.parkland;
+    const speed = this.windMph * units.MPH;
+    this.env = { airDensity: biome.airDensity, windX: speed * Math.sin(this.windBearing * DEG), windZ: -speed * Math.cos(this.windBearing * DEG) };
+    this.challenge = { kind, counts: id !== null, id, shot: 0, points: [], score: null, note: "" };
+    this.say(id !== null ? DAILY_NAMES[kind] : `${DAILY_NAMES[kind]} · PRACTICE`, "neutral", false);
+    this.challengeShot();
+  }
+
+  /** Puts the ball on the tee for the challenge's next shot, club and aim set for the bullseye in play. */
+  private challengeShot(): void {
+    const c = this.challenge;
+    if (!c) return;
+    const hole = this.hole;
+    this.holeState = { ...startHole(hole), ball: hole.tee };
+    this.view.setDetailFocus([hole.tee, ...this.challengeTargets(c.kind)]);
+    this.greenHitThisHole = false;
+    this.holeRep = 0;
+    this.ticker = null;
+    this.calloutQueue.length = 0;
+    this.callout = null;
+    this.prepareShot();
+    // The club that carries nearest the bullseye (the driver for the drive), aimed straight at it.
+    const want = distance(this.ball, this.goal);
+    let best = 0;
+    if (c.kind === "targets") {
+      let gap = Infinity;
+      CLUBS.forEach((club, i) => {
+        if (club.putter) return;
+        const off = Math.abs(fullCarry(club) - want);
+        if (off < gap) {
+          gap = off;
+          best = i;
+        }
+      });
+    }
+    this.clubIndex = best;
+    this.aimDeg = bearingCdeg(this.ball, this.goal) / 100;
+    this.previewDirty = true;
+    this.showTargets();
+    this.addressCamera(true);
+    this.phase = "aim";
+    this.dirty = true;
+    this.publish();
+  }
+
+  /** A challenge shot has stopped: score it, and either line up the next or finish the try. */
+  private finishChallengeShot(result: ShotResult): void {
+    const c = this.challenge;
+    if (!c) return;
+    const goal = this.goal;
+    const lost = result.outcome === "water" || result.outcome === "ob";
+    const from = lost ? Infinity : Math.hypot(result.final.x - goal.x, result.final.z - goal.z) / units.YARD;
+    this.calloutQueue.length = 0;
+    this.callout = null;
+    let points: number;
+    if (c.kind === "targets") {
+      points = lost ? 0 : targetPoints(from);
+      c.note = points === 50 ? "BULLSEYE!" : points > 0 ? `${points === 25 ? "MIDDLE" : "OUTER"} RING` : "MISSED THE TARGET";
+    } else {
+      points = lost ? 0 : driveScore(result.stats.total / units.YARD, from, result.final.surface === SURFACE.FAIRWAY);
+      c.note = points === 0 ? "OFF THE FAIRWAY AND OUT OF THE RINGS" : from <= DRIVE_RINGS[0].yards ? "BULLSEYE!" : from <= DRIVE_RINGS[2].yards ? "IN THE RINGS" : "ON THE FAIRWAY";
+    }
+    if (points >= 50 || (c.kind === "drive" && from <= DRIVE_RINGS[0].yards)) this.cheer(0.8);
+    c.points.push(points);
+    c.shot += 1;
+    const done = c.kind === "drive" || c.shot >= TARGET_SHOTS;
+    this.ticker = c.kind === "targets" ? `+${points} · ${c.points.reduce((a, b) => a + b, 0)} PTS` : `${points} · ${c.note}`;
+    if (done) {
+      const score = c.points.reduce((a, b) => a + b, 0);
+      c.score = score;
+      const server = this.server;
+      const session = this.session;
+      const kind = c.kind;
+      if (c.counts && c.id !== null && server && session) {
+        void dailyFinish(server, session.token, c.id, score)
+          .then(() => dailyBoard(server, session.token, kind))
+          .then((held) => {
+            if (held) this.dailyBoards[kind] = held;
+            this.publish();
+          });
+      }
+    }
+    // A quick look at each target shot; the last one (and the drive) stays up longer.
+    this.pinReturnAt = this.clock + (done ? 12 : 2.6);
+    this.phase = "pinDone";
+    this.publish();
+  }
+
+  /** On from a challenge shot's result: the next ball, or back to the board when the try is done. */
+  private challengeContinue(): void {
+    const c = this.challenge;
+    if (!c) return;
+    if (c.score === null) return this.challengeShot();
+    this.openDaily(c.kind);
   }
 
   /** Collects closest-to-the-pin winnings on signing in. */
@@ -1919,6 +2179,8 @@ export class Game {
 
   /** `duel`: the challenge this round answers. Any other round leaves a challenge behind. */
   private startRound(holes: { loop: number; hole: number }[], duel: Challenge | null = null): void {
+    this.challenge = null;
+    this.view.setTargets(null);
     this.duel = duel;
     this.duelResult = null;
     this.pinActive = false;
@@ -1985,9 +2247,10 @@ export class Game {
   }
 
   private aimAtDefault(): void {
-    const toPin = distance(this.ball, this.hole.pin);
+    const goal = this.goal;
+    const toPin = distance(this.ball, goal);
     const reach = this.club.putter ? Infinity : fullCarry(this.club);
-    const target = toPin <= reach * 1.03 ? this.hole.pin : targetAlong(this.hole, this.ball, reach * 0.98);
+    const target = this.challenge || toPin <= reach * 1.03 ? goal : targetAlong(this.hole, this.ball, reach * 0.98);
     this.aimDeg = bearingCdeg(this.ball, target) / 100;
     this.previewDirty = true;
   }
@@ -2108,8 +2371,9 @@ export class Game {
     const club = this.club;
     // A putt is judged to finish a foot past the hole, the pace that holds its line and still drops.
     // The trial putts are rolled with the cup out of the way, so they show how far the ball would go.
-    const want = distance(this.ball, this.hole.pin) + (club.putter ? FIRM_PUTT : 0);
-    const pin = club.putter ? { x: this.hole.pin.x + 1e6, z: this.hole.pin.z } : this.hole.pin;
+    const goal = this.goal;
+    const want = distance(this.ball, goal) + (club.putter ? FIRM_PUTT : 0);
+    const pin = club.putter ? { x: goal.x + 1e6, z: goal.z } : goal;
     const ctx: ShotContext = { ball: this.ball, pin, env: { airDensity: this.env.airDensity, windX: 0, windZ: 0 }, carryBonus: club.putter ? 0 : this.carryBonus, seed: 0 };
     const reach = (power: number): number => {
       const input: ShotInput = { clubId: club.id, aimCdeg: this.aimCdeg, powerMil: Math.round(power * 1000), pathCdeg: 0, faceCdeg: 0, strikeMil: 1000, shotType: club.putter ? "putt" : "full" };
@@ -2214,7 +2478,7 @@ export class Game {
   /** Momentum after a full swing: perfect swings heat up and ignite, On Fire burns down. */
   private shotMomentum(perfect: boolean): void {
     // A contest shot neither builds heat nor spends it.
-    if (this.pinActive) return;
+    if (this.pinActive || this.challenge) return;
     const was = momentumLevel(this.momentum);
     this.momentum = momentumAfterShot(this.momentum, perfect);
     writeMomentum(this.initials, this.momentum);
@@ -2277,7 +2541,7 @@ export class Game {
   /** Rep earned: added to the running total (kept between visits) and shown as a pop-up. */
   private award(points: number, why: string): void {
     // A contest shot earns nothing by itself (and five a day could otherwise be farmed).
-    if (this.pinActive) return;
+    if (this.pinActive || this.challenge) return;
     this.rep += points;
     this.repEarned += points;
     this.holeRep += points;
@@ -2412,6 +2676,7 @@ export class Game {
     const hole = this.hole;
     this.holeState = applyShot(before, r);
     if (this.pinActive) return this.finishPinShot(r);
+    if (this.challenge) return this.finishChallengeShot(r);
     const c = this.career;
     const endedOnGreen = r.outcome === "holed" || r.final.surface === SURFACE.GREEN;
 
@@ -3006,7 +3271,7 @@ export class Game {
     this.view.cutWhenFar = (this.phase === "aim" && !this.flyover) || this.phase === "holeOut";
     this.view.pinsShrinkOnly = this.phase === "flight";
 
-    if (this.phase === "pinDone" && this.clock >= this.pinReturnAt) this.openPin();
+    if (this.phase === "pinDone" && this.clock >= this.pinReturnAt) this.pinContinue();
 
     switch (this.phase) {
       case "intro":
@@ -3107,7 +3372,7 @@ export class Game {
     this.view.update(dt, glide);
     this.view.render();
     // The distance tag rides above the flag, so it has to follow the pin across the screen.
-    const tag = this.phase === "aim" && !this.flyover && this.hole ? this.view.pinScreen(this.hole.pin.x, this.hole.pin.z, this.club.putter) : null;
+    const tag = this.phase === "aim" && !this.flyover && this.hole ? this.view.pinScreen(this.goal.x, this.goal.z, this.club.putter) : null;
     const tagX = tag ? Math.round(Math.min(94, Math.max(6, tag.x * 100)) * 5) / 5 : -1;
     const tagY = tag ? Math.round(Math.min(90, Math.max(15, tag.y * 100)) * 5) / 5 : -1;
     if (tagX !== this.pinTagX || tagY !== this.pinTagY) {
@@ -3393,10 +3658,10 @@ export class Game {
     void holes;
     const hole = ready ? this.hole : undefined;
     const club = this.club;
-    const toPinM = ready && hole ? distance(this.ball, hole.pin) : 0;
+    const toPinM = ready && hole ? distance(this.ball, this.goal) : 0;
     const onGreen = ready ? this.terrain.surface(this.ball.x, this.ball.z) === SURFACE.GREEN : false;
     const short = onGreen || club.putter || toPinM < 27;
-    const rise = ready && hole ? this.terrain.height(hole.pin.x, hole.pin.z) - this.terrain.height(this.ball.x, this.ball.z) : 0;
+    const rise = ready && hole ? this.terrain.height(this.goal.x, this.goal.z) - this.terrain.height(this.ball.x, this.ball.z) : 0;
     const riseText =
       Math.abs(rise) < (short ? 0.15 : 0.46) ? "LEVEL" : `${rise > 0 ? "UP" : "DOWN"} ${short ? `${Math.abs(feet(rise)).toFixed(1)} FT` : `${Math.abs(yards(rise)).toFixed(0)} ${Math.abs(yards(rise)) < 1.5 ? "YD" : "YDS"}`}`;
     const back = this.tracker.stage !== "idle" ? this.tracker.back : this.meter.stage !== "idle" ? this.meter.power : 0;
@@ -3423,7 +3688,11 @@ export class Game {
       rival: this.phase === "rival" ? { tag: this.rival, busy: this.rivalBusy, message: this.rivalMessage, round: this.lastRound ? `${this.lastRound.name.toUpperCase()} · ${this.lastRound.holes} HOLES · YOUR ${this.lastRound.toPar === 0 ? "E" : this.lastRound.toPar > 0 ? `+${this.lastRound.toPar}` : this.lastRound.toPar}` : "" } : null,
       dares: (this.duels ?? []).filter((row) => row.open && !row.sent).length,
       pinResult: this.phase === "pinDone" ? this.pinResultHud() : null,
-      contest: this.pinActive ? `CLOSEST TO THE PIN · ONE SHOT${this.pinCounts ? "" : " · PRACTICE"}` : null,
+      contest: this.pinActive
+        ? `CLOSEST TO THE PIN · ONE SHOT${this.pinCounts ? "" : " · PRACTICE"}`
+        : this.challenge
+          ? `${DAILY_NAMES[this.challenge.kind]}${this.challenge.kind === "targets" ? ` · BALL ${Math.min(TARGET_SHOTS, this.challenge.shot + 1)} OF ${TARGET_SHOTS} · ${this.challenge.points.reduce((a, b) => a + b, 0)} PTS` : " · ONE DRIVE"}${this.challenge.counts ? "" : " · PRACTICE"}`
+          : null,
       duel: this.duel ? { rival: this.duel.from, rivalStrokes: this.duel.fromStrokes, rivalToPar: this.duel.fromToPar, result: this.duelResult } : null,
       nickname: this.who.nickname,
       buff: this.who.buff,
@@ -3672,7 +3941,7 @@ function accountsOff(): boolean {
 }
 
 /** The menus drawn as picture panels standing side by side. */
-export const PANEL_MENUS: ReadonlySet<MenuId> = new Set<MenuId>(["lobby", "play", "compete", "biome", "vault"]);
+export const PANEL_MENUS: ReadonlySet<MenuId> = new Set<MenuId>(["lobby", "play", "compete", "biome", "vault", "daily"]);
 
 /** What the week's closest to the pin pays its winner. The server pays it; this is for the screens. */
 const PIN_PRIZE = 1000;

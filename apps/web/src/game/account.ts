@@ -247,6 +247,45 @@ export async function pinClaim(server: Server, token: string, fetcher: Fetch = d
   return body && body["ok"] === true ? Math.min(100000, count(body["rep"])) : 0;
 }
 
+// --- Daily challenges: Target Practice and Bullseye Drive (closest to the pin is above) ---
+
+export type DailyKind = "targets" | "drive";
+
+export interface DailyBoard {
+  /** This week, each golfer's best, best first. */
+  rows: { tag: string; score: number; photo: string | null }[];
+  /** Tries the signed-in golfer has left today at this challenge. */
+  left: number;
+  /** Last week's paid places: 1,000 / 500 / 250, shared on ties. */
+  last: { tag: string; place: number; rep: number }[];
+}
+
+/** Spends a try at a daily challenge. Null when it cannot be had (no tries left, offline, signed out). */
+export async function dailyStart(server: Server, token: string, kind: DailyKind, fetcher: Fetch = defaultFetch): Promise<{ id: number; left: number } | null> {
+  const body = await call(server, "teejam_daily_start", { p_token: token, p_kind: kind }, fetcher);
+  const id = body?.["id"];
+  return body?.["ok"] === true && typeof id === "number" ? { id, left: count(body["left"]) } : null;
+}
+
+/** Records a finished try's score. */
+export async function dailyFinish(server: Server, token: string, id: number, score: number, fetcher: Fetch = defaultFetch): Promise<boolean> {
+  const body = await call(server, "teejam_daily_finish", { p_token: token, p_id: id, p_score: Math.max(0, Math.round(score)) }, fetcher);
+  return body !== null && body["ok"] === true;
+}
+
+/** A daily challenge's board this week. Null when it cannot be had. */
+export async function dailyBoard(server: Server, token: string | null, kind: DailyKind, fetcher: Fetch = defaultFetch): Promise<DailyBoard | null> {
+  const body = await call(server, "teejam_daily_board", { p_token: token, p_kind: kind }, fetcher);
+  const rows = body?.["rows"];
+  if (!body || body["ok"] !== true || !Array.isArray(rows)) return null;
+  const records = (list: unknown): Record<string, unknown>[] => (Array.isArray(list) ? list.filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null) : []);
+  return {
+    rows: records(rows).map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), score: count(row["score"]), photo: pictureOf(row["photo"]) })),
+    left: count(body["left"]),
+    last: records(body["last"]).map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), place: count(row["place"]), rep: count(row["rep"]) })),
+  };
+}
+
 // --- Challenges: one golfer dares another to beat their round on the same course and holes ---
 
 /** How to build a challenge's course again. */

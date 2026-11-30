@@ -204,6 +204,7 @@ export class SceneView {
    * rebuilt for it, in that course's biome.
    */
   setCourse(terrain: Terrain): void {
+    this.setTargets(null);
     disposeTree(this.courseGroup);
     this.scene.remove(this.courseGroup);
     this.courseGroup = new THREE.Group();
@@ -695,6 +696,61 @@ export class SceneView {
    * from the studio's models at full detail, scenery further off from lighter copies of the same
    * models, and the far distance from the lightest. One tree is always exactly one of the three.
    */
+  private targets: THREE.Group | null = null;
+
+  /**
+   * Painted bullseyes on the ground (the daily challenges), each a set of rings from the middle
+   * out, hugging the slope. Null takes them away.
+   */
+  setTargets(targets: { x: number; z: number; rings: { radius: number; color: string }[]; lit?: boolean }[] | null): void {
+    if (this.targets) {
+      disposeTree(this.targets);
+      this.scene.remove(this.targets);
+      this.targets = null;
+    }
+    if (!targets || targets.length === 0) return;
+    const group = new THREE.Group();
+    const segments = 72;
+    for (const target of targets) {
+      let inner = 0;
+      for (const ring of target.rings) {
+        // A flat band from inner to outer radius, its points lifted to the ground beneath them.
+        const positions: number[] = [];
+        const indices: number[] = [];
+        for (let i = 0; i <= segments; i++) {
+          const a = (i / segments) * Math.PI * 2;
+          for (const r of [inner, ring.radius]) {
+            const x = target.x + Math.cos(a) * r;
+            const z = target.z + Math.sin(a) * r;
+            positions.push(x, this.terrain.height(x, z) + 0.05, z);
+          }
+          if (i < segments) {
+            const k = i * 2;
+            indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+          }
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geometry.setIndex(indices);
+        const material = new THREE.MeshBasicMaterial({
+          color: new THREE.Color(ring.color),
+          transparent: true,
+          opacity: target.lit === false ? 0.35 : 0.85,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -4,
+        });
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.renderOrder = 2;
+        group.add(mesh);
+        inner = ring.radius;
+      }
+    }
+    this.targets = group;
+    this.scene.add(group);
+  }
+
   setDetailFocus(line: { x: number; z: number }[]): void {
     this.detailFocus = line;
     const near = SceneView.detail === "low" ? -1 : 75;
@@ -955,6 +1011,11 @@ export class SceneView {
   /** Shows the putting grid on the green whose pin is at (x, z), or hides every grid. */
   setGreenGrid(x: number, z: number, visible: boolean): void {
     for (const entry of this.greenGrids) entry.grid.visible = visible && Math.hypot(entry.x - x, entry.z - z) < 1;
+    // While putting, a shaft of light rises out of the cup, in the aim line's colour, so the hole
+    // can be found from anywhere on the green.
+    const beam = this.holeBeam();
+    beam.visible = visible;
+    if (visible) beam.position.set(x, this.terrain.height(x, z), z);
     // The flag comes out while putting, as it would on a real green; the hole itself stays.
     for (const pin of this.pins) pin.mesh.visible = pin.loaded && !(visible && Math.hypot(pin.mesh.position.x - x, pin.mesh.position.z - z) < 1);
   }
@@ -1145,6 +1206,35 @@ export class SceneView {
   /** The colour of the aim line. */
   setAimColor(color: string): void {
     (this.aimLine.material as THREE.MeshBasicMaterial).color.set(color);
+    (this.holeBeam().material as THREE.MeshBasicMaterial).color.set(color);
+  }
+
+  private beam: THREE.Mesh | null = null;
+
+  /** The light that rises out of the cup while putting: bright at the hole, fading as it climbs. */
+  private holeBeam(): THREE.Mesh {
+    if (this.beam) return this.beam;
+    const height = 3.2;
+    const geometry = new THREE.CylinderGeometry(0.07, 0.035, height, 20, 8, true);
+    geometry.translate(0, height / 2, 0);
+    // Fade by height through the vertex colours (additive, so dark is see-through).
+    const position = geometry.getAttribute("position");
+    const colors = new Float32Array(position.count * 3);
+    for (let i = 0; i < position.count; i++) {
+      const t = 1 - position.getY(i) / height;
+      const k = t * t;
+      colors[i * 3] = k;
+      colors[i * 3 + 1] = k;
+      colors[i * 3 + 2] = k;
+    }
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    const material = new THREE.MeshBasicMaterial({ color: 0xffe14d, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    this.beam = new THREE.Mesh(geometry, material);
+    this.beam.visible = false;
+    this.beam.renderOrder = 3;
+    this.beam.frustumCulled = false;
+    this.scene.add(this.beam);
+    return this.beam;
   }
 
   /** For tests: the studio models the 3D golfer has on. */
