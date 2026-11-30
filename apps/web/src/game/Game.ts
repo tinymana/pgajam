@@ -2948,10 +2948,10 @@ export class Game {
           const rx = dz;
           const rz = -dx;
           const tee = this.terrain.course.holes[0]?.tee;
-          const part = this.lockerSlot === "hat" || this.lockerSlot === "eyewear" ? 1.62 : this.lockerSlot === "chain" ? 1.3 : this.lockerSlot === "shoes" ? 0.12 : this.lockerSlot === "bag" ? 0.75 : null;
+          const part = this.lockerSlot === "hat" || this.lockerSlot === "eyewear" ? 1.62 : this.lockerSlot === "chain" ? 1.3 : this.lockerSlot === "shoes" ? 0.12 : this.lockerSlot === "glove" ? 0.72 : this.lockerSlot === "bag" ? 0.75 : null;
           if (part !== null) {
-            // Hats, shades, chains and shoes: come in close on the part of him that wears them.
-            const near = this.lockerSlot === "shoes" ? 1.5 : this.lockerSlot === "bag" ? 4.2 : 1.7;
+            // Hats, shades, chains, gloves and shoes: come in close on the part of him that wears them.
+            const near = this.lockerSlot === "shoes" ? 1.5 : this.lockerSlot === "glove" ? 1.2 : this.lockerSlot === "bag" ? 4.2 : 1.7;
             this.view.setCamera(focus.x + dx * near + rx * 0.42, focus.y + part + 0.12, focus.z + dz * near + rz * 0.42, focus.x + rx * 0.42, focus.y + part, focus.z + rz * 0.42, true);
           } else if (this.lockerSlot === "ball" && tee) {
             // Choosing a ball: come right down to it on the tee.

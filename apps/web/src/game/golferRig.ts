@@ -21,6 +21,7 @@ import herSkeleton from "../assets/golfer/her/skeleton.json";
 import { PATTERN_COLUMNS, paintBody, wornGear, type Loadout, type PatternPixels } from "./locker";
 import { FAN_MESHES, FAN_SKINS } from "./fanpack";
 import { GEAR_BONE, drapeChain, gearByKey } from "./gear";
+import { closeFists, defaultFist, type Fist } from "./hands";
 
 // The fan pack's files live apart from the rest (see fanpack.ts).
 const GEAR_MESHES: Record<string, string> = {
@@ -139,9 +140,7 @@ const CLUBS: Record<ClubKind, { mesh: string; skin: string; length: number; head
   wedge: { mesh: wedgeMesh, skin: wedgeSkin, length: 1.02, headAtTop: true, flat: false, ballAhead: 0.06 },
   putter: { mesh: putterMesh, skin: putterSkin, length: 1.0, headAtTop: false, flat: false, ballAhead: 0.07 },
 };
-/** The club is held in the palm, this far beyond the wrist joint. */
-const PALM = 0.085;
-/** How far down the shaft from the left palm the right palm holds the club, metres. */
+/** How far down the shaft from the middle of the left fist the right fist holds the club, metres. */
 const HAND_GAP = 0.085;
 /** How much of the club sticks out above the hands. */
 const BUTT = 0.1;
@@ -199,6 +198,9 @@ export class GolferRig {
   private readonly rest: THREE.Vector3[] = BODIES.him.rest.map((p) => p.clone());
   private readonly pos: THREE.Vector3[] = BODIES.him.rest.map((p) => p.clone());
   private bodyKind: BodyKind = "him";
+  /** Where each body's closed hands hold the shaft, once its mesh has loaded. */
+  private readonly fists = new Map<BodyKind, { left: Fist; right: Fist }>();
+  private readonly q1 = new THREE.Quaternion();
   private readonly skinned: THREE.SkinnedMesh;
   private readonly inverses: THREE.Matrix4[] = [];
   private readonly bodyGeometry = new Map<BodyKind, Promise<THREE.BufferGeometry>>();
@@ -221,6 +223,7 @@ export class GolferRig {
   private readonly v2 = new THREE.Vector3();
   private readonly v3 = new THREE.Vector3();
   private readonly v4 = new THREE.Vector3();
+  private readonly v5 = new THREE.Vector3();
   private readonly basis = new THREE.Matrix4();
 
   constructor() {
@@ -277,7 +280,11 @@ export class GolferRig {
   private meshOf(kind: BodyKind): Promise<THREE.BufferGeometry> {
     let mesh = this.bodyGeometry.get(kind);
     if (!mesh) {
-      mesh = loadSkinned(BODIES[kind].mesh);
+      // The hands are modelled open; they are closed as the mesh loads (hands.ts).
+      mesh = loadSkinned(BODIES[kind].mesh).then((geometry) => {
+        this.fists.set(kind, closeFists(geometry, BODIES[kind].rest, INDEX));
+        return geometry;
+      });
       this.bodyGeometry.set(kind, mesh);
     }
     return mesh;
@@ -583,6 +590,38 @@ export class GolferRig {
     this.rot[e]!.copy(this.rot[m]!);
   }
 
+  /** Where a hand's fist holds the shaft, for the body being worn. */
+  private fistOf(side: "Left" | "Right"): Fist {
+    const known = this.fists.get(this.bodyKind);
+    if (known) return side === "Left" ? known.left : known.right;
+    return defaultFist(this.rest[INDEX[`${side}ForeArm`]!]!, this.rest[INDEX[`${side}Hand`]!]!, side === "Left");
+  }
+
+  /** The middle of a fist as the hand stands now, written into `out`. */
+  private fistCentre(side: "Left" | "Right", out: THREE.Vector3): THREE.Vector3 {
+    const hand = INDEX[`${side}Hand`]!;
+    return out.copy(this.fistOf(side).centre).applyQuaternion(this.rot[hand]!).add(this.pos[hand]!);
+  }
+
+  /**
+   * Turns a hand about its forearm so the fist runs along the shaft, thumb toward the club head, as
+   * in a real grip. The forearm takes half the turn, so the wrist does not wring.
+   */
+  private holdShaft(side: "Left" | "Right"): void {
+    const hand = INDEX[`${side}Hand`]!;
+    const forearm = INDEX[`${side}ForeArm`]!;
+    const axis = this.v1.copy(this.pos[hand]!).sub(this.pos[forearm]!).normalize();
+    const now = this.v2.copy(this.fistOf(side).thumb).applyQuaternion(this.rot[hand]!);
+    now.addScaledVector(axis, -now.dot(axis));
+    const want = this.v3.copy(this.clubDir).addScaledVector(axis, -this.clubDir.dot(axis));
+    if (now.lengthSq() < 1e-8 || want.lengthSq() < 1e-8) return;
+    now.normalize();
+    want.normalize();
+    const angle = Math.atan2(this.v4.crossVectors(now, want).dot(axis), now.dot(want));
+    this.rot[hand]!.premultiply(this.q1.setFromAxisAngle(axis, angle));
+    this.rot[forearm]!.premultiply(this.q1.setFromAxisAngle(axis, angle / 2));
+  }
+
   private solve(pose: Pose): void {
     this.turn("Hips", pose.hipsRot);
     this.pos[INDEX["Hips"]!]!.add(this.v1.set(pose.hips[0] ?? 0, pose.hips[1] ?? 0, pose.hips[2] ?? 0));
@@ -599,9 +638,10 @@ export class GolferRig {
     target.set(pose.handL[0] ?? 0, pose.handL[1] ?? 0, pose.handL[2] ?? 0).applyQuaternion(chest).add(origin);
     hint.set(0.5, -1, -0.3).applyQuaternion(chest);
     this.reach("LeftArm", "LeftForeArm", "LeftHand", target, hint);
-    const leftWrist = this.pos[INDEX["LeftHand"]!]!;
-    this.grip.copy(leftWrist).sub(this.pos[INDEX["LeftForeArm"]!]!).normalize().multiplyScalar(PALM).add(leftWrist);
     this.clubDir.set(pose.club[0] ?? 0, pose.club[1] ?? -1, pose.club[2] ?? 0).normalize();
+    // The left fist turns to run along the shaft, and the shaft goes through its middle.
+    this.holdShaft("Left");
+    this.fistCentre("Left", this.grip);
     // The right hand takes the grip just below the left, a hand's width down the shaft, so the two
     // hands sit one under the other instead of on top of each other. Its wrist is found in two
     // passes: reach for the spot, then back the wrist off by the length of the palm.
@@ -610,8 +650,11 @@ export class GolferRig {
     const below = this.below.copy(this.grip).addScaledVector(this.clubDir, HAND_GAP);
     hint.set(-0.5, -1, -0.3).applyQuaternion(chest);
     this.reach("RightArm", "RightForeArm", "RightHand", below, hint);
-    target.copy(this.pos[INDEX["RightHand"]!]!).sub(this.pos[INDEX["RightForeArm"]!]!).normalize().multiplyScalar(-PALM).add(below);
+    this.holdShaft("Right");
+    // Second pass: move the wrist so the middle of the right fist, not the wrist, is on the spot.
+    target.copy(this.pos[INDEX["RightHand"]!]!).add(below).sub(this.fistCentre("Right", this.v5));
     this.reach("RightArm", "RightForeArm", "RightHand", target, hint);
+    this.holdShaft("Right");
     const hips = this.rot[INDEX["Hips"]!]!;
     for (const [side, sign, foot, heel] of [["Left", 1, pose.footL, pose.heelL], ["Right", -1, pose.footR, pose.heelR]] as const) {
       const f = INDEX[`${side}Foot`]!;

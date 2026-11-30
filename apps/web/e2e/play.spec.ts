@@ -447,6 +447,21 @@ test("playing as her", async ({ page, browserName }) => {
   await shot(page, "04b-her-chain", 3000);
   for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "shoes"; i++) await page.keyboard.press("a");
   await shot(page, "04c-her-shoes", 3000);
+  // Her hands closed round the grip, up close (the glove section looks at the hands).
+  for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "glove"; i++) await page.keyboard.press("d");
+  await shot(page, "04g-her-hands", 3000);
+  // And his.
+  for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "body"; i++) await page.keyboard.press("d");
+  await page.keyboard.press("s");
+  await page.keyboard.press("w");
+  const himAt = (await state(page)).locker?.items.findIndex((item) => item.id === "body-him") ?? 0;
+  for (let i = 0; i < 4 && ((await state(page)).locker?.index ?? 0) > himAt; i++) await page.keyboard.press("w");
+  await page.keyboard.press("Enter");
+  for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "glove"; i++) await page.keyboard.press("a");
+  await shot(page, "04h-his-hands", 3500);
+  for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "body"; i++) await page.keyboard.press("d");
+  for (let i = 0; i < 4 && ((await state(page)).locker?.index ?? 0) <= himAt; i++) await page.keyboard.press("s");
+  await page.keyboard.press("Enter");
 
   // Onto the first tee, and the top of a swing.
   await page.keyboard.press("Escape");

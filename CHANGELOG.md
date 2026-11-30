@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Hands close round the grip.** The golfers' hands were modelled open and have no finger joints, so they hovered flat beside the club. Now the fingers are curled into a fist as the body loads (`hands.ts`), each hand turns so its fist runs along the shaft with the thumb pointing down it, and the shaft goes through the middle of both fists. Works for him and her. The GLOVE section of the Pro Shop now comes in close on the hands.
+
 - **Shoes on the right feet.** The shoe models are right shoes, and the right foot was getting the mirrored copy, so each foot wore the other's shoe. Now the left foot wears the mirrored (left) shoe, on him and her.
 
 - **Shoes fit her feet.** Shoe models were placed where his feet are, so on her they sat about an inch too wide and a size too big. On her they now follow her own foot joints and are sized to her foot's length (about 85% of his), with the soles still on the ground.
