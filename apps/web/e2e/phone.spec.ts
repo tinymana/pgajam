@@ -45,7 +45,11 @@ test.describe("on a phone", () => {
     await page.locator(".keypad__key", { hasText: /^OK$/ }).tap();
     await waitPhase(page, ["card"]);
     await shot(page, "52-phone-card");
-    await page.keyboard.press("Enter");
+    // A skill point goes on by touch, and the card scrolls down to CONTINUE.
+    await page.getByRole("button", { name: "Put a point on POWER" }).tap();
+    expect((await state(page)).skills.rows[0]?.level).toBe(2);
+    await shot(page, "52b-phone-card-skill");
+    await page.locator(".career__go").tap();
     await waitPhase(page, ["menu"]);
     await shot(page, "53-phone-clubhouse");
 
