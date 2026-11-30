@@ -178,6 +178,11 @@ export interface HudState {
   totalToPar: number;
   clubName: string;
   clubCarryYards: number;
+  /** Every club in the bag with its full carry (0 for the putter), and which is in hand: for the club picker. */
+  clubs: { name: string; carry: number }[];
+  clubIndex: number;
+  /** Yards to the pin, for marking the club that carries about that far. */
+  toPinYards: number;
   isPutter: boolean;
   /** Which club picture to show. */
   clubKind: "driver" | "iron" | "wedge" | "putter";
@@ -1505,6 +1510,13 @@ export class Game {
   /** A tap of roll (-1) or spin back (+1), while the ball is in the air. */
   airSpinBy(direction: number): void {
     this.tapAirSpin(direction);
+    this.publish();
+  }
+
+  /** Takes a club straight from the bag (the club picker). */
+  clubPick(index: number): void {
+    if (this.phase !== "aim" || this.tracker.stage !== "idle" || this.meter.stage !== "idle") return;
+    this.changeClub(Math.max(0, Math.min(CLUBS.length - 1, index)) - this.clubIndex);
     this.publish();
   }
 
@@ -3438,6 +3450,9 @@ export class Game {
       totalToPar: total,
       clubName: club.name,
       clubCarryYards: club.putter ? 0 : Math.round(yards(fullCarry(club))),
+      clubs: CLUBS.map((c) => ({ name: c.name, carry: c.putter ? 0 : Math.round(yards(fullCarry(c))) })),
+      clubIndex: this.clubIndex,
+      toPinYards: ready ? Math.round(yards(toPinM)) : 0,
       isPutter: club.putter,
       lie: ready ? (SURFACE_NAMES[this.terrain.surface(this.ball.x, this.ball.z)] ?? "").toUpperCase() : "",
       toPin: short ? `${feet(toPinM).toFixed(0)} FT` : `${yards(toPinM).toFixed(0)} YDS`,

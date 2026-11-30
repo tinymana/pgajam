@@ -79,6 +79,15 @@ test.describe("on a phone", () => {
     await page.keyboard.press("Enter");
     await waitPhase(page, ["aim"]);
     await shot(page, "57-phone-aim", 2000);
+    // The club plate opens the bag; a tap takes a club.
+    await page.locator(".plate--pick").tap();
+    await expect(page.locator(".bag")).toBeVisible();
+    await shot(page, "57b-phone-bag");
+    await page.locator(".bag__club", { hasText: "7 IRON" }).tap();
+    await expect(page.locator(".bag")).toHaveCount(0);
+    expect((await state(page)).clubName).toBe("7 Iron");
+    await page.locator(".plate--pick").tap();
+    await page.locator(".bag__club", { hasText: "DRIVER" }).tap();
     // Dragging the dot on the dial to the right is a fade.
     const dial = await page.locator(".gauge__pad").boundingBox();
     expect(dial).not.toBeNull();

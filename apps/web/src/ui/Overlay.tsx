@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type React from "react";
 import type { Attributes } from "../game/career";
 import { FACES, type Face, type Game, type HudState } from "../game/Game";
@@ -1025,8 +1025,65 @@ const CONTROLS: [string, string][] = [
   ["H", "HIDE THIS"],
 ];
 
+/**
+ * The bag: every club with how far it carries, the one in hand lit, and the one that carries about
+ * as far as the pin marked. A tap takes a club and closes it; a tap outside closes it.
+ */
+function Bag({ hud, game, close }: { hud: HudState; game: Game; close: () => void }) {
+  // The club whose carry is nearest the pin (the putter only when on the green, where it is the only sensible one).
+  let best = -1;
+  if (hud.toPinYards > 0) {
+    let gap = Infinity;
+    hud.clubs.forEach((club, i) => {
+      if (club.carry === 0) return;
+      const off = Math.abs(club.carry - hud.toPinYards);
+      if (off < gap) {
+        gap = off;
+        best = i;
+      }
+    });
+  }
+  return (
+    <div
+      className="bag"
+      role="dialog"
+      aria-label="Choose a club"
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget) close();
+      }}
+    >
+      <div className="bag__panel">
+        <div className="bag__head">
+          <b>THE BAG</b>
+          {hud.toPinYards > 0 && <small>{hud.toPinYards} YDS TO THE PIN</small>}
+        </div>
+        <div className="bag__grid">
+          {hud.clubs.map((club, i) => (
+            <button
+              key={club.name}
+              type="button"
+              className={`bag__club${i === hud.clubIndex ? " bag__club--on" : ""}${i === best ? " bag__club--best" : ""}`}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                game.clubPick(i);
+                close();
+              }}
+            >
+              <span className="bag__name">{club.name.toUpperCase()}</span>
+              <span className="bag__carry">{club.carry > 0 ? `${club.carry} YDS` : "ROLL IT"}</span>
+              {i === best && <span className="bag__tag">BEST FIT</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Play({ hud, game }: { hud: HudState; game: Game }) {
   const aiming = hud.phase === "aim";
+  const [bagOpen, setBagOpen] = useState(false);
   return (
     <>
       <div className="plate plate--player">
@@ -1074,7 +1131,11 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
         <>
           {/* Everything along the bottom sits in one row that lays itself out, so nothing can overlap. */}
           <div className="dock">
-            <div className="plate plate--club">
+            {/* A tap on the club opens the bag (the keys still step through it). */}
+            <button type="button" className="plate plate--club plate--pick" aria-label="Choose a club" onPointerDown={(event) => {
+              event.stopPropagation();
+              setBagOpen(true);
+            }}>
               <img className="club__picture" src={CLUB_PICTURES[hud.clubKind]} alt="" />
               <div>
                 <div className="club__name">{hud.clubName.toUpperCase()}</div>
@@ -1082,16 +1143,8 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
                   {hud.isPutter ? "ROLL IT" : `CARRY ${hud.clubCarryYards}`} · {hud.lie}
                 </div>
               </div>
-              {/* On a touch screen: a club longer or shorter. */}
-              <div className="touchonly clubtaps">
-                <button type="button" aria-label="Longer club" onPointerDown={() => game.clubBy(-1)}>
-                  ▲
-                </button>
-                <button type="button" aria-label="Shorter club" onPointerDown={() => game.clubBy(1)}>
-                  ▼
-                </button>
-              </div>
-            </div>
+              <span className="touchonly club__more" aria-hidden="true">▾</span>
+            </button>
             <div className="dock__gap">
               {/* On a touch screen the aim is turned by dragging a finger sideways; this says so. */}
               {/* On a touch screen: the two views, and the pause menu. */}
@@ -1134,6 +1187,7 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
               H: CONTROLS · ESC: PAUSE
             </button>
           )}
+          {bagOpen && <Bag hud={hud} game={game} close={() => setBagOpen(false)} />}
         </>
       )}
       {aiming && !hud.flyover && hud.pinTagX >= 0 && (
