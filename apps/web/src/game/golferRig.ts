@@ -189,6 +189,7 @@ export class GolferRig {
   leftHanded = false;
   private address: Pose = POSES.address;
   private readonly grip = new THREE.Vector3();
+  private readonly below = new THREE.Vector3();
   private readonly clubDir = new THREE.Vector3(0, -0.8, 0.6);
   private last = Number.NaN;
 
@@ -525,7 +526,9 @@ export class GolferRig {
     // The right hand takes the grip just below the left, a hand's width down the shaft, so the two
     // hands sit one under the other instead of on top of each other. Its wrist is found in two
     // passes: reach for the spot, then back the wrist off by the length of the palm.
-    const below = this.v4.copy(this.grip).addScaledVector(this.clubDir, HAND_GAP);
+    // (Its own vector: reach() uses the shared scratch ones, and once wiped this out between the two passes,
+    // which left the right hand pointing at the ground through the whole swing.)
+    const below = this.below.copy(this.grip).addScaledVector(this.clubDir, HAND_GAP);
     hint.set(-0.5, -1, -0.3).applyQuaternion(chest);
     this.reach("RightArm", "RightForeArm", "RightHand", below, hint);
     target.copy(this.pos[INDEX["RightHand"]!]!).sub(this.pos[INDEX["RightForeArm"]!]!).normalize().multiplyScalar(-PALM).add(below);

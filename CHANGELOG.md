@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fixed: the right hand let go of the club during the swing.** Since the grip change, the right hand's target was being wiped out between the two passes that place it, so the arm pointed at the ground: barely visible at address, obvious at the top of the backswing.
+
 - **Aim with a finger.** On a touch screen, dragging sideways turns the aim (a finger that sets off sideways before any backswing is aiming, not swinging). The hold-to-turn AIM buttons are gone; they read as a second pair of DRAW/FADE buttons. Mouse and keyboard are unchanged.
 
 - **Touch controls for shape, roll and spin.** Before the swing, the dial is a touch pad: swipe (or tap) left for draw, right for fade, a longer swipe for more. On a phone the DRAW and FADE labels are proper thumb-sized buttons. In the air, the spinning ball is a pad too: swipe up for roll, down for spin, longer for more. A short swipe anywhere no longer speeds the shot up by mistake; only a clean tap does. Swiping up or down on the dial before the swing explains that roll and spin go on in the air.
