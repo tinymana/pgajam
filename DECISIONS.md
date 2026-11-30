@@ -167,7 +167,7 @@ An engine change to ball behaviour. Plants are a trunk post and an upright ellip
 
 **Decided by:** creative director ("once your round is done the player when he plays again should still be on fire"; "not insanely in love with the player being this red, maybe make him steam a bit").
 
-Momentum was already kept between rounds within one visit but was lost when the page was reopened. It is now saved on the device per set of initials and restored when the golfer is chosen. The rules for gaining and losing heat are unchanged (engine untouched). The red tint on the golfer is gone; steam puffs rise from his head and shoulders while On Fire. **Open:** heat is not sent to the server with rep and wardrobe, so it does not follow a golfer to another device.
+Momentum was already kept between rounds within one visit but was lost when the page was reopened. It is now saved on the device per set of initials and restored when the golfer is chosen. The rules for gaining and losing heat are unchanged (engine untouched). **Amended the same night at his word ("Ice cold should not carry over between rounds"):** a cold streak is cleared when a round starts; only heat carries. The red tint on the golfer is gone; steam puffs rise from his head and shoulders while On Fire. **Open:** heat is not sent to the server with rep and wardrobe, so it does not follow a golfer to another device.
 
 ## D-36 — Online leaderboards (29 Nov 2026)
 

@@ -1781,6 +1781,11 @@ export class Game {
     this.duel = duel;
     this.duelResult = null;
     this.pinActive = false;
+    // Heat carries into a new round; a cold spell does not. Every round starts thawed.
+    if (this.momentum.coldStreak > 0) {
+      this.momentum = { ...this.momentum, coldStreak: 0 };
+      writeMomentum(this.initials, this.momentum);
+    }
     this.audio.unlock();
     this.audio.start();
     this.menu = null;

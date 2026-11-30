@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Ice Cold ends with the round.** On Fire and Heating Up still carry into the next round and the next visit; a cold spell is wiped when a new round starts.
+
 - **Fixed: the right hand let go of the club during the swing.** Since the grip change, the right hand's target was being wiped out between the two passes that place it, so the arm pointed at the ground: barely visible at address, obvious at the top of the backswing.
 
 - **Aim with a finger.** On a touch screen, dragging sideways turns the aim (a finger that sets off sideways before any backswing is aiming, not swinging). The hold-to-turn AIM buttons are gone; they read as a second pair of DRAW/FADE buttons. Mouse and keyboard are unchanged.
