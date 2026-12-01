@@ -386,7 +386,6 @@ export class Game {
   /** When the clubhouse last asked how many pin tries are left. */
   private pinCheckedAt = -Infinity;
   /** Where the closest-to-the-pin screen was opened from, for its BACK. */
-  private pinFrom: "daily" | "compete" = "daily";
   /** The daily challenge being played: its tries so far, and whether it counts. */
   private challenge: { kind: DailyKind; counts: boolean; id: number | null; shot: number; points: number[]; score: number | null; note: string } | null = null;
   /** The daily challenges' boards as last read, and which one is open. */
@@ -778,7 +777,6 @@ export class Game {
         index: at,
         items: [
           { label: "MULTIPLAYER", art: "duel", detail: dares > 0 ? `${dares} ${dares === 1 ? "DARE" : "DARES"} WAITING` : "DARE A FRIEND TO BEAT YOUR ROUND", about: "Send a round to a friend. They play the same course in their own time. Fewest strokes wins.", ...(dares > 0 ? { badge: dares } : {}) },
-          { label: "CLOSEST TO THE PIN", art: "ctp", detail: `THIS WEEK · ${weeklyPin().yards} YDS · WINNER GETS ${PIN_PRIZE.toLocaleString()} REP`, about: "One approach shot, the same for everyone, five tries a day. Nearest ball of the week takes the rep." },
           { label: "LEADERBOARD", art: "board", detail: this.server ? "QUICK PLAY · THIS WEEK AND ALL TIME" : "NOT AVAILABLE HERE", about: "Who is top on Mana Springs. Every round you finish signed in counts." },
           { label: "BACK" },
         ],
@@ -840,12 +838,12 @@ export class Game {
       menu = {
         id,
         title: "CLOSEST TO THE PIN",
-        subtitle: `${spec.yards} YDS · WIND ${spec.windMph} MPH · NEAREST BALL THIS WEEK WINS ${PIN_PRIZE.toLocaleString()} REP`,
+        subtitle: `${spec.yards} YDS · WIND ${spec.windMph} MPH · TOP THREE THIS WEEK WIN REP`,
         index: at,
         items: [
           { label: "TAKE THE SHOT", tone: "gold", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.pinOfflineNow ? "CAN'T REACH THE SERVER · PRACTICE" : held === null ? "LOADING" : left > 0 ? `${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "NO TRIES LEFT TODAY · PRACTICE" },
           ...(held?.rows ?? []).map((row, n) => ({ label: `${n + 1}. ${row.tag}${row.tag === this.session?.tag ? " ◀" : ""}`, detail: feetInches(row.cm), who: row.tag, photo: row.photo, chip: String(n + 1), tone: n === 0 ? ("gold" as const) : ("plain" as const), score: feetInches(row.cm) })),
-          ...(held?.last ? [{ label: `LAST WEEK: ${held.last.tag}`, detail: `${feetInches(held.last.cm)} · WON ${PIN_PRIZE.toLocaleString()} REP`, who: held.last.tag, chip: "LAST WEEK", tone: "good" as const, score: feetInches(held.last.cm) }] : []),
+          ...(held?.last ? [{ label: `LAST WEEK: ${held.last.tag}`, detail: `${feetInches(held.last.cm)} · FIRST PLACE`, who: held.last.tag, chip: "LAST WEEK", tone: "good" as const, score: feetInches(held.last.cm) }] : []),
           { label: "BACK" },
         ],
       };
@@ -1046,9 +1044,6 @@ export class Game {
       case "compete":
         if (i === 0) this.openDuels();
         else if (i === 1) {
-          this.pinFrom = "compete";
-          this.openPin();
-        } else if (i === 2) {
           this.showBoard(QUICK_PLAY_BOARD, "MANA SPRINGS", true);
           this.openMenu("board");
         } else this.openMenu("lobby", 1);
@@ -1056,7 +1051,6 @@ export class Game {
       case "daily":
         if (last) this.openMenu("lobby", 4);
         else if (i === 0) {
-          this.pinFrom = "daily";
           this.openPin();
         } else this.openDaily(i === 1 ? "targets" : i === 2 ? "putt" : "drive");
         break;
@@ -1325,13 +1319,13 @@ export class Game {
     if (id === "pause") return this.resumeShot();
     if (id === "lobby") this.openMenu("title");
     else if (id === "options") this.openMenu("lobby", 5);
-    else if (id === "pin" && this.pinFrom === "daily") this.openMenu("daily", 0);
+    else if (id === "pin") this.openMenu("daily", 0);
     else if (id === "daily") this.openMenu("lobby", 4);
     else if (id === "dailyBoard") this.openMenu("daily", { targets: 1, putt: 2, drive: 3 }[this.dailyKind]);
     else if (id === "play") this.openMenu("lobby");
     else if (id === "compete") this.openMenu("lobby", 1);
     else if (id === "biome" || id === "vault" || id === "course") this.openMenu("play", id === "vault" ? 2 : 1);
-    else if (id === "duels" || id === "board" || id === "pin") this.openMenu("compete", id === "duels" ? 0 : id === "pin" ? 1 : 2);
+    else if (id === "duels" || id === "board") this.openMenu("compete", id === "duels" ? 0 : 1);
   }
 
   /** From the start screen: in to the clubhouse, by way of the initials when they are not known yet. */
@@ -3990,8 +3984,6 @@ function accountsOff(): boolean {
 /** The menus drawn as picture panels standing side by side. */
 export const PANEL_MENUS: ReadonlySet<MenuId> = new Set<MenuId>(["lobby", "play", "compete", "biome", "vault", "daily"]);
 
-/** What the week's closest to the pin pays its winner. The server pays it; this is for the screens. */
-const PIN_PRIZE = 1000;
 /** Rep for a hole in one. The server's rep check allows for it (supabase/migrations/0007_hole_in_one.sql). */
 const HOLE_IN_ONE_REP = 5000;
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Closest to the Pin is only under Daily Challenges now.** Compete is down to Multiplayer and the Leaderboard. The pin's screen also now says the top three each week win rep (as since 0008), not a single 1,000-rep winner.
 - **Daily challenges say when the server hasn't had its update.** If the server answers but the daily challenges' SQL (0008) hasn't been run on it, the challenge now says "NOT ON THE SERVER YET · PRACTICE" instead of "CAN'T REACH THE SERVER".
 - **Graphics pass, part one.**
   - **Grass up close.** Within about 50 m of the camera the turf gets fine blades of light and dark, fading out with distance. Grass seen at a low angle also picks up a sheen from the sky, so fairways brighten toward the distance and over the brows of slopes. Sand gets a finer grain.

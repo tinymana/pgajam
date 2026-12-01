@@ -660,7 +660,9 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "compete");
   await shot(page, "03w-compete-menu", 400);
-  for (let i = 0; i < 2; i++) await page.keyboard.press("d");
+  // Compete holds Multiplayer and the Leaderboard; Closest to the Pin lives under Daily Challenges.
+  expect((await state(page)).menu?.items.map((item) => item.label)).toEqual(["MULTIPLAYER", "LEADERBOARD", "BACK"]);
+  await page.keyboard.press("d");
   expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("LEADERBOARD");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "board" && window.__arcadeGolf!.state().menu?.items.length === 4);
@@ -670,11 +672,15 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   expect((await state(page)).menu?.items[0]?.label).toBe("ALL TIME");
   await shot(page, "03m-leaderboard", 500);
 
-  // The weekly closest to the pin, from the lobby: one shot, measured, and back to the board.
+  // The weekly closest to the pin, under Daily Challenges: one shot, measured, and back to the board.
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "compete");
-  // Back on Leaderboard; Closest to the Pin is one to the left.
-  await page.keyboard.press("a");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
+  // Back on Compete; Daily Challenges is three to the right, and Closest to the Pin is its first panel.
+  for (let i = 0; i < 3; i++) await page.keyboard.press("d");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "daily");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pin" && window.__arcadeGolf!.state().menu?.items.length === 5);
   expect((await state(page)).menu?.items[0]?.detail).toBe("5 TRIES LEFT TODAY");
@@ -696,11 +702,10 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
 
   // The options, from the clubhouse: signed in, they offer changing the PIN and signing out.
   await page.keyboard.press("Escape");
-  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "compete");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "daily");
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
   // The daily challenges have their own panel in the clubhouse, flagged with the tries left today.
-  for (let i = 0; i < 3; i++) await page.keyboard.press("d");
   expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("DAILY CHALLENGES");
   await page.keyboard.press("d");
   expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("OPTIONS");
