@@ -1,5 +1,5 @@
 import { SURFACE, plantsOf, pondReach, type Terrain } from "@pgajam/engine";
-import { cameraPosition, clamp, color as colorNode, dot, float, length, max as maxNode, mix, normalWorld, normalize, positionWorld, pow, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
+import { cameraPosition, clamp, color as colorNode, dot, float, length, max as maxNode, mix, normalWorld, normalize, positionWorld, pow, reflect, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
 import bunkerSandTile from "../assets/ground/bunkerSand.jpg";
@@ -514,7 +514,8 @@ export class SceneView {
     const near = smoothstep(float(48), float(6), length(toCamera));
     const blades = textureNode(bladeTexture(), positionWorld.xz.mul(1 / 0.9)).r;
     const grassy = sandWeight.oneMinus();
-    const bladeLight = mix(float(1), blades.mul(0.55).add(0.72), near.mul(grassy.mul(0.85).add(0.15)));
+    // Greens are cut short: only a hint of blade there.
+    const bladeLight = mix(float(1), blades.mul(0.55).add(0.72), near.mul(grassy.mul(0.85).add(0.15)).mul(greenWeight.mul(-0.6).add(1)));
     const material = new THREE.MeshLambertNodeMaterial();
     material.colorNode = vec4(
       layer(look.ground.rough)
@@ -607,7 +608,9 @@ export class SceneView {
         shade = (surface === SURFACE.TEE ? 0.56 : 0.47) + (blotch(mx, mz, 7) - 0.5) * 0.06;
       } else if (surface === SURFACE.GREEN) {
         layer = 2;
-        shade = 0.52 + stripe((mx - mz) / 6) * 0.04 + (blotch(mx, mz, 8) - 0.5) * 0.05;
+        // Mown both ways, tournament style: a soft checkerboard of light and dark diamonds.
+        const soft = (v: number): number => Math.min(1, Math.max(-1, v * 3));
+        shade = 0.52 + soft(stripe((mx - mz) / 9)) * soft(stripe((mx + mz) / 9)) * 0.05 + (blotch(mx, mz, 8) - 0.5) * 0.05;
       } else if (surface === SURFACE.SAND) {
         shade = 0.5 + (blotch(mx, mz, 14) - 0.5) * 0.1;
       } else {
@@ -684,10 +687,17 @@ export class SceneView {
     const tilt = vec2(a.g.sub(b.g), a.b.sub(b.b)).mul(1.4);
     const normal = normalize(vec3(tilt.x, float(1), tilt.y));
     const view = normalize(cameraPosition.sub(positionWorld));
-    const fresnel = pow(float(1).sub(clamp(dot(view, normal), 0, 1)), 5).mul(0.45);
+    // Schlick's fresnel: looking straight down you see into the water; at a low angle it turns
+    // into a mirror of the sky. Capped short of a full mirror so the pond keeps its colour.
+    const fresnel = pow(float(1).sub(clamp(dot(view, normal), 0, 1)), 5).mul(0.78).add(0.06);
 
     const tint = colorNode(new THREE.Color(look.water).lerp(new THREE.Color(0xffffff), 0.55));
-    const sky = colorNode(new THREE.Color(look.skyLight).lerp(new THREE.Color(look.skyTop), 0.4));
+    // The sky it mirrors: the dome's own gradient along the reflected ray (haze low, deep blue
+    // high), with the low sun's warm glow laid across the ripples in a streak.
+    const bounce = reflect(view.negate(), normal);
+    const skyGradient = mix(colorNode(new THREE.Color(look.haze)), colorNode(new THREE.Color(look.skyTop)), clamp(bounce.y, 0, 1).sqrt());
+    const sunward = maxNode(dot(bounce, vec3(SKY_SUN.x, SKY_SUN.y, SKY_SUN.z)), 0);
+    const sky = skyGradient.add(colorNode(new THREE.Color(look.glow)).mul(pow(sunward, 18).mul(0.7)));
     // How far out from the middle of the pond: 0 at the centre, about 0.95 where the water meets the bank.
     const out = length(uvNode().sub(0.5)).mul(2);
     const depth = mix(float(0.62), float(1.12), smoothstep(0.3, 0.95, out));

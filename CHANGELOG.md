@@ -6,6 +6,8 @@
   - **Grass up close.** Within about 50 m of the camera the turf gets fine blades of light and dark, fading out with distance. Grass seen at a low angle also picks up a sheen from the sky, so fairways brighten toward the distance and over the brows of slopes. Sand gets a finer grain.
   - **The sun in the sky.** The sky dome now has a sun with a warm glow around it, in each course's own tint, strongest low down: a late-afternoon light. Face the sun from the tee to see it.
   - **Grounded golfers.** The golfer has two shadows now: a tight dark one under the feet, and a long soft one falling away from the sun the way the trees' shadows do. It stays true to the sun whichever way you aim.
+  - **Water mirrors the sky.** Looking down into a pond you see its colour; at a low angle it turns into a mirror of the sky above it, haze low and blue high, with the sun's warm glow streaked across the ripples.
+  - **Greens mown both ways**, in a soft checkerboard of light and dark diamonds, with only a hint of the close-up blades (they're cut short).
   - **Auto-quality for phones.** If the game drops below about 40 frames a second, it draws fewer pixels (15% at a time, never below three-quarters of the screen's own resolution) until the frame rate holds. When there's headroom again, it steps back up, but never to a sharpness that was already too slow. If fewer pixels don't help, for example on a phone in low-power mode capped at 30 frames, it puts the sharpness back.
 
 - **A welcome on the start screen.** The studio's announcer recording plays as you press start (and whenever you come back to the start screen). It respects the ANNOUNCER switch in Options.
