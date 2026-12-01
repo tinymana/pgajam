@@ -743,7 +743,7 @@ export class Game {
           // The three daily challenges have a panel of their own on the main menu.
           {
             label: "DAILY CHALLENGES",
-            art: "ctp",
+            art: "daily",
             detail: dailyLeft > 0 ? `${dailyLeft} ${dailyLeft === 1 ? "TRY" : "TRIES"} LEFT TODAY · WEEKLY REP` : "PIN · TARGETS · BULLSEYE DRIVE · WEEKLY REP",
             about: "Closest to the Pin, Target Practice and Bullseye Drive. Five tries a day at each; the week's top three win rep.",
             ...(dailyLeft > 0 ? { badge: dailyLeft } : {}),
@@ -788,8 +788,8 @@ export class Game {
         index: at,
         items: [
           { label: "CLOSEST TO THE PIN", art: "ctp", detail: `${left(this.pinBoardNow?.left)}${pin.yards} YDS · ONE SHOT`, about: "One approach shot, the same for everyone. Nearest ball of the week wins.", ...(this.session && (this.pinBoardNow?.left ?? 0) > 0 ? { badge: this.pinBoardNow!.left } : {}) },
-          { label: "TARGET PRACTICE", art: "mystery", detail: `${left(this.dailyBoards.targets?.left)}9 BALLS · 3 TARGETS`, about: "Bullseyes at 75, 125 and 175 yards, three balls at each. 50, 25 or 10 a ball by the ring it stops in.", ...(this.session && (this.dailyBoards.targets?.left ?? 0) > 0 ? { badge: this.dailyBoards.targets!.left } : {}) },
-          { label: "BULLSEYE DRIVE", art: "quick", detail: `${left(this.dailyBoards.drive?.left)}ONE DRIVE · ${DRIVE_YARDS} YD BULLSEYE`, about: "Yards plus a ring bonus of 50, 25 or 10. Off the fairway and out of the rings scores nothing.", ...(this.session && (this.dailyBoards.drive?.left ?? 0) > 0 ? { badge: this.dailyBoards.drive!.left } : {}) },
+          { label: "TARGET PRACTICE", art: "targets", detail: `${left(this.dailyBoards.targets?.left)}9 BALLS · 3 TARGETS`, about: "Bullseyes at 75, 125 and 175 yards, three balls at each. 50, 25 or 10 a ball by the ring it stops in.", ...(this.session && (this.dailyBoards.targets?.left ?? 0) > 0 ? { badge: this.dailyBoards.targets!.left } : {}) },
+          { label: "BULLSEYE DRIVE", art: "drive", detail: `${left(this.dailyBoards.drive?.left)}ONE DRIVE · ${DRIVE_YARDS} YD BULLSEYE`, about: "Yards plus a ring bonus of 50, 25 or 10. Off the fairway and out of the rings scores nothing.", ...(this.session && (this.dailyBoards.drive?.left ?? 0) > 0 ? { badge: this.dailyBoards.drive!.left } : {}) },
           { label: "BACK" },
         ],
       };
