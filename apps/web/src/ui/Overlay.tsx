@@ -764,59 +764,92 @@ function Leaderboard({ hud }: { hud: HudState }) {
   );
 }
 
+/** How the round went, in words: "2 BIRDIES · 1 PAR · 1 BOGEY". */
+function roundLine(hud: HudState): string {
+  const counts = new Map<string, number>();
+  hud.scores.forEach((score, i) => {
+    if (score === null || score === undefined) return;
+    const d = score - (hud.pars[i] ?? 0);
+    const name = score === 1 ? "ACE" : d <= -2 ? "EAGLE" : d === -1 ? "BIRDIE" : d === 0 ? "PAR" : d === 1 ? "BOGEY" : "DOUBLE+";
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  });
+  const plural = (name: string, n: number): string => (n === 1 || name === "DOUBLE+" ? name : name === "BOGEY" ? "BOGEYS" : `${name}S`);
+  return ["ACE", "EAGLE", "BIRDIE", "PAR", "BOGEY", "DOUBLE+"]
+    .filter((name) => counts.has(name))
+    .map((name) => `${counts.get(name)} ${plural(name, counts.get(name)!)}`)
+    .join(" · ");
+}
+
+/**
+ * The final screen: one results panel. The score and golfer up top, the card across the middle,
+ * then the board and the build side by side, with Press Start under it all.
+ */
 function Summary({ hud }: { hud: HudState }) {
   const strokes = hud.scores.reduce<number>((a, s) => a + (s ?? 0), 0);
+  const par = hud.pars.reduce((a, b) => a + b, 0);
   return (
     <div className="screen screen--panel">
-      <h1 className="headline headline--small">FINAL · {hud.courseName.toUpperCase()}</h1>
-      <div className="summary">
-        <div className="summary__score">
-          <table className={`scorecard${hud.pars.length > 3 ? " scorecard--long" : ""}`}>
-            <tbody>
-              <tr>
-                <th>HOLE</th>
-                {hud.pars.map((_, i) => (
-                  <td key={i}>{i + 1}</td>
-                ))}
-                <td className="scorecard__total">TOT</td>
-              </tr>
-              <tr>
-                <th>PAR</th>
-                {hud.pars.map((p, i) => (
-                  <td key={i}>{p}</td>
-                ))}
-                <td className="scorecard__total">{hud.pars.reduce((a, b) => a + b, 0)}</td>
-              </tr>
-              <tr className="scorecard__you">
-                <th>{hud.initials}</th>
-                {hud.scores.map((s, i) => {
-                  const d = (s ?? 0) - (hud.pars[i] ?? 0);
-                  return (
-                    <td key={i} className={d < 0 ? "under" : d > 0 ? "over" : ""}>
-                      {s ?? "-"}
-                    </td>
-                  );
-                })}
-                <td className="scorecard__total">{strokes}</td>
-              </tr>
-            </tbody>
-          </table>
-          <div className={`bigscore ${hud.totalToPar < 0 ? "bigscore--good" : hud.totalToPar > 0 ? "bigscore--bad" : ""}`}>{toPar(hud.totalToPar)}</div>
+      <div className="results">
+        <div className="results__head">
+          <span className="results__kicker">FINAL</span>
+          <span className="results__course">{hud.courseName.toUpperCase()}</span>
         </div>
-        {hud.duel?.result && (
-          <div className={`duelresult duelresult--${hud.duel.result}`}>
-            <div className="duelresult__title">{hud.duel.result === "won" ? "YOU WIN" : hud.duel.result === "lost" ? "YOU LOSE" : "ALL SQUARE"}</div>
-            <div className="duelresult__line">
-              YOU {toPar(hud.totalToPar)} · {hud.duel.rival} {toPar(hud.duel.rivalToPar)}
-            </div>
+        <div className="results__hero">
+          <div className={`bigscore ${hud.totalToPar < 0 ? "bigscore--good" : hud.totalToPar > 0 ? "bigscore--bad" : ""}`}>{toPar(hud.totalToPar)}</div>
+          <div className="results__line">
+            <b>
+              {strokes} STROKES · PAR {par}
+            </b>
+            <span>{roundLine(hud)}</span>
           </div>
-        )}
-        <Leaderboard hud={hud} />
-        <div className="card card--compact">
-          <Portrait face={hud.totalToPar < 0 ? "triumphant" : hud.totalToPar === 0 ? "smug" : hud.totalToPar > 3 ? "defeated" : "idle"} small />
-          <div className="card__right">
+          {hud.duel?.result && (
+            <div className={`duelresult duelresult--${hud.duel.result}`}>
+              <div className="duelresult__title">{hud.duel.result === "won" ? "YOU WIN" : hud.duel.result === "lost" ? "YOU LOSE" : "ALL SQUARE"}</div>
+              <div className="duelresult__line">
+                YOU {toPar(hud.totalToPar)} · {hud.duel.rival} {toPar(hud.duel.rivalToPar)}
+              </div>
+            </div>
+          )}
+          <div className="results__golfer">
+            <Portrait face={hud.totalToPar < 0 ? "triumphant" : hud.totalToPar === 0 ? "smug" : hud.totalToPar > 3 ? "defeated" : "idle"} small />
             <div className="card__nick">{hud.nickname}</div>
+          </div>
+        </div>
+        <table className={`scorecard${hud.pars.length > 3 ? " scorecard--long" : ""}`}>
+          <tbody>
+            <tr>
+              <th>HOLE</th>
+              {hud.pars.map((_, i) => (
+                <td key={i}>{i + 1}</td>
+              ))}
+              <td className="scorecard__total">TOT</td>
+            </tr>
+            <tr>
+              <th>PAR</th>
+              {hud.pars.map((p, i) => (
+                <td key={i}>{p}</td>
+              ))}
+              <td className="scorecard__total">{par}</td>
+            </tr>
+            <tr className="scorecard__you">
+              <th>{hud.initials}</th>
+              {hud.scores.map((s, i) => {
+                const d = (s ?? 0) - (hud.pars[i] ?? 0);
+                return (
+                  <td key={i} className={d < 0 ? "under" : d > 0 ? "over" : ""}>
+                    {s ?? "-"}
+                  </td>
+                );
+              })}
+              <td className="scorecard__total">{strokes}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div className={`results__lower${hud.leaders ? "" : " results__lower--single"}`}>
+          <Leaderboard hud={hud} />
+          <div className="results__build">
             {/* The golfer's skill build, as on the player card (the performance ratings are career stats now). */}
+            <div className="results__label">YOUR BUILD</div>
             <Dots attributes={buildDots(hud)} />
           </div>
         </div>

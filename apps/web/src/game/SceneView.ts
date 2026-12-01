@@ -24,7 +24,7 @@ import { GolferRig, type ClubKind } from "./golferRig";
 import { PATTERN_COLUMNS, type Loadout } from "./locker";
 import { AutoQuality } from "./quality";
 import patternAtlasUrl from "../assets/patterns/atlas.jpg";
-import { drawCloudSprite, drawHorizonStrip, type HorizonStyle } from "./pixelArt";
+import { drawHorizonStrip, type HorizonStyle } from "./pixelArt";
 
 /**
  * Everything drawn in 3D. Presentation only: it reads course data and is told
@@ -352,18 +352,43 @@ export class SceneView {
     return ring;
   }
 
-  /** A few cumulus clouds drifting high over the course. */
+  /**
+   * Clouds: soft cumulus with lit tops and flat grey bases, and long thin stratus low over the
+   * horizon for depth. Each is one sprite with a painted texture (four of them, shared), so the
+   * whole sky costs a handful of quads. Those on the sun's side pick up its warm glow, and the
+   * lot drifts slowly round the course.
+   */
   private buildClouds(look: BiomeLook, group: THREE.Group): void {
-    const textures = [0, 1, 2].map((seed) => pixelTexture(drawCloudSprite(seed)));
+    const puffy = [0, 1, 2].map((seed) => smoothTexture(drawSoftCloud(seed, false)));
+    const flat = smoothTexture(drawSoftCloud(7, true));
+    const holder = new THREE.Group();
+    holder.position.set(this.center.x, 0, this.center.z);
+    const warm = new THREE.Color(look.glow);
+    const sunX = SKY_SUN.x;
+    const sunZ = SKY_SUN.z;
+    const sunLen = Math.hypot(sunX, sunZ);
+    const add = (texture: THREE.Texture, angle: number, radius: number, height: number, width: number, aspect: number, opacity: number): void => {
+      const material = new THREE.SpriteMaterial({ map: texture, fog: false, transparent: true, depthWrite: false, opacity });
+      // Toward the sun the cloud warms, up to halfway to the glow colour.
+      const toward = Math.max(0, (Math.sin(angle) * sunX + Math.cos(angle) * sunZ) / sunLen);
+      material.color.set(0xffffff).lerp(warm, toward * toward * 0.5);
+      const sprite = new THREE.Sprite(material);
+      sprite.scale.set(width, width * aspect, 1);
+      sprite.position.set(Math.sin(angle) * radius, height, Math.cos(angle) * radius);
+      holder.add(sprite);
+    };
     for (let i = 0; i < look.clouds; i++) {
       const angle = (i / look.clouds) * Math.PI * 2 + i * 1.7;
-      const radius = 500 + ((i * 197) % 600);
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures[i % 3]!, fog: false, transparent: true, depthWrite: false }));
-      const size = 210 + ((i * 83) % 160);
-      sprite.scale.set(size, size * 0.42, 1);
-      sprite.position.set(this.center.x + Math.sin(angle) * radius, 250 + ((i * 59) % 190), this.center.z + Math.cos(angle) * radius);
-      group.add(sprite);
+      add(puffy[i % 3]!, angle, 520 + ((i * 197) % 620), 240 + ((i * 59) % 200), 240 + ((i * 83) % 200), 0.5, 0.96);
     }
+    // Stratus: far out and low, where they layer against the mountains and the haze.
+    const streaks = Math.max(2, Math.round(look.clouds * 0.6));
+    for (let i = 0; i < streaks; i++) {
+      const angle = (i / streaks) * Math.PI * 2 + 0.9 + i * 0.6;
+      add(flat, angle, 1300 + ((i * 131) % 400), 150 + ((i * 41) % 90), 520 + ((i * 97) % 300), 0.16, 0.7);
+    }
+    this.clouds = holder;
+    group.add(holder);
   }
 
   /**
@@ -1598,10 +1623,14 @@ export class SceneView {
   }
 
   render(): void {
+    // The clouds drift: a full turn round the course every hour or so.
+    if (this.clouds) this.clouds.rotation.y = (performance.now() / 1000) * 0.0017;
     this.renderer.render(this.scene, this.camera);
     this.watchFrames();
   }
 
+  /** The clouds, turned slowly about the course's centre each frame. */
+  private clouds: THREE.Group | null = null;
   /** Off in automated browsers (they draw in software, slowly, and their screenshots should stay sharp) unless ?autoq=1. */
   autoQuality = !navigator.webdriver || new URLSearchParams(window.location.search).get("autoq") === "1";
   /** Trades resolution for frame rate on slow devices (see quality.ts). */
@@ -1693,6 +1722,72 @@ function grainTexture(): THREE.CanvasTexture {
   texture.anisotropy = 8;
   texture.needsUpdate = true;
   return texture;
+}
+
+/** A canvas as a mipmapped, smoothly filtered texture. */
+function smoothTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/**
+ * A painted cloud: overlapping soft puffs, drawn first as a cool grey body and again, smaller and
+ * raised, as a white sunlit top, so each puff is lit from above. The base is cut flat with a soft
+ * edge, as real cumulus sit on a level. `flat` paints a long thin stratus instead.
+ */
+function drawSoftCloud(seed: number, flat: boolean): HTMLCanvasElement {
+  const width = 512;
+  const height = flat ? 96 : 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  let state = seed * 2654435761 + 97;
+  const random = (): number => {
+    state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+    return state / 4294967296;
+  };
+  const base = flat ? height * 0.62 : height * 0.78;
+  const puffs: { x: number; y: number; r: number }[] = [];
+  const count = flat ? 26 : 18;
+  for (let i = 0; i < count; i++) {
+    const along = 0.12 + 0.76 * ((i + random()) / count);
+    // Bigger, taller puffs toward the middle: a domed cumulus.
+    const middle = 1 - Math.abs(along - 0.5) * 2;
+    const r = flat ? 14 + random() * 16 : 30 + middle * 46 + random() * 22;
+    const y = base - r * (flat ? 0.5 : 0.35 + middle * 0.55 + random() * 0.3);
+    puffs.push({ x: along * width, y, r });
+  }
+  const puff = (x: number, y: number, r: number, inner: string, outer: string): void => {
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
+    gradient.addColorStop(0, inner);
+    gradient.addColorStop(0.6, inner);
+    gradient.addColorStop(1, outer);
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (const p of puffs) puff(p.x, p.y, p.r, "rgba(196,206,226,0.95)", "rgba(196,206,226,0)");
+  for (const p of puffs) puff(p.x, p.y - p.r * 0.22, p.r * 0.78, "rgba(255,255,255,0.95)", "rgba(255,255,255,0)");
+  // The flat base: everything below it fades out over a few pixels, then a slight grey underside.
+  ctx.globalCompositeOperation = "destination-out";
+  const cut = ctx.createLinearGradient(0, base - 6, 0, base + 10);
+  cut.addColorStop(0, "rgba(0,0,0,0)");
+  cut.addColorStop(1, "rgba(0,0,0,1)");
+  ctx.fillStyle = cut;
+  ctx.fillRect(0, base - 6, width, height - base + 6);
+  ctx.globalCompositeOperation = "source-atop";
+  const shade = ctx.createLinearGradient(0, base - (flat ? 20 : 60), 0, base);
+  shade.addColorStop(0, "rgba(150,160,190,0)");
+  shade.addColorStop(1, "rgba(150,160,190,0.55)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, width, base + 10);
+  ctx.globalCompositeOperation = "source-over";
+  return canvas;
 }
 
 let bladeCache: THREE.CanvasTexture | null = null;

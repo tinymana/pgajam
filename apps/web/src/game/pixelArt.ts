@@ -224,36 +224,6 @@ export function drawScrubSprite(seed: number, rock: boolean): HTMLCanvasElement 
   return s.toCanvas();
 }
 
-/** A puffy cumulus cloud, flat-bottomed, lit from above. */
-export function drawCloudSprite(seed: number): HTMLCanvasElement {
-  const s = new Sprite(96, 40);
-  const rand = lcg(seed * 977 + 1);
-  const tones: readonly RGB[] = [
-    [176, 190, 214],
-    [206, 216, 232],
-    [232, 238, 246],
-    [255, 255, 255],
-  ];
-  const puffs: [number, number, number][] = [];
-  for (let i = 0; i < 8; i++) puffs.push([14 + rand() * 68, 20 + rand() * 8, 7 + rand() * 9]);
-  for (let y = 1; y < 34; y++) {
-    for (let x = 1; x < 95; x++) {
-      let depth = -1;
-      let lift = 0;
-      for (const [cx, cy, r] of puffs) {
-        const d = Math.hypot(x - cx, (y - cy) * 1.25) / r;
-        if (d < 1 && 1 - d > depth) {
-          depth = 1 - d;
-          lift = (cy - y) / r;
-        }
-      }
-      if (depth < 0 || y > 30) continue;
-      s.set(x, y, shade(x, y, 0.5 + lift * 0.5, tones));
-    }
-  }
-  return s.toCanvas();
-}
-
 const SHIRTS: RGB[] = [
   [230, 40, 40],
   [250, 210, 30],
