@@ -688,7 +688,8 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
 
   // Multiplayer, under Compete: a dare from ABC is waiting; taking it starts the same course with the target shown.
-  for (let i = 0; i < 3; i++) await page.keyboard.press("a");
+  // (Back from Options the clubhouse is on Options; Compete is four to the left.)
+  for (let i = 0; i < 4; i++) await page.keyboard.press("a");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "compete");
   await page.keyboard.press("Enter");
