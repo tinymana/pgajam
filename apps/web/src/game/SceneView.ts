@@ -722,7 +722,8 @@ export class SceneView {
           for (const r of [inner, ring.radius]) {
             const x = target.x + Math.cos(a) * r;
             const z = target.z + Math.sin(a) * r;
-            positions.push(x, this.terrain.height(x, z) + 0.05, z);
+            // Lifted as the landing ring is: the drawn ground can sit a little above the true height.
+            positions.push(x, this.terrain.height(x, z) + 0.15, z);
           }
           if (i < segments) {
             const k = i * 2;
@@ -743,6 +744,7 @@ export class SceneView {
         });
         const mesh = new THREE.Mesh(geometry, material);
         mesh.renderOrder = 2;
+        mesh.frustumCulled = false;
         group.add(mesh);
         inner = ring.radius;
       }
@@ -1215,7 +1217,7 @@ export class SceneView {
   private holeBeam(): THREE.Mesh {
     if (this.beam) return this.beam;
     const height = 3.2;
-    const geometry = new THREE.CylinderGeometry(0.07, 0.035, height, 20, 8, true);
+    const geometry = new THREE.CylinderGeometry(0.13, 0.06, height, 20, 8, true);
     geometry.translate(0, height / 2, 0);
     // Fade by height through the vertex colours (additive, so dark is see-through).
     const position = geometry.getAttribute("position");
