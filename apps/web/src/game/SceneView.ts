@@ -1,5 +1,5 @@
 import { SURFACE, edgeDistances, plantsOf, pondReach, type EdgeDistances, type Terrain } from "@pgajam/engine";
-import { cameraPosition, clamp, color as colorNode, dot, float, instanceIndex, length, max as maxNode, mix, normalWorld, normalize, pass, positionLocal, positionWorld, pow, reflect, sin, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
+import { cameraPosition, clamp, color as colorNode, dot, float, instanceIndex, length, max as maxNode, mix, normalWorld, normalize, pass, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
 import bunkerSandTile from "../assets/ground/bunkerSand.jpg";
@@ -1053,9 +1053,11 @@ export class SceneView {
         // real one sits in its own shade, and the crown sways a little in the breeze, the top most,
         // each tree on its own beat. Both in the shader, so they cost nothing per frame.
         const material = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
-        const rise = positionLocal.y;
+        // (positionGeometry is the model's own, 0 at the foot to 1 at the top; positionLocal has
+        // already been placed by the instance, in metres, so the sway is added in metres.)
+        const rise = positionGeometry.y;
         material.colorNode = textureNode(texture, uvNode()).mul(mix(float(0.58), float(1.04), smoothstep(float(0.05), float(0.9), rise)));
-        const sway = sin(time.mul(1.25).add(float(instanceIndex).mul(1.7))).mul(rise.mul(rise)).mul(0.018);
+        const sway = sin(time.mul(1.25).add(float(instanceIndex).mul(1.7))).mul(rise.mul(rise)).mul(0.22);
         material.positionNode = positionLocal.add(vec3(sway, 0, sway.mul(0.6)));
         meshes = model.levels.map((url) => {
           const made = new THREE.InstancedMesh(new THREE.BufferGeometry(), material, mine.length * copies);
@@ -1121,7 +1123,8 @@ export class SceneView {
     };
     const x0 = Math.round(cx);
     const z0 = Math.round(cz);
-    for (let k = -reach; k <= reach; k++) {
+    // Lines every 2 m: enough to read the slope, light enough not to crowd the putt's own line.
+    for (let k = -reach; k <= reach; k += 2) {
       for (let t = -reach; t < reach; t += step) {
         // One piece of a line running east-west, and one running north-south.
         for (const [ax, az, bx, bz] of [
@@ -1155,12 +1158,12 @@ export class SceneView {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false }));
+    const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false }));
     lines.frustumCulled = false;
     lines.renderOrder = 2;
     const beadCount = flow.length / 8;
     if (beadCount > 0) {
-      const beads = new THREE.InstancedMesh(new THREE.CircleGeometry(0.03, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, depthWrite: false }), beadCount);
+      const beads = new THREE.InstancedMesh(new THREE.CircleGeometry(0.026, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }), beadCount);
       beads.frustumCulled = false;
       beads.renderOrder = 3;
       beads.userData.flow = Float32Array.from(flow);
@@ -1384,6 +1387,11 @@ export class SceneView {
       material.needsUpdate = true;
     };
     image.src = patternAtlasUrl;
+  }
+
+  /** How solid the aim line is drawn, 0–1 (the putting line is fainter with less Vision). */
+  setAimStrength(strength: number): void {
+    (this.aimLine.material as THREE.MeshBasicMaterial).opacity = strength;
   }
 
   /** The colour of the aim line. */

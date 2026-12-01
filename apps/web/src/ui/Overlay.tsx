@@ -1273,6 +1273,8 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
 export function Overlay({ game }: { game: Game }) {
   const hud = useStore(game.store);
   const inPlay = hud.phase === "intro" || hud.phase === "aim" || hud.phase === "flight" || hud.phase === "holeOut";
+  // Waved off once, the turn-sideways prompt stays away for the visit.
+  const [uprightOk, setUprightOk] = useState(false);
   return (
     <div className={`overlay${hud.clutch ? " overlay--clutch" : ""}`} data-phase={hud.phase} style={{ "--title-art": `url(${titleArt})` } as React.CSSProperties}>
       {hud.phase === "loading" && <div className="screen screen--loading"><div className="blink start">LOADING</div></div>}
@@ -1285,10 +1287,13 @@ export function Overlay({ game }: { game: Game }) {
       {hud.phase === "title" && <Title game={game} />}
       {(inPlay || hud.phase === "pinDone") && (
         // Shown only on a phone held upright (see arcade.css): the course needs the screen sideways.
-        <div className="rotate" role="status">
+        <div className={`rotate${uprightOk ? " rotate--waved" : ""}`} role="status">
           <span className="rotate__phone" aria-hidden="true" />
           <b>TURN YOUR PHONE SIDEWAYS</b>
           <small>THE COURSE PLAYS ON A WIDE SCREEN</small>
+          <button type="button" className="rotate__anyway" onClick={() => setUprightOk(true)}>
+            PLAY UPRIGHT ANYWAY
+          </button>
         </div>
       )}
       {(hud.phase === "menu" || hud.phase === "card" || hud.phase === "summary") && hud.initials.length >= 3 && (

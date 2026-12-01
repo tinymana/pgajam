@@ -407,3 +407,35 @@ export function reconcile(device: Save, server: Save, created: boolean, owner: s
   if ((created && owner === null) || device.repEarned > server.repEarned) return { keep: "device", save: device };
   return { keep: "server", save: server };
 }
+
+// --- Who's online ------------------------------------------------------------------
+
+/** Someone signed in and playing in the last three minutes. */
+export interface OnlineGolfer {
+  tag: string;
+  photo: string | null;
+  /** What they are up to, e.g. "IN THE CLUBHOUSE"; empty when not said. */
+  doing: string;
+  /** Seconds since they were last seen. */
+  ago: number;
+}
+
+/** I'm here: marks the signed-in golfer as online, doing `doing`. */
+export async function ping(server: Server, token: string, doing: string, fetcher: Fetch = defaultFetch): Promise<boolean> {
+  const body = await call(server, "teejam_ping", { p_token: token, p_doing: doing.slice(0, 40) }, fetcher);
+  return body !== null && body["ok"] === true;
+}
+
+/**
+ * Who else is online. Null when it cannot be had; "setup" when the server is there but has not
+ * had its who's-online update (0009_whos_online.sql) run.
+ */
+export async function online(server: Server, token: string, fetcher: Fetch = defaultFetch): Promise<OnlineGolfer[] | "setup" | null> {
+  const body = await call(server, "teejam_online", { p_token: token }, fetcher);
+  if (body?.[NOT_SET_UP] === true) return "setup";
+  const rows = body?.["rows"];
+  if (!body || body["ok"] !== true || !Array.isArray(rows)) return null;
+  return rows
+    .filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null)
+    .map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), photo: pictureOf(row["photo"]), doing: String(row["doing"] ?? "").slice(0, 40), ago: count(row["ago"]) }));
+}

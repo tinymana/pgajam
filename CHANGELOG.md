@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The putt's line bends with the green.** When putting, the aim line is the putt itself, rolled at the pace it needs, curving with the break. How far along it shows, and how bold it's drawn, follow your Vision: faint and short early on, strong and all the way to the hole with experience. The slope grid is toned down to go with it: lines every 2 m instead of every metre, much fainter, with the ant trails kept.
+- **iPads can play upright.** The "turn your phone sideways" prompt now only appears on phone-sized screens, so an iPad held upright (often locked that way) plays as it is. Phones get a **PLAY UPRIGHT ANYWAY** button on the prompt for when rotation is locked.
+- **Who's online.** Signed in, the game tells the server once a minute that you're here and what you're doing ("IN THE CLUBHOUSE", "PLAYING MANA SPRINGS", "ON A DARE AT …", "ON THE DAILY CHALLENGES"). Compete's panel says how many others are online. In Multiplayer, everyone seen in the last three minutes is listed at the top. Pick one and the challenge screen opens with their name filled in: press Enter to dare them with your last round. Needs `0009_whos_online.sql` run on the server. Until then nobody shows as online and everything else works as before. (Compete's panel also no longer mentions Closest to the Pin, which moved to Daily Challenges.)
 - **Graphics pass, part three.**
   - **Trees** sit in their own shade, darker toward the foot and under the crown, and sway gently in the breeze, each on its own beat.
   - **Glow.** The brightest things (the sun, the cup light, glints off the water) bleed a soft halo. It costs a few extra passes, so it switches itself off for good the first time auto-quality has to lower a phone's resolution.

@@ -339,7 +339,15 @@ I chose the light over leaving the flag in: a 3.2 m shaft rising from the cup, b
 
 **Asked for by:** creative director, who chose all four from a list ("even more chance to improve graphics without sacrificing playability?").
 
-- **Trees:** the studio tree models moved to a node material. Colour scales from 0.58 at the foot to 1.04 at the top. A vertex sway of 1.8% of height × height² runs on `time` plus the instance index. Both are in the shader, so they add nothing per frame on the CPU.
+- **Trees:** the studio tree models moved to a node material. Colour scales from 0.58 at the foot to 1.04 at the top. A vertex sway of up to 0.22 m at the crown, scaled by height² in the model's own 0–1 space (positionGeometry: three applies the instance transform before positionNode, so positionLocal is already in metres), runs on `time` plus the instance index. Both are in the shader, so they add nothing per frame on the CPU.
 - **Glow:** three's RenderPipeline with a bloom node (strength 0.5, radius 0.35, threshold 0.9), so only near-white things glow and the sky doesn't. It's drawn only while auto-quality has never lowered the resolution. The first step down turns it off, and the ceiling rule (D-49) means it never comes back on that device. It's off in automated browsers unless `?glow=1` or the `glow()` test hook is used.
 - **Crowd shadows:** one instanced soft disc per spectator (0.42 m, 45% black), nudged away from the sun.
 - **Haze:** linear fog from 160 m to 1450 m (previously 420 m to 1700 m).
+
+## D-53 — Who's online (1 Dec 2026)
+
+**Asked for by:** creative director. "A who's online so you can challenge fellow Tee Jammers."
+
+- **Presence is a heartbeat, not a live connection.** `teejam_ping(token, doing)` is called once a minute while the tab is visible and the golfer is signed in. It stamps `seen_at` on the player and keeps `doing` to 40 sanitised characters. `teejam_online(token)` lists others seen in the last 3 minutes, up to 30, most recent first. Supabase Realtime presence was the alternative. A heartbeat needs no extra connection or library, costs one tiny call a minute, and fits the "only RPC functions" rule (D-34).
+- **Daring someone online reuses the existing dare.** It opens the challenge screen with their tag filled in, so the player still confirms with Enter, and it sends their last round, the same as typing the tag. There's no separate invite system.
+- Listing requires being signed in (a valid session). Tags and photos are already public on the leaderboards, so `doing` is the only new thing shared.

@@ -1,4 +1,4 @@
-import { SERVER, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyBoard, dailyFinish, dailyStart, type DailyBoard, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
+import { SERVER, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyBoard, dailyFinish, dailyStart, type DailyBoard, online, ping, type OnlineGolfer, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -385,6 +385,11 @@ export class Game {
   private spinY = 0;
   /** When the clubhouse last asked how many pin tries are left. */
   private pinCheckedAt = -Infinity;
+  /** Who else is online (signed in and playing in the last three minutes), as last fetched. */
+  private onlineNow: OnlineGolfer[] = [];
+  /** When this golfer last told the server they are here, and as whom. */
+  private pingedAt = -Infinity;
+  private pingedAs: string | null = null;
   /** Where the closest-to-the-pin screen was opened from, for its BACK. */
   /** The daily challenge being played: its tries so far, and whether it counts. */
   private challenge: { kind: DailyKind; counts: boolean; id: number | null; shot: number; points: number[]; score: number | null; note: string } | null = null;
@@ -712,8 +717,9 @@ export class Game {
       this.pinCheckedAt = this.clock;
       const session = this.session;
       const server = this.server;
-      void Promise.all([pinBoard(server, session.token), dailyBoard(server, session.token, "targets"), dailyBoard(server, session.token, "putt"), dailyBoard(server, session.token, "drive")]).then(([pin, targets, putt, drive]) => {
+      void Promise.all([pinBoard(server, session.token), dailyBoard(server, session.token, "targets"), dailyBoard(server, session.token, "putt"), dailyBoard(server, session.token, "drive"), online(server, session.token)]).then(([pin, targets, putt, drive, here]) => {
         if (this.session !== session) return;
+        if (here !== null) this.onlineNow = here === "setup" ? [] : here;
         if (pin) this.pinBoardNow = pin;
         if (targets && targets !== "setup") this.dailyBoards.targets = targets;
         if (putt && putt !== "setup") this.dailyBoards.putt = putt;
@@ -735,7 +741,7 @@ export class Game {
         index: at,
         items: [
           { label: "PLAY", art: "quick", detail: "QUICK PLAY · COURSE PORTAL · COURSE VAULT", about: "Straight to the first tee, a brand new nine, or a course you kept." },
-          { label: "COMPETE", art: "duel", detail: "MULTIPLAYER · CLOSEST TO THE PIN · LEADERBOARD", about: "Dare a friend, take this week's shot at the pin, and see who is top.", ...(dares > 0 ? { badge: dares } : {}) },
+          { label: "COMPETE", art: "duel", detail: this.onlineNow.length > 0 ? `${this.onlineNow.length} ONLINE NOW · DARE THEM` : "MULTIPLAYER · LEADERBOARD", about: "See who's online and dare them to beat your round, and see who is top.", ...(dares > 0 ? { badge: dares } : {}) },
           {
             label: "MY CAREER",
             art: "career",
@@ -903,6 +909,14 @@ export class Game {
         index: at,
         items: [
           { label: "CHALLENGE A FRIEND", tone: "gold", detail: last ? `${last.name.toUpperCase()} · ${last.holes} HOLES · YOUR ${sign(last.toPar)}` : "PLAY A ROUND FIRST · THEN SEND IT" },
+          // Who's online: pick one to send them your last round.
+          ...this.onlineNow.map((golfer) => ({
+            label: `● ${golfer.tag}`,
+            detail: `${golfer.doing || "ONLINE"} · ${last ? "ENTER TO DARE" : "PLAY A ROUND TO DARE THEM"}`,
+            who: golfer.tag,
+            chip: "ONLINE",
+            tone: "good" as const,
+          })),
           ...rows.map((row) => {
             const where = `${row.name.toUpperCase()} · ${row.holes}H`;
             const result = outcome(row);
@@ -1078,9 +1092,11 @@ export class Game {
         else this.beginGeneration(newSeed(), ([undefined, "parkland", "links", "desert"] as const)[i]);
         break;
       case "duels": {
-        const row = (this.duels ?? [])[i - 1];
+        const here = this.onlineNow[i - 1];
+        const row = (this.duels ?? [])[i - 1 - this.onlineNow.length];
         if (last) this.menuBack();
         else if (i === 0) this.pickRival();
+        else if (here) this.pickRival(here.tag);
         else if (row && row.open && !row.sent) this.playDuel(row);
         break;
       }
@@ -2005,11 +2021,37 @@ export class Game {
   }
 
   /** The multiplayer menu, with the golfer's challenges fetched fresh. */
+  /** Signed in, tells the server once a minute that this golfer is here and what they are up to (for who's online). */
+  private keepOnline(): void {
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session || document.visibilityState !== "visible") return;
+    if (this.pingedAs === session.token && this.clock - this.pingedAt < 60) return;
+    this.pingedAt = this.clock;
+    this.pingedAs = session.token;
+    void ping(server, session.token, this.doing());
+  }
+
+  /** What this golfer is up to, as others see it in who's online. */
+  private doing(): string {
+    const playing = this.phase === "intro" || this.phase === "aim" || this.phase === "flight" || this.phase === "holeOut" || this.phase === "pinDone";
+    if (!playing) return this.phase === "locker" ? "IN THE PRO SHOP" : "IN THE CLUBHOUSE";
+    if (this.challenge || this.pinActive) return "ON THE DAILY CHALLENGES";
+    const name = (this.course?.name ?? this.terrain.course.name).toUpperCase();
+    return this.duel ? `ON A DARE AT ${name}` : `PLAYING ${name}`;
+  }
+
   private openDuels(at = 0): void {
     const server = this.server;
     const session = this.session;
     this.openMenu("duels", at);
     if (!server || !session) return;
+    void online(server, session.token).then((here) => {
+      if (this.session !== session || here === null) return;
+      this.onlineNow = here === "setup" ? [] : here;
+      if (this.menu?.id === "duels") this.openMenu("duels", this.menu.index);
+      this.publish();
+    });
     void challenges(server, session.token).then((rows) => {
       if (this.session !== session) return;
       this.duels = rows ?? this.duels;
@@ -2030,10 +2072,11 @@ export class Game {
   }
 
   /** Opens the screen that asks who to send the last round to. */
-  private pickRival(): void {
+  private pickRival(tag = ""): void {
     if (!this.server || !this.session) return this.say("SIGN IN WITH A PIN FIRST", "neutral", false);
     if (!this.lastRound) return this.say("PLAY A ROUND FIRST, THEN SEND IT", "neutral", false);
-    this.rival = "";
+    // From the online list the name is filled in: Enter sends it.
+    this.rival = tag;
     this.rivalBusy = false;
     this.rivalMessage = "";
     this.menu = null;
@@ -2425,7 +2468,38 @@ export class Game {
       }
       this.needed = hi;
     }
+    if (club.putter) this.breakLine(ctx);
     this.dirty = true;
+  }
+
+  /**
+   * The putt's line, curving with the green: the putt rolled at the pace it needs (with the cup out
+   * of the way), drawn as far along as the golfer's Vision reaches. Faint with little Vision, bold
+   * with a lot, so reading greens gets easier as a golfer plays more.
+   */
+  private breakLine(ctx: ShotContext): void {
+    const input: ShotInput = { clubId: this.club.id, aimCdeg: this.aimCdeg, powerMil: Math.round(Math.min(1, this.needed) * 1000), pathCdeg: 0, faceCdeg: 0, strikeMil: 1000, shotType: "putt" };
+    const samples = simulateShot(this.terrain, ctx, input).samples;
+    const vision = visionShare(visionLevel(this.career.holes).level) + (this.who.strength === "putting" || this.who.strength === "vision" ? BUFF.line : 0);
+    const reach = Math.min(30, Math.max(1.2, distance(this.ball, this.hole.pin) * 1.15 * vision));
+    const path: number[] = [];
+    let travelled = 0;
+    let px = this.ball.x;
+    let pz = this.ball.z;
+    for (let i = 0; i + 3 < samples.length; i += 4) {
+      const x = samples[i + 1] ?? px;
+      const z = samples[i + 3] ?? pz;
+      travelled += Math.hypot(x - px, z - pz);
+      px = x;
+      pz = z;
+      path.push(x, samples[i + 2] ?? 0, z);
+      if (travelled >= reach) break;
+    }
+    if (path.length >= 6) {
+      this.previewPath = path;
+      this.preview = { x: px, z: pz };
+    }
+    this.view.setAimStrength(Math.min(1, 0.35 + 0.65 * vision));
   }
 
   private updatePreview(): void {
@@ -2441,6 +2515,7 @@ export class Game {
       this.previewPath = [];
       return;
     }
+    this.view.setAimStrength(1);
     // Where a full, centred swing lands in still air — a guide, not a promise.
     const input: ShotInput = {
       clubId: this.club.id,
@@ -3303,6 +3378,7 @@ export class Game {
     let glide = 4;
     this.view.cutWhenFar = (this.phase === "aim" && !this.flyover) || this.phase === "holeOut";
     this.view.pinsShrinkOnly = this.phase === "flight";
+    this.keepOnline();
     // The light out of the cup marks the hole being played, in place of a flagstick. Challenges
     // aimed at painted targets (Target Practice, Bullseye Drive) have no cup to mark.
     const onCourse = this.phase === "intro" || this.phase === "aim" || this.phase === "flight" || this.phase === "holeOut" || this.phase === "pinDone";

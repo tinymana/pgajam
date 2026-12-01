@@ -619,6 +619,8 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
       const dare = { id: 4, from: "ABC", to: "TMS", sent: false, open: true, course: "mana-springs", name: "Mana Springs", spec: { kind: "demo" }, holes: 3, from_strokes: 10, from_to_par: -2, to_strokes: null, to_to_par: null };
       const done = { ...dare, id: 3, from: "TMS", to: "ZED", sent: true, open: false, from_strokes: 11, from_to_par: -1, to_strokes: 13, to_to_par: 1 };
       await route.fulfill({ json: { ok: true, rows: [dare, done] } });
+    } else if (name === "teejam_online") {
+      await route.fulfill({ json: { ok: true, rows: [{ tag: "JAY", photo: null, doing: "PLAYING MANA SPRINGS", ago: 20 }] } });
     } else if (name === "teejam_board") {
       const rows = [{ tag: "ABC", to_par: -3, strokes: 9, photo: PICTURE }, { tag: "TMS", to_par: -2, strokes: 10 }, { tag: "ZED", to_par: 1, strokes: 13 }, { tag: "MOE", to_par: 4, strokes: 16 }];
       await route.fulfill({ json: { ok: true, rows: body["p_week"] ? rows.slice(0, 2) : rows } });
@@ -727,11 +729,15 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "compete");
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "duels" && window.__arcadeGolf!.state().menu?.items.length === 4);
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "duels" && window.__arcadeGolf!.state().menu?.items.length === 5);
+  // Who's online comes first: JAY is playing right now.
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.items[1]?.label === "● JAY");
   const duels = (await state(page)).menu;
-  expect(duels?.items[1]?.label).toContain("ABC DARES YOU");
-  expect(duels?.items[2]?.label).toBe("WON vs ZED");
+  expect(duels?.items[1]?.detail).toContain("PLAYING MANA SPRINGS");
+  expect(duels?.items[2]?.label).toContain("ABC DARES YOU");
+  expect(duels?.items[3]?.label).toBe("WON vs ZED");
   await shot(page, "03n-multiplayer", 500);
+  await page.keyboard.press("s");
   await page.keyboard.press("s");
   await page.keyboard.press("Enter");
   await waitPhase(page, ["intro", "aim"]);

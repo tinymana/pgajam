@@ -99,6 +99,33 @@ test.describe("on a phone", () => {
 
   });
 
+  test.describe("an iPad held upright", () => {
+    const tablet = devices["iPad (gen 7)"]!;
+    test.use({ viewport: tablet.viewport });
+
+    test("plays upright: no turn-sideways prompt on a tablet", async ({ page }) => {
+      test.setTimeout(600_000);
+      mkdirSync(SHOTS, { recursive: true });
+      await page.goto("/?detail=low&accounts=off");
+      await waitPhase(page, ["title", "error"]);
+      await page.locator(".title--start").tap();
+      await waitPhase(page, ["initials"]);
+      for (const letter of ["P", "A", "D"]) await page.locator(".keypad__key", { hasText: new RegExp(`^${letter}$`) }).tap();
+      await page.locator(".keypad__key", { hasText: /^OK$/ }).tap();
+      await waitPhase(page, ["card"]);
+      await page.locator(".career__go").tap();
+      await waitPhase(page, ["menu"]);
+      await page.locator(".lobby__panel", { hasText: "PLAY" }).first().tap();
+      await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "play");
+      await page.keyboard.press("Enter");
+      await waitPhase(page, ["intro", "aim"]);
+      await page.keyboard.press("Enter");
+      await waitPhase(page, ["aim"]);
+      await expect(page.locator(".rotate")).toBeHidden();
+      await shot(page, "68-ipad-upright-aim", 2000);
+    });
+  });
+
   test.describe("held upright", () => {
     const upright = devices["Pixel 7"];
     test.use({ viewport: upright.viewport });
@@ -134,6 +161,10 @@ test.describe("on a phone", () => {
       // The course itself asks for the phone to be turned sideways.
       await expect(page.locator(".rotate")).toBeVisible();
       await shot(page, "66-upright-aim", 2000);
+      // A phone locked upright can wave the prompt off and play anyway.
+      await page.locator(".rotate__anyway").tap();
+      await expect(page.locator(".rotate")).toBeHidden();
+      await shot(page, "66b-upright-anyway", 1500);
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pause");
       await shot(page, "67-upright-paused");

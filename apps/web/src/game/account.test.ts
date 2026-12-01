@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, dailyStart, dailyFinish, dailyBoard, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, dailyStart, dailyFinish, dailyBoard, online, ping, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
 
 const SERVER = { url: "https://example.test", key: "public-key" };
 const answer = (body: unknown, ok = true) => {
@@ -183,5 +183,18 @@ describe("accounts", () => {
     const missing = async () => ({ ok: false, status: 404, json: async () => ({ code: "PGRST202" }) });
     expect(await dailyBoard(SERVER, "t-1", "drive", missing)).toBe("setup");
     expect(await dailyBoard(SERVER, "t-1", "drive", answer({}, false).fetcher)).toBeNull();
+  });
+});
+
+describe("who's online", () => {
+  it("pings and lists who else is on, telling a missing update from no server", async () => {
+    const pinged = answer({ ok: true });
+    expect(await ping(SERVER, "t-1", "IN THE CLUBHOUSE", pinged.fetcher)).toBe(true);
+    expect(pinged.calls[0]!.body).toEqual({ p_token: "t-1", p_doing: "IN THE CLUBHOUSE" });
+    const listed = await online(SERVER, "t-1", answer({ ok: true, rows: [{ tag: "ABC", photo: null, doing: "PLAYING MANA SPRINGS", ago: 12 }] }).fetcher);
+    expect(listed).toEqual([{ tag: "ABC", photo: null, doing: "PLAYING MANA SPRINGS", ago: 12 }]);
+    const missing = async () => ({ ok: false, status: 404, json: async () => ({ code: "PGRST202" }) });
+    expect(await online(SERVER, "t-1", missing)).toBe("setup");
+    expect(await online(SERVER, "t-1", answer({}, false).fetcher)).toBeNull();
   });
 });
