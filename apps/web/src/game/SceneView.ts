@@ -22,6 +22,7 @@ import waterTile from "../assets/ground/water.jpg";
 import golferAtlas from "../assets/golfer.json";
 import { GolferRig, type ClubKind } from "./golferRig";
 import { PATTERN_COLUMNS, type Loadout } from "./locker";
+import { AutoQuality } from "./quality";
 import patternAtlasUrl from "../assets/patterns/atlas.jpg";
 import { drawCloudSprite, drawHorizonStrip, type HorizonStyle } from "./pixelArt";
 
@@ -1601,75 +1602,19 @@ export class SceneView {
     this.watchFrames();
   }
 
-  /** The render resolution as a multiple of CSS pixels; auto-quality moves it between its floor and ceiling. */
-  pixelRatio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
   /** Off in automated browsers (they draw in software, slowly, and their screenshots should stay sharp) unless ?autoq=1. */
   autoQuality = !navigator.webdriver || new URLSearchParams(window.location.search).get("autoq") === "1";
-  private frameGaps: number[] = [];
-  private lastFrameAt = 0;
-  private quickWindows = 0;
-  /** The median frame gap at the last check, in ms. */
-  lastMedian = 0;
-  /** The step down just taken, to see whether it helped. */
-  private lastStep: { ratio: number; median: number } | null = null;
-  /** Set once lowering the resolution proved not to raise the frame rate. */
-  private capped = false;
-  /** Highest ratio still allowed: lowered whenever a step down was needed, so it never climbs back into a ratio that was too slow. */
-  private ratioCeiling = this.pixelRatio;
+  /** Trades resolution for frame rate on slow devices (see quality.ts). */
+  readonly quality = new AutoQuality(Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1));
 
-  /**
-   * Auto-quality: keep the frame rate by drawing fewer pixels. Every 60 frames the median gap
-   * between frames is checked. Slower than about 40 a second, the resolution steps down by 15%
-   * (to a floor of 0.75 CSS pixels); comfortably at 60 for four checks in a row, it steps back up,
-   * never past a ratio that already proved too slow. Pauses (a hidden tab, a loading hitch) are
-   * left out, and only the median counts, so one shader compile does not cost resolution.
-   */
-  private watchFrames(): void {
-    if (!this.autoQuality) return;
-    const now = performance.now();
-    const gap = now - this.lastFrameAt;
-    this.lastFrameAt = now;
-    if (gap <= 0 || gap > 1000) return;
-    this.frameGaps.push(gap);
-    if (this.frameGaps.length < 60) return;
-    const sorted = this.frameGaps.sort((a, b) => a - b);
-    const median = sorted[sorted.length >> 1]!;
-    this.frameGaps = [];
-    this.lastMedian = Math.round(median);
-    const floor = 0.75;
-    const tried = this.lastStep;
-    this.lastStep = null;
-    if (tried && median > tried.median * 0.9) {
-      // Fewer pixels did not help: the frame rate is held down by something else (a phone in
-      // low-power mode caps it at 30), so put the sharpness back and stop lowering it.
-      this.capped = true;
-      this.ratioCeiling = tried.ratio;
-      this.setPixelRatio(tried.ratio);
-      return;
-    }
-    if (median > 25 && this.pixelRatio > floor && !this.capped) {
-      this.lastStep = { ratio: this.pixelRatio, median };
-      this.ratioCeiling = this.pixelRatio - 0.05;
-      this.setPixelRatio(Math.max(floor, this.pixelRatio * 0.85));
-      this.quickWindows = 0;
-    } else if (median < 18) {
-      this.quickWindows++;
-      if (this.quickWindows >= 4 && this.pixelRatio < this.ratioCeiling) {
-        this.setPixelRatio(Math.min(this.ratioCeiling, this.pixelRatio / 0.85));
-        this.quickWindows = 0;
-      }
-    } else {
-      this.quickWindows = 0;
-    }
+  /** The render resolution as a multiple of CSS pixels. */
+  get pixelRatio(): number {
+    return this.quality.ratio;
   }
 
-  /** Each change auto-quality made, with the median frame gap (ms) that caused it: for testing. */
-  readonly qualityLog: string[] = [];
-
-  private setPixelRatio(ratio: number): void {
-    this.qualityLog.push(`${this.pixelRatio}->${Math.round(ratio * 100) / 100}`);
-    this.pixelRatio = Math.round(ratio * 100) / 100;
-    this.resize();
+  private watchFrames(): void {
+    if (!this.autoQuality) return;
+    if (this.quality.frame(performance.now()) !== null) this.resize();
   }
 
   start(loop: (timeMs: number) => void): void {

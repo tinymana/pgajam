@@ -104,8 +104,9 @@ test.describe("auto-quality", () => {
     await waitPhase(page, ["title", "error"]);
     const start = await page.evaluate(() => window.__arcadeGolf!.quality());
     expect(start.auto).toBe(true);
-    // Software drawing is slow: give it time for a few 60-frame checks.
-    await page.waitForTimeout(60_000);
+    // The stepping itself is unit-tested (quality.test.ts): software drawing here can be slower
+    // than a frame a second, too slow to fill a check. This makes sure it is wired up and in bounds.
+    await page.waitForTimeout(10_000);
     const after = await page.evaluate(() => window.__arcadeGolf!.quality());
     console.log(`AUTOQ|start ${start.pixelRatio}|after ${after.pixelRatio}|median ${after.median}ms|${after.log.join(" ")}`);
     expect(after.pixelRatio).toBeGreaterThanOrEqual(0.75);
