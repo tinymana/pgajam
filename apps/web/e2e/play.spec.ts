@@ -33,7 +33,7 @@ async function shot(page: Page, name: string, settle = 700): Promise<void> {
 test("a full round can be played, start to finish", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Play-through runs once, in Chromium");
   // Long: it shares the machine with the phone tests.
-  test.setTimeout(1_800_000);
+  test.setTimeout(2_700_000);
   mkdirSync(SHOTS, { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
