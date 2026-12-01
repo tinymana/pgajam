@@ -746,6 +746,25 @@ export class SceneView {
         group.add(mesh);
         inner = ring.radius;
       }
+      // Seen from the tee a painted target is a thin sliver, so a pillar of light marks its middle.
+      const height = 9;
+      const pillarGeometry = new THREE.CylinderGeometry(0.35, 0.2, height, 16, 6, true);
+      pillarGeometry.translate(0, height / 2, 0);
+      const pos = pillarGeometry.getAttribute("position");
+      const fade = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) {
+        const k = (1 - pos.getY(i) / height) ** 2;
+        fade.set([k, k, k], i * 3);
+      }
+      pillarGeometry.setAttribute("color", new THREE.BufferAttribute(fade, 3));
+      const pillar = new THREE.Mesh(
+        pillarGeometry,
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(target.rings[0]?.color ?? "#ff3b30"), vertexColors: true, transparent: true, opacity: target.lit === false ? 0.35 : 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+      );
+      pillar.position.set(target.x, this.terrain.height(target.x, target.z), target.z);
+      pillar.renderOrder = 3;
+      pillar.frustumCulled = false;
+      group.add(pillar);
     }
     this.targets = group;
     this.scene.add(group);
@@ -1242,7 +1261,8 @@ export class SceneView {
 
   /** For tests: how many painted rings are on the ground. */
   targetRings(): number {
-    return this.targets?.children.length ?? 0;
+    // Each target is its rings and one pillar of light.
+    return this.targets?.children.filter((child) => !(child as THREE.Mesh).material || ((child as THREE.Mesh).material as THREE.Material).blending !== THREE.AdditiveBlending).length ?? 0;
   }
 
   /** For tests: the studio models the 3D golfer has on. */
