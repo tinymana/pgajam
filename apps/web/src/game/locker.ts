@@ -12,7 +12,7 @@
 import patternList from "../assets/patterns/patterns.json";
 import { GEAR } from "./gear";
 
-export type Slot = "body" | "skin" | "hair" | "top" | "bottom" | "shoes" | "glove" | "ball" | "line" | "hat" | "eyewear" | "chain" | "bag";
+export type Slot = "body" | "skin" | "hair" | "top" | "bottom" | "shoes" | "glove" | "ball" | "line" | "light" | "hat" | "eyewear" | "chain" | "bag";
 export const SLOTS: { id: Slot; label: string }[] = [
   { id: "top", label: "TOPS" },
   { id: "bottom", label: "BOTTOMS" },
@@ -27,6 +27,7 @@ export const SLOTS: { id: Slot; label: string }[] = [
   { id: "skin", label: "SKIN" },
   { id: "ball", label: "BALL" },
   { id: "line", label: "AIM LINE" },
+  { id: "light", label: "CUP LIGHT" },
 ];
 
 type Rgb = [number, number, number];
@@ -52,6 +53,10 @@ export interface Item {
   sock?: string;
   /** The aim line's "any colour you like" item. */
   custom?: boolean;
+  /** Cup lights: follows the aim line's colour. */
+  matchLine?: boolean;
+  /** Cup lights: cycles through every colour. */
+  rainbow?: boolean;
   /** Items from a weekly drop, and patterns, carry how rare they are. */
   rarity?: Rarity;
   /** A studio pattern printed on the item: its place in the pattern atlas. */
@@ -165,6 +170,16 @@ export const ITEMS: Item[] = [
   { id: "line-lime", slot: "line", name: "Acid Lime", price: 150, color: "#9dff3a", swatch: ["#9dff3a"] },
   { id: "line-red", slot: "line", name: "Red Alert", price: 150, color: "#ff3a2e", swatch: ["#ff3a2e"] },
   { id: "line-custom", slot: "line", name: "Colour Wheel", price: 1000, custom: true, swatch: ["#ff3a2e", "#ffe14d", "#3af2ff", "#b44dff"] },
+  // The light that rises out of the cup: what you aim at, from the tee to the last putt.
+  { id: "light-match", slot: "light", name: "Match Aim Line", price: 0, matchLine: true, swatch: ["#ffe14d", "#ffffff"] },
+  { id: "light-white", slot: "light", name: "Floodlight", price: 100, color: "#ffffff", swatch: ["#ffffff"] },
+  { id: "light-gold", slot: "light", name: "Trophy Gold", price: 250, color: "#ffc21a", swatch: ["#ffc21a"] },
+  { id: "light-cyan", slot: "light", name: "Ice Beam", price: 250, color: "#3af2ff", swatch: ["#3af2ff"] },
+  { id: "light-pink", slot: "light", name: "Hot Pink", price: 250, color: "#ff4fa8", swatch: ["#ff4fa8"] },
+  { id: "light-lime", slot: "light", name: "Radioactive", price: 250, color: "#9dff3a", swatch: ["#9dff3a"] },
+  { id: "light-red", slot: "light", name: "Siren", price: 250, color: "#ff3a2e", swatch: ["#ff3a2e"] },
+  { id: "light-violet", slot: "light", name: "Ultraviolet", price: 250, color: "#b44dff", swatch: ["#b44dff"] },
+  { id: "light-rainbow", slot: "light", name: "Disco", price: 2000, rainbow: true, swatch: ["#ff3a2e", "#ffe14d", "#9dff3a", "#3af2ff", "#b44dff"] },
 ];
 
 // The studio's models: hats, shades, chains and shoes (gear.ts), each with a "nothing" to go back to.
@@ -394,6 +409,7 @@ export const STARTER: Loadout = {
   glove: "glove-none",
   ball: "ball-white",
   line: "line-gold",
+  light: "light-match",
   hat: "hat-none",
   eyewear: "eyewear-none",
   chain: "chain-none",
@@ -470,6 +486,12 @@ export const ballTile = (loadout: Loadout): number | null => BY_ID.get(loadout.b
 export function lineColor(loadout: Loadout, wheel: string): string {
   const item = BY_ID.get(loadout.line);
   return item?.custom ? wheel : (item?.color ?? "#ffe14d");
+}
+/** The cup light's colour, or "rainbow" for the one that cycles. */
+export function cupLight(loadout: Loadout, wheel: string): string {
+  const item = BY_ID.get(loadout.light);
+  if (item?.rainbow) return "rainbow";
+  return item?.color ?? lineColor(loadout, wheel);
 }
 
 // --- Painting ----------------------------------------------------------------------

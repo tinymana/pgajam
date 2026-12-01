@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DROP_SIZE, ITEMS, PATTERNS, PATTERN_COLUMNS, PATTERN_PRICE, SLOTS, STARTER, ballColor, ballTile, buy, dropFor, equip, itemById, itemsIn, newLocker, owns, paintBody, patternShop, repairLocker, wardrobe, weekEnds, weekOf, wornGear } from "./locker";
+import { DROP_SIZE, ITEMS, PATTERNS, PATTERN_COLUMNS, PATTERN_PRICE, SLOTS, STARTER, ballColor, ballTile, buy, cupLight, dropFor, equip, itemById, itemsIn, lineColor, newLocker, owns, paintBody, patternShop, repairLocker, wardrobe, weekEnds, weekOf, wornGear } from "./locker";
 
 describe("locker", () => {
   it("has a free item in every slot, and unique ids", () => {
@@ -196,5 +196,16 @@ describe("gear", () => {
     expect(equip(newLocker(), "body-her").equipped.body).toBe("body-her");
     expect(repairLocker({ owned: [], equipped: { top: "top-none" } }).equipped.body).toBe("body-him");
     expect(wornGear(equip(newLocker(), "body-her").equipped)).toEqual([]);
+  });
+});
+
+describe("cup light", () => {
+  it("matches the aim line by default, and can be its own colour or cycle", () => {
+    const look = { ...STARTER };
+    expect(cupLight(look, "#123456")).toBe(lineColor(look, "#123456"));
+    expect(cupLight({ ...look, light: "light-cyan" }, "#123456")).toBe("#3af2ff");
+    expect(cupLight({ ...look, light: "light-rainbow" }, "#123456")).toBe("rainbow");
+    // A saved locker from before the cup light gets the free, matching one.
+    expect(repairLocker({ owned: [], equipped: { line: "line-gold" } }).equipped.light).toBe("light-match");
   });
 });

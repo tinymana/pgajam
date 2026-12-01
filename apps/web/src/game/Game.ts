@@ -55,7 +55,7 @@ import { loadVault, saveVault, type VaultEntry } from "./vault";
 import { DAILY_HOLE, DAILY_NAMES, DRIVE_RINGS, DRIVE_YARDS, TARGET_RINGS, TARGET_SHOTS, TARGET_YARDS, driveScore, puttBearing, puttCm, puttFeet, puttScore, targetOf, targetPoints, weeklyWind, type DailyKind } from "./dailies";
 import { SKILLS, SKILL_LABELS, airSpinScale, buildOf, freeLeft, lieRelief, nextPrice, pointsSpent, powerCarry, shapeSwing, shapingScale, skillNote, storedBuild, type Build } from "./skills";
 
-import { SLOTS, ballColor, ballTile, buy, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
+import { SLOTS, ballColor, ballTile, buy, cupLight, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
 
 import { touchLevel, touchMeterSpeed, touchSweet, visionLevel, visionShare, type TraitLevel } from "./traits";
 export type Phase = "loading" | "title" | "initials" | "pin" | "rival" | "card" | "menu" | "pinDone" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
@@ -1173,6 +1173,7 @@ export class Game {
     this.view.setBallColor(ballColor(look));
     this.view.setBallSkin(ballTile(look));
     this.view.setAimColor(lineColor(look, this.locker.lineColor));
+    this.view.setCupLight(cupLight(look, this.locker.lineColor));
   }
 
   private openLocker(): void {
@@ -3302,6 +3303,11 @@ export class Game {
     let glide = 4;
     this.view.cutWhenFar = (this.phase === "aim" && !this.flyover) || this.phase === "holeOut";
     this.view.pinsShrinkOnly = this.phase === "flight";
+    // The light out of the cup marks the hole being played, in place of a flagstick. Challenges
+    // aimed at painted targets (Target Practice, Bullseye Drive) have no cup to mark.
+    const onCourse = this.phase === "intro" || this.phase === "aim" || this.phase === "flight" || this.phase === "holeOut" || this.phase === "pinDone";
+    const noCup = this.challenge !== null && this.challenge.kind !== "putt";
+    if (this.hole) this.view.setCup(this.hole.pin.x, this.hole.pin.z, onCourse && !noCup);
 
     if (this.phase === "pinDone" && this.clock >= this.pinReturnAt) this.pinContinue();
 

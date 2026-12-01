@@ -8,8 +8,6 @@ import dyingGrassTile from "../assets/ground/dyingGrass.jpg";
 import healthyGrassTile from "../assets/ground/healthyGrass.jpg";
 import lightFairwayTile from "../assets/ground/lightFairway.jpg";
 import puttingGreenTile from "../assets/ground/puttingGreen.jpg";
-import pinMesh from "../assets/props/pin_cup.bin?url";
-import pinSkin from "../assets/props/pin_cup.jpg";
 import postBlueMesh from "../assets/props/post_blue.bin?url";
 import postBlueSkin from "../assets/props/post_blue.jpg";
 import postRedMesh from "../assets/props/post_red.bin?url";
@@ -103,7 +101,8 @@ export class SceneView {
   /** The putting grid for each green, keyed by its pin. */
   private greenGrids: { x: number; z: number; grid: THREE.LineSegments }[] = [];
   /** Every pin on the course, with the height of the green under it. */
-  private pins: { mesh: THREE.Mesh; ground: number; loaded: boolean }[] = [];
+  /** Every hole's cup: where it is and the ground's height there. */
+  private pins: { x: number; z: number; ground: number }[] = [];
   /** One instanced mesh per kind of spectator. */
   private crowdKinds: { beat: number; meshes: THREE.InstancedMesh[]; places: { x: number; z: number; matrix: THREE.Matrix4 }[] }[] = [];
   private excitement = 0;
@@ -1151,16 +1150,27 @@ export class SceneView {
   /** Shows the putting grid on the green whose pin is at (x, z), or hides every grid. */
   setGreenGrid(x: number, z: number, visible: boolean): void {
     for (const entry of this.greenGrids) entry.grid.visible = visible && Math.hypot(entry.x - x, entry.z - z) < 1;
-    // While putting, a shaft of light rises out of the cup, in the aim line's colour, so the hole
-    // can be found from anywhere on the green.
-    const beam = this.holeBeam();
-    beam.visible = visible;
-    if (visible) beam.position.set(x, this.terrain.height(x, z), z);
-    // The flag comes out while putting, as it would on a real green; the hole itself stays.
-    for (const pin of this.pins) pin.mesh.visible = pin.loaded && !(visible && Math.hypot(pin.mesh.position.x - x, pin.mesh.position.z - z) < 1);
   }
 
-  /** The studio's pin and cup in every hole, and a pair of the studio's tee posts either side of every tee. */
+  /**
+   * The light rising out of the hole being played: the target, in place of a flagstick, from the
+   * tee to the last putt. Hidden (visible false) in menus and in challenges with no cup.
+   */
+  setCup(x: number, z: number, visible: boolean): void {
+    const beam = this.holeBeam();
+    beam.visible = visible;
+    if (visible && (beam.position.x !== x || beam.position.z !== z)) beam.position.set(x, this.terrain.height(x, z), z);
+  }
+
+  /** The cup light's colour, or "rainbow" to cycle through every colour. */
+  setCupLight(color: string): void {
+    this.cupRainbow = color === "rainbow";
+    if (!this.cupRainbow) (this.holeBeam().material as THREE.MeshBasicMaterial).color.set(color);
+  }
+
+  private cupRainbow = false;
+
+  /** A cup in every hole, and a pair of the studio's tee posts either side of every tee. */
   private buildPins(group: THREE.Group): void {
     this.pins = [];
     this.greenGrids = [];
@@ -1175,21 +1185,15 @@ export class SceneView {
     const posts: Record<number, Prop> = { 3: PROPS.postRed, 4: PROPS.postWhite, 5: PROPS.postBlue };
     for (const hole of this.terrain.course.holes) {
       const y = this.terrain.height(hole.pin.x, hole.pin.z);
-      // The studio's pin and cup in one piece, at its own proportions: the cup is the bottom 6% of
-      // the model and 5.5% of its height across, so at 2.1 m tall the cup is 11.5 cm wide, close to
-      // regulation. It is sunk so the cup's rim sits just proud of the green.
-      const pin = propMesh(PROPS.pin, PIN_HEIGHT);
-      pin.position.set(hole.pin.x, y - PIN_HEIGHT * 0.055, hole.pin.z);
-      (pin.material as THREE.MeshLambertMaterial).emissive.setHex(0x3a3a3a);
-      const entry = { mesh: pin, ground: y, loaded: false };
-      this.pins.push(entry);
-      void whenLoaded(pin).then(() => (entry.loaded = true));
+      // No flagstick: the hole is marked by a light rising out of the cup (setCup). The cup is
+      // sized as the studio's pin model had it: 11.5 cm across, close to regulation.
+      this.pins.push({ x: hole.pin.x, z: hole.pin.z, ground: y });
       const disc = new THREE.Mesh(new THREE.CircleGeometry(PIN_HEIGHT * 0.024, 20).rotateX(-Math.PI / 2), cup);
       disc.position.set(hole.pin.x, y + 0.02, hole.pin.z);
       // A white rim, so the hole can be found when the flag is out.
       const rim = new THREE.Mesh(new THREE.RingGeometry(PIN_HEIGHT * 0.026, PIN_HEIGHT * 0.034, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
       rim.position.set(hole.pin.x, y + 0.025, hole.pin.z);
-      group.add(pin, disc, rim);
+      group.add(disc, rim);
       const next = hole.centerline[1] ?? hole.pin;
       const len = Math.hypot(next.x - hole.tee.x, next.z - hole.tee.z) || 1;
       const rx = -(next.z - hole.tee.z) / len;
@@ -1270,21 +1274,22 @@ export class SceneView {
    * from the top-left corner; null when it is behind the camera.
    */
   pinScreen(x: number, z: number, atCup = false): { x: number; y: number } | null {
-    let best: { mesh: THREE.Mesh; ground: number; loaded: boolean } | undefined;
+    let best: { x: number; z: number; ground: number } | undefined;
     let bestDistance = Infinity;
     for (const pin of this.pins) {
-      const d = Math.hypot(pin.mesh.position.x - x, pin.mesh.position.z - z);
+      const d = Math.hypot(pin.x - x, pin.z - z);
       if (d < bestDistance) {
         bestDistance = d;
         best = pin;
       }
     }
-    // A point with no pin on it (a challenge's bullseye) gets the tag just above the ground there.
+    // A point with no cup (a challenge's bullseye) gets the tag just above the ground there. At a
+    // cup it sits two-thirds of the way up the light (just above the cup when putting).
+    const scale = this.beam?.scale.y ?? 1;
     const p =
       !best || bestDistance > 3
         ? this.tmpVec.set(x, this.terrain.height(x, z) + 1.5, z).project(this.camera)
-        : // With the flag out for a putt there is nothing to clear, so the tag sits just above the cup.
-          this.tmpVec.set(best.mesh.position.x, best.mesh.position.y + (atCup ? 0.3 : best.mesh.scale.y), best.mesh.position.z).project(this.camera);
+        : this.tmpVec.set(best.x, best.ground + (atCup ? 0.3 : 2.1 * scale), best.z).project(this.camera);
     if (p.z > 1 || p.z < -1) return null;
     return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
   }
@@ -1360,12 +1365,11 @@ export class SceneView {
   /** The colour of the aim line. */
   setAimColor(color: string): void {
     (this.aimLine.material as THREE.MeshBasicMaterial).color.set(color);
-    (this.holeBeam().material as THREE.MeshBasicMaterial).color.set(color);
   }
 
   private beam: THREE.Mesh | null = null;
 
-  /** The light that rises out of the cup while putting: bright at the hole, fading as it climbs. */
+  /** The light that rises out of the cup: bright at the hole, fading as it climbs. Life size it is 3.2 m tall. */
   private holeBeam(): THREE.Mesh {
     if (this.beam) return this.beam;
     const height = 3.2;
@@ -1644,15 +1648,15 @@ export class SceneView {
       }
       beads.instanceMatrix.needsUpdate = true;
     }
-    // A true-size pin is a hair's width from the fairway. Up close it is life size; further off it
-    // is drawn larger, the way the ball is, so the target can always be seen.
-    for (const pin of this.pins) {
-      let scale = Math.min(5, Math.max(1, this.camera.position.distanceTo(pin.mesh.position) / 28));
-      // While a shot is in the air the camera climbs and falls back with the ball. The pin must not
-      // grow because of that, so in flight it may only settle toward life size.
-      if (this.pinsShrinkOnly) scale = Math.min(scale, pin.mesh.scale.y / PIN_HEIGHT);
-      pin.mesh.scale.setScalar(PIN_HEIGHT * scale);
-      pin.mesh.position.y = pin.ground - PIN_HEIGHT * scale * 0.055;
+    // The cup's light: life size up close, drawn larger further off (up to eight times, about
+    // 25 m tall from a long way out), so the target can always be seen.
+    if (this.beam?.visible) {
+      let scale = Math.min(8, Math.max(1, this.camera.position.distanceTo(this.beam.position) / 22));
+      // While a shot is in the air the camera climbs and falls back with the ball. The light must
+      // not grow because of that, so in flight it may only settle toward life size.
+      if (this.pinsShrinkOnly) scale = Math.min(scale, this.beam.scale.y);
+      this.beam.scale.setScalar(scale);
+      if (this.cupRainbow) (this.beam.material as THREE.MeshBasicMaterial).color.setHSL((this.crowdClock * 0.25) % 1, 1, 0.55);
     }
     // Excited fans jump, each kind on its own beat.
     for (const kind of this.crowdKinds) {
@@ -1960,23 +1964,11 @@ interface Prop {
   skin: string;
 }
 const PROPS = {
-  pin: { mesh: pinMesh, skin: pinSkin },
   postRed: { mesh: postRedMesh, skin: postRedSkin },
   postWhite: { mesh: postWhiteMesh, skin: postWhiteSkin },
   postBlue: { mesh: postBlueMesh, skin: postBlueSkin },
 } satisfies Record<string, Prop>;
 const propMaterials = new Map<string, THREE.MeshLambertMaterial>();
-
-/** Resolves once a prop made by propMesh has its shape. */
-function whenLoaded(mesh: THREE.Mesh): Promise<void> {
-  return new Promise((resolve) => {
-    const check = (): void => {
-      if (mesh.geometry.getAttribute("position")) resolve();
-      else setTimeout(check, 50);
-    };
-    check();
-  });
-}
 
 /** One copy of a prop, the given number of metres tall. Its shape arrives a moment after it is created. */
 function propMesh(prop: Prop, height: number): THREE.Mesh {
