@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Graphics pass, part three.**
+  - **Trees** sit in their own shade, darker toward the foot and under the crown, and sway gently in the breeze, each on its own beat.
+  - **Glow.** The brightest things (the sun, the cup light, glints off the water) bleed a soft halo. It costs a few extra passes, so it switches itself off for good the first time auto-quality has to lower a phone's resolution.
+  - **Crowd shadows.** A soft dark spot under every spectator, so nobody floats.
+  - **Distance haze.** The world fades toward the sky's colour from 160 m out (it used to start at 420 m), giving the course real depth.
 - **A light out of every cup, instead of a flagstick.** The beam that rose from the hole when putting now marks every hole, from the tee to the last putt. It's drawn larger the further away you are (up to about 25 m tall from a long way out), so the target always reads, and it never grows while the ball is in the air. The flagsticks are gone, which also ends the pin that seemed to float up to the ball on approach shots. Target Practice and Bullseye Drive keep their own pillars and have no cup light.
 - **Cup Light in the Pro Shop.** A new Pro Shop section. The free "Match Aim Line" keeps it the colour of your aim line. Floodlight (100 rep), six colours (250 rep each), and Disco (2,000 rep), which cycles through every colour.
 - **On Fiyahhh's line sits in a pill** below the badge, like Ice Cold's and Steamy's, instead of crowding the flames.

@@ -334,3 +334,12 @@ I chose the light over leaving the flag in: a 3.2 m shaft rising from the cup, b
 - It's life size (3.2 m) within 22 m. Beyond that it scales with distance, up to 8×. In flight it may only shrink, so a rising camera doesn't make it grow. The distance tag sits two-thirds of the way up it.
 - The flagstick model (which scaled up to 5× and looked like it floated) is no longer loaded.
 - The Pro Shop has a new slot, "light", with its own items. The free default follows the aim line's colour, so nobody's game changes colour unasked. Disco cycles its hue in the frame loop. Old saved lockers get the default (repairLocker fills missing slots). The server doesn't check items, so no SQL is needed.
+
+## D-52 — Graphics pass three: trees, glow, crowd shadows, haze (1 Dec 2026)
+
+**Asked for by:** creative director, who chose all four from a list ("even more chance to improve graphics without sacrificing playability?").
+
+- **Trees:** the studio tree models moved to a node material. Colour scales from 0.58 at the foot to 1.04 at the top. A vertex sway of 1.8% of height × height² runs on `time` plus the instance index. Both are in the shader, so they add nothing per frame on the CPU.
+- **Glow:** three's RenderPipeline with a bloom node (strength 0.5, radius 0.35, threshold 0.9), so only near-white things glow and the sky doesn't. It's drawn only while auto-quality has never lowered the resolution. The first step down turns it off, and the ceiling rule (D-49) means it never comes back on that device. It's off in automated browsers unless `?glow=1` or the `glow()` test hook is used.
+- **Crowd shadows:** one instanced soft disc per spectator (0.42 m, 45% black), nudged away from the sun.
+- **Haze:** linear fog from 160 m to 1450 m (previously 420 m to 1700 m).

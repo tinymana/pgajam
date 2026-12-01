@@ -286,7 +286,10 @@ test("mystery courses generate and play in every biome", async ({ page, browserN
     }
     // Eye height on the tee, facing the sun: the sky's glow and the grass close up.
     await page.evaluate(() => window.__arcadeGolf!.lookAtSun());
+    // With glow on, as players see it (test browsers have it off).
+    expect(await page.evaluate(() => window.__arcadeGolf!.glow(true))).toBe(true);
     await shot(page, `23-${biome}-sun`, 1500);
+    await page.evaluate(() => window.__arcadeGolf!.glow(false));
     // A bunker up close: its sand face, floor and grass lip, and the crisp edges around it.
     if (await page.evaluate(() => window.__arcadeGolf!.lookAtBunker())) await shot(page, `23-${biome}-bunker`, 1500);
     await page.evaluate(() => window.__arcadeGolf!.releaseCamera());

@@ -3874,6 +3874,11 @@ export class Game {
       this.heldCamera = [cx, ground + 3.2, cz, bunker.x + (dx / len) * bunker.r * 0.6, this.terrain.height(bunker.x, bunker.z), bunker.z + (dz / len) * bunker.r * 0.6];
       return true;
     },
+    /** Turn glow (bloom) on or off: test browsers start with it off. */
+    glow: (on: boolean): boolean => {
+      this.view.glowWanted = on;
+      return this.view.glowing();
+    },
     releaseCamera: (): void => {
       this.heldCamera = null;
     },

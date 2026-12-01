@@ -1,5 +1,5 @@
 import { SURFACE, edgeDistances, plantsOf, pondReach, type EdgeDistances, type Terrain } from "@pgajam/engine";
-import { cameraPosition, clamp, color as colorNode, dot, float, length, max as maxNode, mix, normalWorld, normalize, positionWorld, pow, reflect, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
+import { cameraPosition, clamp, color as colorNode, dot, float, instanceIndex, length, max as maxNode, mix, normalWorld, normalize, pass, positionLocal, positionWorld, pow, reflect, sin, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
 import bunkerSandTile from "../assets/ground/bunkerSand.jpg";
@@ -21,6 +21,7 @@ import golferAtlas from "../assets/golfer.json";
 import { GolferRig, type ClubKind } from "./golferRig";
 import { PATTERN_COLUMNS, type Loadout } from "./locker";
 import { AutoQuality } from "./quality";
+import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import patternAtlasUrl from "../assets/patterns/atlas.jpg";
 import { drawHorizonStrip, type HorizonStyle } from "./pixelArt";
 
@@ -135,7 +136,9 @@ export class SceneView {
     this.backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
     const scene = this.scene;
     scene.background = new THREE.Color(0xbfe2f5);
-    scene.fog = new THREE.Fog(0xbfe2f5, 420, 1700);
+    // Distance haze: from 160 m out the world fades toward the sky's colour, a quarter of the
+    // way by 500 m, which gives the course its depth.
+    scene.fog = new THREE.Fog(0xbfe2f5, 160, 1450);
     this.sun.position.copy(SUN_FROM);
     scene.add(this.sun, this.fill);
     this.setCourse(terrain);
@@ -474,6 +477,20 @@ export class SceneView {
       });
       this.crowdKinds.push({ beat: v, meshes, places });
     });
+    // A soft dark spot under every spectator, so nobody seems to float.
+    const shadows = new THREE.InstancedMesh(
+      new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }),
+      spots.length,
+    );
+    spots.forEach((spot, i) => {
+      this.tmpMatrix.compose(new THREE.Vector3(spot.x + SHADOW_FALL.x * 0.12, spot.y + 0.06, spot.z + SHADOW_FALL.y * 0.12), q.identity(), new THREE.Vector3(0.42, 1, 0.42));
+      shadows.setMatrixAt(i, this.tmpMatrix);
+    });
+    shadows.instanceMatrix.needsUpdate = true;
+    shadows.frustumCulled = false;
+    shadows.renderOrder = 1;
+    group.add(shadows);
   }
 
   /** The gallery reacts: 0 = polite, 1+ = losing their minds. */
@@ -1032,7 +1049,14 @@ export class SceneView {
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.flipY = false;
         texture.anisotropy = 4;
-        const material = new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide });
+        // Soft shading: the tree darkens toward its foot and the underside of its crown, as a
+        // real one sits in its own shade, and the crown sways a little in the breeze, the top most,
+        // each tree on its own beat. Both in the shader, so they cost nothing per frame.
+        const material = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
+        const rise = positionLocal.y;
+        material.colorNode = textureNode(texture, uvNode()).mul(mix(float(0.58), float(1.04), smoothstep(float(0.05), float(0.9), rise)));
+        const sway = sin(time.mul(1.25).add(float(instanceIndex).mul(1.7))).mul(rise.mul(rise)).mul(0.018);
+        material.positionNode = positionLocal.add(vec3(sway, 0, sway.mul(0.6)));
         meshes = model.levels.map((url) => {
           const made = new THREE.InstancedMesh(new THREE.BufferGeometry(), material, mine.length * copies);
           made.visible = false;
@@ -1677,8 +1701,33 @@ export class SceneView {
   render(): void {
     // The clouds drift: a full turn round the course every hour or so.
     if (this.clouds) this.clouds.rotation.y = (performance.now() / 1000) * 0.0017;
-    this.renderer.render(this.scene, this.camera);
+    if (this.glowing()) this.glowPipeline().render();
+    else this.renderer.render(this.scene, this.camera);
     this.watchFrames();
+  }
+
+  /**
+   * Glow (bloom): the brightest things on screen (the sun, the cup light, glints off the water)
+   * bleed a soft halo. It is a few extra passes over the screen, so it goes off by itself the
+   * first time auto-quality has to lower the resolution, and stays off. Off in automated test
+   * browsers unless ?glow=1 (or the test hook turns it on), as they draw in software.
+   */
+  glowWanted = !navigator.webdriver || new URLSearchParams(window.location.search).get("glow") === "1";
+  private readonly glowStart = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
+  private pipeline: THREE.RenderPipeline | null = null;
+
+  /** Whether glow is drawn this frame. */
+  glowing(): boolean {
+    return this.glowWanted && this.quality.ratio >= this.glowStart;
+  }
+
+  private glowPipeline(): THREE.RenderPipeline {
+    if (this.pipeline) return this.pipeline;
+    const scenePass = pass(this.scene, this.camera);
+    const color = scenePass.getTextureNode("output");
+    // Only what is near full brightness glows (threshold 0.9), softly (strength 0.5).
+    this.pipeline = new THREE.RenderPipeline(this.renderer, color.add(bloom(color, 0.5, 0.35, 0.9)));
+    return this.pipeline;
   }
 
   /** The clouds, turned slowly about the course's centre each frame. */
