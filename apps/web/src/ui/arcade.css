@@ -944,7 +944,8 @@
 .results .leaders { min-width: 0; width: 100%; box-sizing: border-box; }
 .results__build { padding: clamp(8px, 1.4vh, 16px) clamp(10px, 1.4vw, 20px); text-align: left; background: rgba(12, 10, 40, 0.6); border: 2px solid rgba(255, 255, 255, 0.18); border-radius: 16px; }
 .results__label { margin-bottom: 0.5em; font-size: clamp(9px, 1.1vw, 14px); font-weight: 900; font-style: italic; color: var(--gold); }
-.results__build .dots__row { grid-template-columns: clamp(84px, 10vw, 150px) auto; }
+.results__build .dots__row { grid-template-columns: clamp(112px, 12.5vw, 176px) auto; }
+.results__build .dots__label { white-space: nowrap; }
 .results__build .dot { width: clamp(8px, 1vw, 14px); height: clamp(8px, 1vw, 14px); }
 /* Short screens (phones on their side): tighter, and the panel scrolls rather than spilling. */
 @media (max-height: 520px) {
