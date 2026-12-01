@@ -721,8 +721,10 @@ export class Game {
       });
     }
     if (id === "title") {
-      // The start screen has nothing to choose: any key or tap goes in.
+      // The start screen has nothing to choose: any key or tap goes in. Coming back to it (signing out,
+      // EXIT) the sound is already allowed, so the welcome plays as it opens.
       menu = { id, title: "", subtitle: "", index: 0, items: [] };
+      if (this.titleAwake) this.audio.intro();
     } else if (id === "lobby") {
       // The clubhouse: everything in the game is reached from here.
       menu = {
@@ -1333,6 +1335,8 @@ export class Game {
   /** From the start screen: in to the clubhouse, by way of the initials when they are not known yet. */
   start(): void {
     if (this.phase !== "title") return;
+    // The welcome plays as the player comes in: browsers only let sound start once they have pressed something.
+    if (!this.titleAwake) this.audio.intro();
     this.wakeTitle();
     this.needInitials("lobby");
   }

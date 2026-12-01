@@ -383,6 +383,20 @@ export class AudioKit {
     }
   }
 
+  /** The announcer's welcome on the start screen (assets/vo/title-intro): the studio's own recording. */
+  intro(): void {
+    if (this.muted || !this.announcerOn) return;
+    const url = VOICE["title-intro"];
+    if (!url) return;
+    try {
+      this.voice?.pause();
+      this.voice = new Audio(url);
+      void this.voice.play().catch(() => undefined);
+    } catch {
+      // A missing or blocked clip must never stop play.
+    }
+  }
+
   dispose(): void {
     this.setHeartbeat(false);
     window.clearInterval(this.fadeTimer);

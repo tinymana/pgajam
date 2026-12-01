@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A welcome on the start screen.** The studio's announcer recording plays as you press start (and whenever you come back to the start screen). It respects the ANNOUNCER switch in Options.
+
 - **Daily challenges.** A DAILY CHALLENGES panel in the clubhouse holds four challenges, each with five tries a day and a weekly board. Every week each one pays its top three 1,000 / 500 / 250 rep, and golfers tied on a score share the prizes for the places they cover. Needs `supabase/migrations/0008_daily_challenges.sql`.
   - **Closest to the Pin**, as before, now with the top-three payout.
   - **Target Practice**: bullseyes painted down the range at 75, 125 and 175 yards, three balls at each. Each ball scores 50, 25 or 10 by the ring it stops in, up to 450.
