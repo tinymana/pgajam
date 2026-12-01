@@ -276,8 +276,8 @@ export class SceneView {
     const low = clamp(view.y, 0, 1).oneMinus();
     // A wide warm wash low in the sun's half of the sky, a tighter glow, then the disc itself.
     const wash = pow(toward, 3).mul(pow(low, 3)).mul(0.42);
-    const glow = pow(toward, 24).mul(0.55);
-    const disc = smoothstep(float(0.9988), float(0.9994), toward);
+    const glow = pow(toward, 24).mul(0.5).add(pow(toward, 400).mul(0.35));
+    const disc = smoothstep(float(0.99935), float(0.99975), toward);
     const glowColor = colorNode(new THREE.Color(look.glow));
     material.colorNode = vec4(
       mix(vertexColor().rgb, glowColor, clamp(wash.add(glow), 0, 0.85)).add(colorNode(new THREE.Color(0xfffaf0)).mul(disc)),
@@ -528,10 +528,11 @@ export class SceneView {
         .mul(bladeLight),
       1,
     );
-    // Sheen: grass seen at a low angle catches the sky, so the turf brightens toward the distance
-    // and over the brows of slopes facing away, the way a real fairway does. One dot product.
+    // Sheen: grass seen at a low angle catches the light, so the turf brightens toward the distance
+    // and over the brows of slopes facing away, the way a real fairway does. One dot product. It
+    // brightens the grass's own colour rather than adding sky, so the green keeps its strength.
     const facing = clamp(dot(normalWorld, normalize(toCamera)), 0, 1).oneMinus();
-    material.emissiveNode = colorNode(new THREE.Color(look.skyLight)).mul(pow(facing, 4).mul(grassy).mul(0.16));
+    material.colorNode = material.colorNode.mul(pow(facing, 5).mul(grassy).mul(0.2).add(1));
     return new THREE.Mesh(geometry, material);
   }
 
@@ -1166,9 +1167,9 @@ export class SceneView {
     const shadow = new THREE.Group();
     shadow.name = "shadow";
     const disc = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
-    const contact = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false }));
+    const contact = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.75, depthWrite: false }));
     contact.scale.set(0.34, 1, 0.42);
-    const cast = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false }));
+    const cast = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.44, depthWrite: false }));
     cast.scale.set(0.95, 1, 0.38);
     cast.position.set(SHADOW_FALL.x * 0.62, 0.06, SHADOW_FALL.y * 0.62);
     cast.rotation.y = Math.atan2(-SHADOW_FALL.y, SHADOW_FALL.x);
@@ -1597,6 +1598,8 @@ export class SceneView {
   private frameGaps: number[] = [];
   private lastFrameAt = 0;
   private quickWindows = 0;
+  /** The median frame gap at the last check, in ms. */
+  lastMedian = 0;
   /** The step down just taken, to see whether it helped. */
   private lastStep: { ratio: number; median: number } | null = null;
   /** Set once lowering the resolution proved not to raise the frame rate. */
@@ -1622,6 +1625,7 @@ export class SceneView {
     const sorted = this.frameGaps.sort((a, b) => a - b);
     const median = sorted[sorted.length >> 1]!;
     this.frameGaps = [];
+    this.lastMedian = Math.round(median);
     const floor = 0.75;
     const tried = this.lastStep;
     this.lastStep = null;
@@ -1649,7 +1653,11 @@ export class SceneView {
     }
   }
 
+  /** Each change auto-quality made, with the median frame gap (ms) that caused it: for testing. */
+  readonly qualityLog: string[] = [];
+
   private setPixelRatio(ratio: number): void {
+    this.qualityLog.push(`${this.pixelRatio}->${Math.round(ratio * 100) / 100}`);
     this.pixelRatio = Math.round(ratio * 100) / 100;
     this.resize();
   }

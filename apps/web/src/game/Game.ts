@@ -3827,7 +3827,7 @@ export class Game {
     state: (): HudState => this.store.get(),
     /** How many painted bullseye rings are on the ground (the daily challenges). */
     targetRings: (): number => this.view.targetRings(),
-    quality: (): { pixelRatio: number; auto: boolean } => ({ pixelRatio: this.view.pixelRatio, auto: this.view.autoQuality }),
+    quality: (): { pixelRatio: number; auto: boolean; median: number; log: string[] } => ({ pixelRatio: this.view.pixelRatio, auto: this.view.autoQuality, median: this.view.lastMedian, log: [...this.view.qualityLog] }),
     /** The studio models the 3D golfer has on: each one's key, whether it shows, and whether it is attached. */
     gear: (): { key: string; visible: boolean; attached: boolean }[] => this.view.golferGear(),
     /** Point the game at an accounts server (or none). */

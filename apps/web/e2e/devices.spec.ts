@@ -106,7 +106,7 @@ test.describe("auto-quality", () => {
     expect(start.auto).toBe(true);
     await page.waitForTimeout(20_000);
     const after = await page.evaluate(() => window.__arcadeGolf!.quality());
-    console.log(`AUTOQ|start ${start.pixelRatio}|after ${after.pixelRatio}`);
+    console.log(`AUTOQ|start ${start.pixelRatio}|after ${after.pixelRatio}|median ${after.median}ms|${after.log.join(" ")}`);
     expect(after.pixelRatio).toBeGreaterThanOrEqual(0.75);
     expect(after.pixelRatio).toBeLessThanOrEqual(start.pixelRatio);
     await shot(page, "79-autoquality-title");
