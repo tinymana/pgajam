@@ -3851,6 +3851,23 @@ export class Game {
       const ground = this.terrain.height(tee.x, tee.z);
       this.heldCamera = [tee.x, ground + 2.2, tee.z, tee.x + SKY_SUN.x * 300, ground + 2.2 + SKY_SUN.y * 160, tee.z + SKY_SUN.z * 300];
     },
+    /** Hold the camera a few metres from the first bunker it can find, looking into it toward its green (face and lip). */
+    lookAtBunker: (): boolean => {
+      const holes = this.terrain.course.spec?.holes ?? [];
+      const hole = holes.find((h) => h.bunkers.length > 0);
+      const bunker = hole?.bunkers[0];
+      if (!hole || !bunker) return false;
+      const green = hole.path[hole.path.length - 1]!;
+      const dx = green.x - bunker.x;
+      const dz = green.z - bunker.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const back = bunker.r + 9;
+      const cx = bunker.x - (dx / len) * back;
+      const cz = bunker.z - (dz / len) * back;
+      const ground = this.terrain.height(cx, cz);
+      this.heldCamera = [cx, ground + 3.2, cz, bunker.x + (dx / len) * bunker.r * 0.6, this.terrain.height(bunker.x, bunker.z), bunker.z + (dz / len) * bunker.r * 0.6];
+      return true;
+    },
     releaseCamera: (): void => {
       this.heldCamera = null;
     },
