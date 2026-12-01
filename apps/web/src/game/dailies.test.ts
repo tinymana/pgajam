@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TARGET_BEST, TARGET_SHOTS, driveScore, targetOf, targetPoints, weeklyWind } from "./dailies";
+import { TARGET_BEST, TARGET_SHOTS, driveScore, puttCm, puttFeet, puttScore, targetOf, targetPoints, weeklyWind } from "./dailies";
 
 describe("daily challenges", () => {
   it("target practice: nine balls, three at each target, scored by ring", () => {
@@ -22,5 +22,17 @@ describe("daily challenges", () => {
     expect(weeklyWind("targets", 10)).toEqual(weeklyWind("targets", 10));
     expect(weeklyWind("targets", 10)).not.toEqual(weeklyWind("drive", 10));
     expect(weeklyWind("drive", 10)).not.toEqual(weeklyWind("drive", 11));
+  });
+
+  it("long putt: nearest the cup scores highest, holed best of all", () => {
+    expect(puttScore(0)).toBe(3000);
+    expect(puttScore(45.6)).toBe(2954);
+    expect(puttScore(5000)).toBe(0);
+    expect(puttCm(puttScore(120))).toBe(120);
+    for (let week = 0; week < 20; week++) {
+      expect(puttFeet(week)).toBeGreaterThanOrEqual(35);
+      expect(puttFeet(week)).toBeLessThan(65);
+    }
+    expect(weeklyWind("putt", 4).mph).toBe(0);
   });
 });

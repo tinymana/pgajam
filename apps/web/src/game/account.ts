@@ -249,7 +249,7 @@ export async function pinClaim(server: Server, token: string, fetcher: Fetch = d
 
 // --- Daily challenges: Target Practice and Bullseye Drive (closest to the pin is above) ---
 
-export type DailyKind = "targets" | "drive";
+export type DailyKind = "targets" | "drive" | "putt";
 
 export interface DailyBoard {
   /** This week, each golfer's best, best first. */

@@ -21,6 +21,7 @@ import artDuel from "../assets/menu/duel.jpg";
 import artDaily from "../assets/menu/daily.jpg";
 import artTargets from "../assets/menu/targets.jpg";
 import artDrive from "../assets/menu/drive.jpg";
+import artPutt from "../assets/menu/putt.jpg";
 import portraitsUrl from "../assets/portraits.png";
 import windArrow from "../assets/ui2/arrow.webp";
 import gaugeBlank from "../assets/ui2/circle_blank.webp";
@@ -237,7 +238,7 @@ function CourseScreen({ hud, game }: { hud: HudState; game: Game }) {
 }
 
 /** The pictures the panel menus use, by the name a menu item gives. */
-const PANEL_ART: Record<string, string> = { quick: lobbyQuick, mystery: lobbyMystery, vault: lobbyVault, locker: lobbyLocker, board: lobbyBoard, ctp: lobbyPin, parkland: artParkland, links: artLinks, desert: artDesert, career: artCareer, duel: artDuel, daily: artDaily, targets: artTargets, drive: artDrive };
+const PANEL_ART: Record<string, string> = { quick: lobbyQuick, mystery: lobbyMystery, vault: lobbyVault, locker: lobbyLocker, board: lobbyBoard, ctp: lobbyPin, parkland: artParkland, links: artLinks, desert: artDesert, career: artCareer, duel: artDuel, daily: artDaily, targets: artTargets, drive: artDrive, putt: artPutt };
 /** The most panels shown at once; a longer menu slides along as the focus moves. */
 const PANEL_MAX = 7;
 

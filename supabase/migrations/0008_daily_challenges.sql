@@ -1,4 +1,4 @@
--- Tee Jam daily challenges: Target Practice and Bullseye Drive join Closest to the Pin.
+-- Tee Jam daily challenges: Target Practice, Bullseye Drive and Long Putt join Closest to the Pin.
 -- Each has five tries a day (UTC) and a weekly board. Every week (Sunday to Sunday, UTC, as in 0005)
 -- each challenge pays its top three 1,000 / 500 / 250 rep. Golfers tied on the same score share
 -- the prizes for the places they cover (two tied for first get 750 each, and the next is third).
@@ -8,16 +8,17 @@
 create table if not exists public.teejam_daily (
   id bigint generated always as identity primary key,
   player uuid not null references public.teejam_players (id) on delete cascade,
-  kind text not null check (kind in ('targets', 'drive')),
+  kind text not null check (kind in ('targets', 'drive', 'putt')),
   week integer not null,
-  -- Points (targets: 0-450) or yards plus ring bonus (drive: 0-700). Null: started, not finished.
-  score integer check (score is null or score between 0 and 700),
+  -- Higher is better. Targets: points, 0-450. Drive: yards plus ring bonus, 0-700. Putt: 3,000 less
+  -- the centimetres from the cup it stopped (3,000 is holed). Null: started, not finished.
+  score integer check (score is null or score between 0 and 3000),
   created_at timestamptz not null default now()
 );
 create index if not exists teejam_daily_week on public.teejam_daily (kind, week, score desc, created_at);
 create index if not exists teejam_daily_player on public.teejam_daily (player, kind, created_at desc);
 
--- Weekly payouts for all three challenges ('pin', 'targets', 'drive'), one row per golfer paid.
+-- Weekly payouts for all four challenges ('pin', 'targets', 'drive', 'putt'), one row per golfer paid.
 create table if not exists public.teejam_daily_prizes (
   week integer not null,
   kind text not null,
@@ -39,7 +40,7 @@ alter table public.teejam_daily_prizes enable row level security;
 alter table public.teejam_daily_settled enable row level security;
 revoke all on public.teejam_daily, public.teejam_daily_prizes, public.teejam_daily_settled from anon, authenticated;
 
--- Starts a try at 'targets' or 'drive': spent whether or not it is finished. { ok, id, left }
+-- Starts a try at 'targets', 'drive' or 'putt': spent whether or not it is finished. { ok, id, left }
 create or replace function public.teejam_daily_start(p_token uuid, p_kind text)
 returns jsonb
 language plpgsql
@@ -53,7 +54,7 @@ declare
 begin
   select player into v_player from public.teejam_sessions where token = p_token;
   if not found then return jsonb_build_object('ok', false, 'reason', 'session'); end if;
-  if p_kind is null or p_kind not in ('targets', 'drive') then return jsonb_build_object('ok', false, 'reason', 'bad-kind'); end if;
+  if p_kind is null or p_kind not in ('targets', 'drive', 'putt') then return jsonb_build_object('ok', false, 'reason', 'bad-kind'); end if;
   select count(*) into v_today from public.teejam_daily where player = v_player and kind = p_kind and created_at >= date_trunc('day', now());
   if v_today >= 5 then return jsonb_build_object('ok', false, 'reason', 'no-tries', 'left', 0); end if;
   insert into public.teejam_daily (player, kind, week) values (v_player, p_kind, public.teejam_week()) returning id into v_id;
@@ -78,7 +79,7 @@ begin
   if not found or v_try.score is not null or v_try.created_at < now() - interval '15 minutes' then
     return jsonb_build_object('ok', false, 'reason', 'no-try');
   end if;
-  if p_score is null or p_score < 0 or p_score > (case v_try.kind when 'targets' then 450 else 700 end) then
+  if p_score is null or p_score < 0 or p_score > (case v_try.kind when 'targets' then 450 when 'drive' then 700 else 3000 end) then
     return jsonb_build_object('ok', false, 'reason', 'bad-score');
   end if;
   update public.teejam_daily set score = p_score where id = v_try.id;
@@ -100,7 +101,7 @@ declare
   v_player uuid;
   v_left integer;
 begin
-  if p_kind is null or p_kind not in ('targets', 'drive') then return jsonb_build_object('ok', false, 'reason', 'bad-kind'); end if;
+  if p_kind is null or p_kind not in ('targets', 'drive', 'putt') then return jsonb_build_object('ok', false, 'reason', 'bad-kind'); end if;
   if p_token is not null then
     select player into v_player from public.teejam_sessions where token = p_token;
     if v_player is not null then
@@ -178,7 +179,7 @@ declare
 begin
   select player into v_player from public.teejam_sessions where token = p_token;
   if not found then return jsonb_build_object('ok', false, 'reason', 'session'); end if;
-  -- Targets and drive: the best score per golfer.
+  -- Targets, drive and putt: the best score per golfer.
   for v_week in
     select distinct d.kind, d.week from public.teejam_daily d
     where d.week < v_now and d.score is not null

@@ -417,7 +417,7 @@ test("spending skill points on the player card", async ({ page, browserName }) =
   expect([...seen]).toEqual([3]);
 });
 
-test("daily challenges: target practice and bullseye drive, as practice", async ({ page, browserName }) => {
+test("daily challenges: target practice, long putt and bullseye drive, as practice", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Runs once, in Chromium");
   test.setTimeout(600_000);
   mkdirSync(SHOTS, { recursive: true });
@@ -435,7 +435,7 @@ test("daily challenges: target practice and bullseye drive, as practice", async 
   expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("DAILY CHALLENGES");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "daily");
-  expect((await state(page)).menu?.items.map((item) => item.label)).toEqual(["CLOSEST TO THE PIN", "TARGET PRACTICE", "BULLSEYE DRIVE", "BACK"]);
+  expect((await state(page)).menu?.items.map((item) => item.label)).toEqual(["CLOSEST TO THE PIN", "TARGET PRACTICE", "LONG PUTT", "BULLSEYE DRIVE", "BACK"]);
   await shot(page, "05a-daily-menu", 800);
 
   // Target practice: nine balls, three at each of three bullseyes.
@@ -461,6 +461,24 @@ test("daily challenges: target practice and bullseye drive, as practice", async 
   }
   expect((await state(page)).pinResult?.title).toMatch(/PTS$/);
   await shot(page, "05d-targets-final", 500);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "dailyBoard");
+
+  // Long putt: one putt across the green, nearest the cup wins.
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "daily");
+  await page.keyboard.press("d");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.title === "LONG PUTT");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["aim"]);
+  expect((await state(page)).isPutter).toBe(true);
+  await shot(page, "05g-putt-green", 2500);
+  expect(await page.evaluate(() => window.__arcadeGolf!.autoShot())).toBe(true);
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.__arcadeGolf!.settle());
+  await waitPhase(page, ["pinDone"]);
+  await shot(page, "05h-putt-result", 500);
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "dailyBoard");
 
