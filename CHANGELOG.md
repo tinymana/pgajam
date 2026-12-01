@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Daily challenges say when the server hasn't had its update.** If the server answers but the daily challenges' SQL (0008) hasn't been run on it, the challenge now says "NOT ON THE SERVER YET · PRACTICE" instead of "CAN'T REACH THE SERVER".
 - **Graphics pass, part one.**
   - **Grass up close.** Within about 50 m of the camera the turf gets fine blades of light and dark, fading out with distance. Grass seen at a low angle also picks up a sheen from the sky, so fairways brighten toward the distance and over the brows of slopes. Sand gets a finer grain.
   - **The sun in the sky.** The sky dome now has a sun with a warm glow around it, in each course's own tint, strongest low down: a late-afternoon light. Face the sun from the tee to see it.

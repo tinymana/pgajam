@@ -273,9 +273,13 @@ export async function dailyFinish(server: Server, token: string, id: number, sco
   return body !== null && body["ok"] === true;
 }
 
-/** A daily challenge's board this week. Null when it cannot be had. */
-export async function dailyBoard(server: Server, token: string | null, kind: DailyKind, fetcher: Fetch = defaultFetch): Promise<DailyBoard | null> {
+/**
+ * A daily challenge's board this week. Null when it cannot be had; "setup" when the server is
+ * there but has not had the daily challenges' update (0008_daily_challenges.sql) run on it.
+ */
+export async function dailyBoard(server: Server, token: string | null, kind: DailyKind, fetcher: Fetch = defaultFetch): Promise<DailyBoard | "setup" | null> {
   const body = await call(server, "teejam_daily_board", { p_token: token, p_kind: kind }, fetcher);
+  if (body?.[NOT_SET_UP] === true) return "setup";
   const rows = body?.["rows"];
   if (!body || body["ok"] !== true || !Array.isArray(rows)) return null;
   const records = (list: unknown): Record<string, unknown>[] => (Array.isArray(list) ? list.filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null) : []);

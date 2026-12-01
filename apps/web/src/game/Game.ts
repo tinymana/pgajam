@@ -392,6 +392,8 @@ export class Game {
   /** The daily challenges' boards as last read, and which one is open. */
   private dailyBoards: Partial<Record<DailyKind, DailyBoard>> = {};
   private dailyOffline = false;
+  /** The server answers but has no daily challenges yet: its 0008 update has not been run. */
+  private dailyNotSetUp = false;
   private dailyKind: DailyKind = "targets";
   /** Where the swinging pointer last was, to measure its moves (see onPointerMove). */
   private swingAt: { id: number; x: number; y: number } | null = null;
@@ -714,9 +716,9 @@ export class Game {
       void Promise.all([pinBoard(server, session.token), dailyBoard(server, session.token, "targets"), dailyBoard(server, session.token, "putt"), dailyBoard(server, session.token, "drive")]).then(([pin, targets, putt, drive]) => {
         if (this.session !== session) return;
         if (pin) this.pinBoardNow = pin;
-        if (targets) this.dailyBoards.targets = targets;
-        if (putt) this.dailyBoards.putt = putt;
-        if (drive) this.dailyBoards.drive = drive;
+        if (targets && targets !== "setup") this.dailyBoards.targets = targets;
+        if (putt && putt !== "setup") this.dailyBoards.putt = putt;
+        if (drive && drive !== "setup") this.dailyBoards.drive = drive;
         if (this.menu?.id === "lobby" && this.phase === "menu") this.openMenu("lobby", this.menu.index);
       });
     }
@@ -814,7 +816,7 @@ export class Game {
               : `ONE DRIVE · BULLSEYE AT ${DRIVE_YARDS} YDS · WIND ${wind.mph} MPH · TOP THREE THIS WEEK WIN REP`,
         index: at,
         items: [
-          { label: kind === "targets" ? "TAKE THE SHOTS" : kind === "putt" ? "TAKE THE PUTT" : "TAKE THE SHOT", tone: "gold", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.dailyOffline ? "CAN'T REACH THE SERVER · PRACTICE" : !held ? "LOADING" : left > 0 ? `${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "NO TRIES LEFT TODAY · PRACTICE" },
+          { label: kind === "targets" ? "TAKE THE SHOTS" : kind === "putt" ? "TAKE THE PUTT" : "TAKE THE SHOT", tone: "gold", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.dailyNotSetUp ? "NOT ON THE SERVER YET · PRACTICE" : this.dailyOffline ? "CAN'T REACH THE SERVER · PRACTICE" : !held ? "LOADING" : left > 0 ? `${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "NO TRIES LEFT TODAY · PRACTICE" },
           ...(held?.rows ?? []).map((row, n) => ({ label: `${n + 1}. ${row.tag}${row.tag === this.session?.tag ? " ◀" : ""}`, detail: shown(row.score), who: row.tag, photo: row.photo, chip: String(n + 1), tone: n === 0 ? ("gold" as const) : ("plain" as const), score: shown(row.score) })),
           ...(held?.last ?? []).map((row) => ({ label: `LAST WEEK: ${row.tag}`, detail: `PLACE ${row.place} · WON ${row.rep.toLocaleString()} REP`, who: row.tag, chip: "LAST WEEK", tone: "good" as const, score: `${row.rep.toLocaleString()} REP` })),
           { label: "BACK" },
@@ -1846,8 +1848,9 @@ export class Game {
     if (!server) return;
     const session = this.session;
     void dailyBoard(server, session?.token ?? null, kind).then((held) => {
-      if (held) this.dailyBoards[kind] = held;
+      if (held && held !== "setup") this.dailyBoards[kind] = held;
       this.dailyOffline = held === null;
+      this.dailyNotSetUp = held === "setup";
       if (this.menu?.id === "dailyBoard" && this.dailyKind === kind) this.openMenu("dailyBoard", this.menu.index);
       this.publish();
     });
@@ -1969,7 +1972,7 @@ export class Game {
         void dailyFinish(server, session.token, c.id, score)
           .then(() => dailyBoard(server, session.token, kind))
           .then((held) => {
-            if (held) this.dailyBoards[kind] = held;
+            if (held && held !== "setup") this.dailyBoards[kind] = held;
             this.publish();
           });
       }

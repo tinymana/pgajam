@@ -179,5 +179,9 @@ describe("accounts", () => {
     expect(finished.calls[0]!.body).toEqual({ p_token: "t-1", p_id: 12, p_score: 225 });
     const board = await dailyBoard(SERVER, "t-1", "drive", answer({ ok: true, left: 3, rows: [{ tag: "IAN", score: 341, photo: null }], last: [{ tag: "AAA", place: 1, rep: 750 }, { tag: "BBB", place: 1, rep: 750 }] }).fetcher);
     expect(board).toEqual({ left: 3, rows: [{ tag: "IAN", score: 341, photo: null }], last: [{ tag: "AAA", place: 1, rep: 750 }, { tag: "BBB", place: 1, rep: 750 }] });
+    // A server without the daily challenges' update is told apart from one that can't be reached.
+    const missing = async () => ({ ok: false, status: 404, json: async () => ({ code: "PGRST202" }) });
+    expect(await dailyBoard(SERVER, "t-1", "drive", missing)).toBe("setup");
+    expect(await dailyBoard(SERVER, "t-1", "drive", answer({}, false).fetcher)).toBeNull();
   });
 });
