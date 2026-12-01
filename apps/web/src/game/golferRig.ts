@@ -94,7 +94,7 @@ function printedMaterial(skin: THREE.Texture, tile: number, width: number): THRE
   return material;
 }
 /** With model shoes on, the bare feet are drawn this much smaller, about the ankle, so they sit inside the shoes. */
-const FOOT_IN_SHOE = 0.72;
+const FOOT_IN_SHOE = 0.66;
 
 /**
  * The studio's rigged golfer and clubs.
@@ -593,6 +593,31 @@ export class GolferRig {
     });
     this.hang();
     this.placeClub();
+    this.placeFootShadows();
+  }
+
+  /** A soft shadow under each foot (made by the scene, which has the texture), so shoes sit on the grass. */
+  private footShadows: THREE.Mesh[] = [];
+
+  setFootShadows(left: THREE.Mesh, right: THREE.Mesh): void {
+    this.footShadows = [left, right];
+    this.group.add(left, right);
+    this.placeFootShadows();
+  }
+
+  /** Each foot's shadow lies under the foot, along it, fading as the heel comes up (the finish). */
+  private placeFootShadows(): void {
+    this.footShadows.forEach((mesh, n) => {
+      const side = n === 0 ? "Left" : "Right";
+      const ankle = this.pos[INDEX[`${side}Foot`]!]!;
+      const toe = this.pos[INDEX[`${side}ToeBase`]!]!;
+      const dx = toe.x - ankle.x;
+      const dz = toe.z - ankle.z;
+      mesh.position.set(ankle.x + dx * 0.45, 0.012, ankle.z + dz * 0.45);
+      mesh.rotation.y = Math.atan2(dx, dz);
+      const lift = Math.max(0, ankle.y - (this.rest[INDEX[`${side}Foot`]!]!.y + 0.01));
+      (mesh.material as THREE.MeshBasicMaterial).opacity = 0.62 * Math.max(0, 1 - lift / 0.12);
+    });
   }
 
   /** On Fire: the golfer steams. (He used to glow red; the creative director asked for steam instead.) */

@@ -1292,6 +1292,13 @@ export class SceneView {
     castHolder.add(cast);
     shadow.add(contact, castHolder);
     rig.add(golfer.group, shadow);
+    const foot = (): THREE.Mesh => {
+      const mesh = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false }));
+      mesh.scale.set(0.09, 1, 0.17);
+      mesh.renderOrder = 1;
+      return mesh;
+    };
+    golfer.setFootShadows(foot(), foot());
     return rig;
   }
 

@@ -665,6 +665,12 @@ export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8C
         if (foot) paint = y < 0.028 ? shoeSole : shoeColor;
         else if (leg && along > 0.94) paint = shoeColor;
         else if (leg && sock && along > 0.88 && along >= legReach) paint = sock;
+      } else if (shoes?.gear) {
+        // Model shoes: socks on underneath, so the ankle above the collar (and any of the foot
+        // that shows through) is sock, not bare skin.
+        const sockColor = hex(shoes.sock ?? "#f4f4f0");
+        if (foot) paint = sockColor;
+        else if (leg && along > 0.86 && along >= legReach) paint = sockColor;
       }
       if (gloveColor && part === Part.HandL) paint = glove?.tile !== undefined ? (printed(glove.tile, around * 4, y * 3) ?? gloveColor) : gloveColor;
       if (hairColor && part === Part.Head && isSkin) {
