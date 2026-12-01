@@ -684,9 +684,8 @@ export class SceneView {
         shade = (surface === SURFACE.TEE ? 0.56 : 0.47) + (blotch(mx, mz, 7) - 0.5) * 0.06;
       } else if (surface === SURFACE.GREEN) {
         layer = 2;
-        // Mown both ways, tournament style: a soft checkerboard of light and dark diamonds.
-        const soft = (v: number): number => Math.min(1, Math.max(-1, v * 3));
-        shade = 0.52 + soft(stripe((mx - mz) / 9)) * soft(stripe((mx + mz) / 9)) * 0.05 + (blotch(mx, mz, 8) - 0.5) * 0.05;
+        // An even, close-cut green: no mowing pattern, just the faint unevenness of real turf.
+        shade = 0.52 + (blotch(mx, mz, 8) - 0.5) * 0.05;
       } else if (surface === SURFACE.SAND) {
         shade = 0.5 + (blotch(mx, mz, 14) - 0.5) * 0.1;
       } else {
