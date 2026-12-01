@@ -775,7 +775,7 @@ function roundLine(hud: HudState): string {
 }
 
 /**
- * The final screen: one results panel. The score and golfer up top, the card across the middle,
+ * The final screen: one results panel. The score up top, centred, the card across the middle,
  * then the board, with Press Start under it all.
  */
 function Summary({ hud }: { hud: HudState }) {
@@ -804,10 +804,6 @@ function Summary({ hud }: { hud: HudState }) {
               </div>
             </div>
           )}
-          <div className="results__golfer">
-            <Portrait face={hud.totalToPar < 0 ? "triumphant" : hud.totalToPar === 0 ? "smug" : hud.totalToPar > 3 ? "defeated" : "idle"} small />
-            <div className="card__nick">{hud.nickname}</div>
-          </div>
         </div>
         <table className={`scorecard${hud.pars.length > 3 ? " scorecard--long" : ""}`}>
           <tbody>

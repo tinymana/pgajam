@@ -941,8 +941,6 @@
 .results__line { display: flex; flex-direction: column; gap: 0.35em; text-align: left; font-style: italic; }
 .results__line b { font-size: clamp(13px, 1.9vw, 26px); font-weight: 900; color: #fff; }
 .results__line span { font-size: clamp(9px, 1.1vw, 14px); font-weight: 800; letter-spacing: 0.06em; color: #c9b8ff; }
-.results__golfer { display: flex; align-items: center; gap: clamp(8px, 1vw, 14px); margin-left: auto; }
-.results__golfer .card__nick { font-size: clamp(12px, 1.6vw, 22px); text-align: left; }
 .results .scorecard { align-self: center; margin: 0; }
 .results__lower { display: flex; justify-content: center; }
 .results .leaders { width: min(100%, 560px); box-sizing: border-box; }
