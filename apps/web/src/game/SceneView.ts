@@ -550,6 +550,10 @@ export class SceneView {
     const grassy = sandWeight.oneMinus();
     // Greens are cut short: only a hint of blade there.
     const bladeLight = mix(float(1), blades.mul(0.55).add(0.72), near.mul(grassy.mul(0.85).add(0.15)).mul(greenWeight.mul(-0.6).add(1)));
+    // Slopes darken a little, sand more than grass: a cheap stand-in for the soft shadow a real
+    // slope sits in. It is what makes a bunker read as a hole, its face falling away under the lip.
+    const steep = smoothstep(float(0.72), float(0.99), normalWorld.y).oneMinus();
+    const slopeShade = float(1).sub(steep.mul(sandWeight.mul(0.3).add(0.18)));
     const material = new THREE.MeshLambertNodeMaterial();
     material.colorNode = vec4(
       layer(look.ground.rough)
@@ -560,7 +564,8 @@ export class SceneView {
         .add(layer(look.ground.sand).mul(sandWeight))
         .mul(weights.a.mul(2))
         .mul(mottle)
-        .mul(bladeLight),
+        .mul(bladeLight)
+        .mul(slopeShade),
       1,
     );
     // Sheen: grass seen at a low angle catches the light, so the turf brightens toward the distance
