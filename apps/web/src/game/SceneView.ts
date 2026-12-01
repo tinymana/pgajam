@@ -23,6 +23,7 @@ import golferAtlas from "../assets/golfer.json";
 import { GolferRig, type ClubKind } from "./golferRig";
 import { PATTERN_COLUMNS, type Loadout } from "./locker";
 import { AutoQuality } from "./quality";
+import { sampleField, signedDistance } from "./surfaceEdges";
 import patternAtlasUrl from "../assets/patterns/atlas.jpg";
 import { drawHorizonStrip, type HorizonStyle } from "./pixelArt";
 
@@ -61,6 +62,10 @@ const SHADOW_FALL = new THREE.Vector2(-SUN_FROM.x, -SUN_FROM.z).normalize();
 const PIN_HEIGHT = 2.1;
 /** Width of the semi-rough band between fairway and rough. */
 const FIRST_CUT_METRES = 4;
+/** How wide, in metres, the surface map ramps from one surface to the next; the shader then cuts it crisp. */
+const EDGE_RAMP = 1;
+/** The fringe's width around a green, as the engine lays it (courseBuilder: the green's ellipse plus 3 m). */
+const FRINGE_METRES = 3;
 const TRAIL_LENGTH = 44;
 /** Pieces in the aim line; enough for it to follow the ground. */
 const AIM_STEPS = 48;
@@ -530,7 +535,11 @@ export class SceneView {
     // where the map is half one and half the other, and the grasses share what is left.
     const greenWeight = smoothstep(0.42, 0.58, weights.b);
     const sandWeight = smoothstep(0.42, 0.58, sandSoft).mul(greenWeight.oneMinus());
-    const grass = weights.r.add(weights.g).add(semiWeight).max(0.001);
+    // The fairway and the first cut are mown lines too: cut crisp along the middle of the map's
+    // ramp. Rough is left as it is, so the first cut grows into it a little more softly.
+    const fairwayCut = smoothstep(0.36, 0.64, weights.g);
+    const semiCut = smoothstep(0.36, 0.64, semiWeight);
+    const grass = weights.r.add(fairwayCut).add(semiCut).max(0.001);
     const share = greenWeight.add(sandWeight).oneMinus().clamp().div(grass);
     const mottle = textureNode(grainTexture(), uvNode().mul(width / 47)).g.mul(0.24).add(0.88);
     // Up close, the grass gets blades: a fine texture of light and dark strokes, under a metre
@@ -546,9 +555,9 @@ export class SceneView {
     material.colorNode = vec4(
       layer(look.ground.rough)
         .mul(weights.r.mul(share))
-        .add(layer(look.ground.fairway).mul(weights.g.mul(share)))
+        .add(layer(look.ground.fairway).mul(fairwayCut.mul(share)))
         .add(layer(look.ground.green).mul(greenWeight))
-        .add(layer(look.ground.semi).mul(semiWeight.mul(share)))
+        .add(layer(look.ground.semi).mul(semiCut.mul(share)))
         .add(layer(look.ground.sand).mul(sandWeight))
         .mul(weights.a.mul(2))
         .mul(mottle)
@@ -567,7 +576,8 @@ export class SceneView {
    * The surface map, two texels per metre. Red, green and blue say how much of
    * the rough, fairway and green textures to show (what is left over is sand);
    * alpha is a brightness, one half meaning unchanged. Edges between surfaces
-   * are blended across a metre.
+   * ramp across a metre along smooth curves (from distance fields), and the
+   * ground's shader cuts them crisp along the middle of the ramp.
    */
   private surfaceMap(): [THREE.DataTexture, THREE.DataTexture] {
     const c = this.terrain.course;
@@ -576,26 +586,38 @@ export class SceneView {
     const h = c.surfaceRows * scale;
     const data = new Uint8Array(w * h * 4);
     const cutData = new Uint8Array(w * h * 4);
-    // The first cut: a band of semi-rough a few metres wide wherever rough borders fairway, so the
-    // fairway steps down into the rough instead of meeting it at a hard edge. (Looks only: it
-    // still plays as rough.) Found by spreading outward from the fairway, one metre at a time.
-    const cells = c.surfaceCols * c.surfaceRows;
-    const cut = new Uint8Array(cells);
-    let frontier: number[] = [];
-    for (let i = 0; i < cells; i++) if (c.surfaces[i] === SURFACE.FAIRWAY) frontier.push(i);
-    for (let ring = 0; ring < FIRST_CUT_METRES; ring++) {
-      const next: number[] = [];
-      for (const i of frontier) {
-        const cx = i % c.surfaceCols;
-        for (const j of [i - 1, i + 1, i - c.surfaceCols, i + c.surfaceCols]) {
-          if (j < 0 || j >= cells || cut[j] || c.surfaces[j] !== SURFACE.ROUGH) continue;
-          if (Math.abs((j % c.surfaceCols) - cx) > 1) continue;
-          cut[j] = 1;
-          next.push(j);
-        }
-      }
-      frontier = next;
+    // The edges of sand, green and short grass as signed distance fields (see surfaceEdges.ts),
+    // so every boundary is drawn as a smooth curve rather than the 1 m cells' staircase. Three
+    // fields cover it: the fringe is the band just outside the green, and the first cut the band
+    // just outside the short grass.
+    const cols = c.surfaceCols;
+    const rows = c.surfaceRows;
+    const cells = cols * rows;
+    const surfaces = c.surfaces;
+    const sandField = signedDistance((i) => surfaces[i] === SURFACE.SAND, cols, rows);
+    const greenField = signedDistance((i) => surfaces[i] === SURFACE.GREEN, cols, rows);
+    const shortField = signedDistance((i) => {
+      const t = surfaces[i];
+      return t === SURFACE.FAIRWAY || t === SURFACE.TEE || t === SURFACE.FRINGE || t === SURFACE.GREEN;
+    }, cols, rows);
+    // Cells near any edge get the careful treatment; the rest are drawn straight from their cell.
+    const edgy = new Uint8Array(cells);
+    for (let i = 0; i < cells; i++) {
+      const t = surfaces[i];
+      const x = i % cols;
+      if (
+        Math.abs(sandField[i]!) < 2.2 ||
+        Math.abs(greenField[i]! + FRINGE_METRES / 2) < FRINGE_METRES / 2 + 2.2 ||
+        Math.abs(shortField[i]!) < 2.2 ||
+        Math.abs(shortField[i]! + FIRST_CUT_METRES) < 2.2 ||
+        (x > 0 && surfaces[i - 1] !== t) ||
+        (x < cols - 1 && surfaces[i + 1] !== t) ||
+        (i >= cols && surfaces[i - cols] !== t) ||
+        (i + cols < cells && surfaces[i + cols] !== t)
+      )
+        edgy[i] = 1;
     }
+    const ramp = (distance: number): number => Math.min(1, Math.max(0, 0.5 + distance / EDGE_RAMP));
     const hash = (i: number, j: number): number => {
       let n = Math.imul(i, 374761393) ^ Math.imul(j, 668265263);
       n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -653,19 +675,35 @@ export class SceneView {
         const mz = (y + 0.5) / scale;
         const i0 = Math.floor(mx - 0.5);
         const j0 = Math.floor(mz - 0.5);
-        const tx = mx - 0.5 - i0;
-        const tz = mz - 0.5 - j0;
         out[0] = out[1] = out[2] = out[3] = 0;
         semi = 0;
-        // Blend the four nearest cells, so every edge between surfaces is soft.
-        for (const [di, dj, weight] of [
-          [0, 0, (1 - tx) * (1 - tz)],
-          [1, 0, tx * (1 - tz)],
-          [0, 1, (1 - tx) * tz],
-          [1, 1, tx * tz],
-        ] as const) {
-          const cell = index(i0 + di, j0 + dj);
-          add(c.surfaces[cell] ?? SURFACE.ROUGH, mx, mz, weight, cut[cell] === 1);
+        const here = index(Math.floor(mx), Math.floor(mz));
+        const cell = surfaces[here] ?? SURFACE.ROUGH;
+        if (!edgy[index(i0, j0)] && !edgy[index(i0 + 1, j0)] && !edgy[index(i0, j0 + 1)] && !edgy[index(i0 + 1, j0 + 1)]) {
+          // Well inside one surface: no edge to draw.
+          add(cell, mx, mz, 1, cell === SURFACE.ROUGH && shortField[here]! > -FIRST_CUT_METRES);
+        } else {
+          // Near an edge: each surface covers the texel by how far inside its edge it is, ramped
+          // over EDGE_RAMP metres, laid in order: sand, green, fringe, short grass, then the
+          // first cut and the rough (or the water or out of bounds the cell belongs to).
+          let left = 1;
+          const lay = (surface: number, cover: number, firstCut = false): void => {
+            const weight = cover * left;
+            if (weight <= 0) return;
+            add(surface, mx, mz, weight, firstCut);
+            left -= weight;
+          };
+          const green = sampleField(greenField, cols, rows, mx, mz);
+          const short = ramp(sampleField(shortField, cols, rows, mx, mz));
+          lay(SURFACE.SAND, ramp(sampleField(sandField, cols, rows, mx, mz)));
+          lay(SURFACE.GREEN, ramp(green));
+          lay(SURFACE.FRINGE, Math.min(short, ramp(green + FRINGE_METRES)));
+          lay(cell === SURFACE.TEE ? SURFACE.TEE : SURFACE.FAIRWAY, short);
+          if (cell === SURFACE.WATER || cell === SURFACE.OB) lay(cell, 1);
+          else {
+            lay(SURFACE.ROUGH, ramp(sampleField(shortField, cols, rows, mx, mz) + FIRST_CUT_METRES), true);
+            lay(SURFACE.ROUGH, 1);
+          }
         }
         const k = (y * w + x) * 4;
         cutData[k] = Math.round(semi * 255);

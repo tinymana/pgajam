@@ -58,6 +58,8 @@ export interface CourseSpec {
 }
 
 const HEIGHT_CELL = 2;
+/** How far a bunker's grass lip reaches out past its sand, in metres. */
+const BUNKER_LIP_WIDTH = 2.6;
 const SURFACE_CELL = 1;
 const OB_MARGIN = 6;
 
@@ -212,12 +214,25 @@ export function buildCourse(spec: CourseSpec): CourseData {
       }
       const dTee = distance(p, m.tee);
       if (dTee < 12) h = m.teeBase + 0.25 + (h - m.teeBase - 0.25) * smoothstep(5, 12, dTee);
+      // Bunkers are cut into the ground, as real ones are: a steep sand face drops from the edge
+      // to a near-flat floor, and a grass lip stands up just outside, highest on the side facing
+      // the green (the face you play out over). Sized for the 2 m height grid: the face and lip
+      // are each a couple of metres wide so the grid can draw them. No lip rises on a green itself.
       for (const b of m.hole.bunkers) {
         const d = distance(p, b);
-        if (d < b.r) {
-          const q = d / b.r;
-          h -= 0.75 * (1 - q * q);
-        }
+        if (d > b.r + BUNKER_LIP_WIDTH) continue;
+        const inside = b.r - d;
+        const depth = Math.min(1, Math.max(0.6, 0.35 + 0.07 * b.r));
+        const face = Math.min(3.2, Math.max(1.8, b.r * 0.45));
+        const q = d / b.r;
+        const dip = inside > -0.3 ? depth * smoothstep(-0.3, face, inside) + 0.08 * Math.max(0, 1 - q * q) : 0;
+        const gx = c.x - b.x;
+        const gz = c.z - b.z;
+        const toGreen = Math.sqrt(gx * gx + gz * gz) || 1;
+        const facing = d > 0 ? ((x - b.x) * gx + (z - b.z) * gz) / (d * toGreen) : 0;
+        const lipHeight = (0.12 + 0.28 * Math.max(0, facing)) * smoothstep(1, 1.35, norm);
+        const lip = lipHeight * (inside < 0 ? smoothstep(-BUNKER_LIP_WIDTH, 0, inside) : 1 - smoothstep(0, face * 0.7, inside));
+        h += lip - dip;
       }
     }
     for (const pond of ponds) {

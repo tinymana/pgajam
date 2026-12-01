@@ -20,7 +20,7 @@ import { DEGREE, YARD } from "./units";
  * Generation is deterministic: the same seed, biome and generator version
  * always produce the same course, on any machine.
  */
-export const GENERATOR_VERSION = "3";
+export const GENERATOR_VERSION = "4";
 
 export type BiomeId = "parkland" | "links" | "desert";
 
