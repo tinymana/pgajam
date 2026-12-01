@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Graphics pass, part one.**
+  - **Grass up close.** Within about 50 m of the camera the turf gets fine blades of light and dark, fading out with distance. Grass seen at a low angle also picks up a sheen from the sky, so fairways brighten toward the distance and over the brows of slopes. Sand gets a finer grain.
+  - **The sun in the sky.** The sky dome now has a sun with a warm glow around it, in each course's own tint, strongest low down: a late-afternoon light. Face the sun from the tee to see it.
+  - **Grounded golfers.** The golfer has two shadows now: a tight dark one under the feet, and a long soft one falling away from the sun the way the trees' shadows do. It stays true to the sun whichever way you aim.
+  - **Auto-quality for phones.** If the game drops below about 40 frames a second, it draws fewer pixels (15% at a time, never below three-quarters of the screen's own resolution) until the frame rate holds. When there's headroom again, it steps back up, but never to a sharpness that was already too slow. If fewer pixels don't help, for example on a phone in low-power mode capped at 30 frames, it puts the sharpness back.
+
 - **A welcome on the start screen.** The studio's announcer recording plays as you press start (and whenever you come back to the start screen). It respects the ANNOUNCER switch in Options.
 
 - **Daily challenges.** A DAILY CHALLENGES panel in the clubhouse holds four challenges, each with five tries a day and a weekly board. Every week each one pays its top three 1,000 / 500 / 250 rep, and golfers tied on a score share the prizes for the places they cover. Needs `supabase/migrations/0008_daily_challenges.sql`.

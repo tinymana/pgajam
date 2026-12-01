@@ -90,3 +90,25 @@ for (const name of [...ANDROID, ...IOS]) {
     });
   });
 }
+
+// Auto-quality, switched on (test browsers have it off so their screenshots stay sharp): on a slow
+// software-drawn "phone" it should trade resolution for frame rate, never below its floor.
+test.describe("auto-quality", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Run once, in the Android project");
+  const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["Pixel 7 landscape"]!;
+  test.use({ viewport, deviceScaleFactor, isMobile, hasTouch, userAgent });
+  test("scales the render resolution to hold the frame rate", async ({ page }) => {
+    test.setTimeout(240_000);
+    mkdirSync(SHOTS, { recursive: true });
+    await page.goto("/?autoq=1&accounts=off");
+    await waitPhase(page, ["title", "error"]);
+    const start = await page.evaluate(() => window.__arcadeGolf!.quality());
+    expect(start.auto).toBe(true);
+    await page.waitForTimeout(20_000);
+    const after = await page.evaluate(() => window.__arcadeGolf!.quality());
+    console.log(`AUTOQ|start ${start.pixelRatio}|after ${after.pixelRatio}`);
+    expect(after.pixelRatio).toBeGreaterThanOrEqual(0.75);
+    expect(after.pixelRatio).toBeLessThanOrEqual(start.pixelRatio);
+    await shot(page, "79-autoquality-title");
+  });
+});

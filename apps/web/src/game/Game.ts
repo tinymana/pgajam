@@ -48,7 +48,7 @@ import {
 import { AudioKit } from "./audio";
 import { BUFF, EMPTY_CAREER, attributes, careerFrom, formatIndex, handicapIndex, identity, loadBoard, loadCareer, loadPhoto, roundDifferential, type Identity, saveBoard, saveCareer, savePhoto, type Attributes, type BoardEntry, type CareerStats } from "./career";
 import { pickLine, type LineKind } from "./lines";
-import { SceneView } from "./SceneView";
+import { SKY_SUN, SceneView } from "./SceneView";
 import { Store } from "./store";
 import { ClickMeter, SwingTracker, type SwingOutcome, isPerfect, readSwing } from "./swing";
 import { loadVault, saveVault, type VaultEntry } from "./vault";
@@ -3827,6 +3827,7 @@ export class Game {
     state: (): HudState => this.store.get(),
     /** How many painted bullseye rings are on the ground (the daily challenges). */
     targetRings: (): number => this.view.targetRings(),
+    quality: (): { pixelRatio: number; auto: boolean } => ({ pixelRatio: this.view.pixelRatio, auto: this.view.autoQuality }),
     /** The studio models the 3D golfer has on: each one's key, whether it shows, and whether it is attached. */
     gear: (): { key: string; visible: boolean; attached: boolean }[] => this.view.golferGear(),
     /** Point the game at an accounts server (or none). */
@@ -3846,6 +3847,12 @@ export class Game {
       if (!pond) return false;
       this.heldCamera = [pond.x - pond.rx * 1.25, pond.level + 3.2, pond.z - pond.rz * 1.25, pond.x + pond.rx * 0.2, pond.level, pond.z + pond.rz * 0.2];
       return true;
+    },
+    /** Hold the camera at the first tee, at eye height, looking toward the sun in the sky (the glow and the long shadows). */
+    lookAtSun: (): void => {
+      const tee = this.terrain.course.holes[0]?.tee ?? { x: this.view.center.x, z: this.view.center.z };
+      const ground = this.terrain.height(tee.x, tee.z);
+      this.heldCamera = [tee.x, ground + 2.2, tee.z, tee.x + SKY_SUN.x * 300, ground + 2.2 + SKY_SUN.y * 160, tee.z + SKY_SUN.z * 300];
     },
     releaseCamera: (): void => {
       this.heldCamera = null;

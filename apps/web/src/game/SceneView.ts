@@ -1,5 +1,5 @@
 import { SURFACE, plantsOf, pondReach, type Terrain } from "@pgajam/engine";
-import { cameraPosition, clamp, color as colorNode, dot, float, length, mix, normalize, positionWorld, pow, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4 } from "three/tsl";
+import { cameraPosition, clamp, color as colorNode, dot, float, length, max as maxNode, mix, normalWorld, normalize, positionWorld, pow, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
 import bunkerSandTile from "../assets/ground/bunkerSand.jpg";
@@ -51,6 +51,11 @@ const FRAME = {
 } as const;
 /** The course is drawn at the screen's own resolution, up to this many device pixels per CSS pixel. */
 const MAX_PIXEL_RATIO = 2;
+/** Where the sun light comes from (not normalised; the light points from here to the origin). */
+const SUN_FROM = new THREE.Vector3(-0.5, 1, 0.35);
+/** The sun as drawn in the sky: the light's bearing, lower down. Shadows on the ground fall the other way. */
+export const SKY_SUN = new THREE.Vector3(SUN_FROM.x, 0, SUN_FROM.z).normalize().multiplyScalar(Math.cos(0.32)).setY(Math.sin(0.32));
+const SHADOW_FALL = new THREE.Vector2(-SUN_FROM.x, -SUN_FROM.z).normalize();
 /** Height of the pin-and-cup model in metres, cup included. */
 const PIN_HEIGHT = 2.1;
 /** Width of the semi-rough band between fairway and rough. */
@@ -127,7 +132,7 @@ export class SceneView {
     const scene = this.scene;
     scene.background = new THREE.Color(0xbfe2f5);
     scene.fog = new THREE.Fog(0xbfe2f5, 420, 1700);
-    this.sun.position.set(-0.5, 1, 0.35);
+    this.sun.position.copy(SUN_FROM);
     scene.add(this.sun, this.fill);
     this.setCourse(terrain);
 
@@ -245,9 +250,14 @@ export class SceneView {
     this.scene.add(g);
   }
 
-  /** Gradient sky dome: deeper overhead, hazy at the horizon. */
+  /**
+   * Gradient sky dome: deeper overhead, hazy at the horizon, with the sun in it. The sun is drawn
+   * lower than the light that falls on the course (about 18° up rather than 58°) on the same
+   * bearing, so it can be seen from a golfer's eye height; around it the haze warms to the biome's
+   * glow, strongest low down, a late-afternoon light. Everything here is per pixel on the one dome.
+   */
   private buildSky(look: BiomeLook): THREE.Mesh {
-    const geometry = new THREE.SphereGeometry(2200, 24, 12);
+    const geometry = new THREE.SphereGeometry(2200, 32, 16);
     const position = geometry.getAttribute("position");
     const colors = new Float32Array(position.count * 3);
     const top = new THREE.Color(look.skyTop);
@@ -260,7 +270,20 @@ export class SceneView {
       colors[i * 3 + 2] = this.tmpColor.b;
     }
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    const sky = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+    const material = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, fog: false, depthWrite: false });
+    const view = normalize(positionWorld.sub(cameraPosition));
+    const toward = maxNode(dot(view, vec3(SKY_SUN.x, SKY_SUN.y, SKY_SUN.z)), 0);
+    const low = clamp(view.y, 0, 1).oneMinus();
+    // A wide warm wash low in the sun's half of the sky, a tighter glow, then the disc itself.
+    const wash = pow(toward, 3).mul(pow(low, 3)).mul(0.42);
+    const glow = pow(toward, 24).mul(0.55);
+    const disc = smoothstep(float(0.9988), float(0.9994), toward);
+    const glowColor = colorNode(new THREE.Color(look.glow));
+    material.colorNode = vec4(
+      mix(vertexColor().rgb, glowColor, clamp(wash.add(glow), 0, 0.85)).add(colorNode(new THREE.Color(0xfffaf0)).mul(disc)),
+      1,
+    );
+    const sky = new THREE.Mesh(geometry, material);
     sky.position.set(this.center.x, -60, this.center.z);
     sky.renderOrder = -1;
     return sky;
@@ -484,6 +507,14 @@ export class SceneView {
     const grass = weights.r.add(weights.g).add(semiWeight).max(0.001);
     const share = greenWeight.add(sandWeight).oneMinus().clamp().div(grass);
     const mottle = textureNode(grainTexture(), uvNode().mul(width / 47)).g.mul(0.24).add(0.88);
+    // Up close, the grass gets blades: a fine texture of light and dark strokes, under a metre
+    // across, faded in over the last 40 metres to the camera so it costs nothing to the eye far
+    // off (and the mipmaps turn it to plain grey there anyway). Sand takes it as a finer grain.
+    const toCamera = cameraPosition.sub(positionWorld);
+    const near = smoothstep(float(48), float(6), length(toCamera));
+    const blades = textureNode(bladeTexture(), positionWorld.xz.mul(1 / 0.9)).r;
+    const grassy = sandWeight.oneMinus();
+    const bladeLight = mix(float(1), blades.mul(0.55).add(0.72), near.mul(grassy.mul(0.85).add(0.15)));
     const material = new THREE.MeshLambertNodeMaterial();
     material.colorNode = vec4(
       layer(look.ground.rough)
@@ -493,9 +524,14 @@ export class SceneView {
         .add(layer(look.ground.semi).mul(semiWeight.mul(share)))
         .add(layer(look.ground.sand).mul(sandWeight))
         .mul(weights.a.mul(2))
-        .mul(mottle),
+        .mul(mottle)
+        .mul(bladeLight),
       1,
     );
+    // Sheen: grass seen at a low angle catches the sky, so the turf brightens toward the distance
+    // and over the brows of slopes facing away, the way a real fairway does. One dot product.
+    const facing = clamp(dot(normalWorld, normalize(toCamera)), 0, 1).oneMinus();
+    material.emissiveNode = colorNode(new THREE.Color(look.skyLight)).mul(pow(facing, 4).mul(grassy).mul(0.16));
     return new THREE.Mesh(geometry, material);
   }
 
@@ -1124,11 +1160,22 @@ export class SceneView {
     golfer.group.rotation.y = Math.PI / 2;
     this.golferModel = golfer;
     if (this.outfit) golfer.setOutfit(this.outfit);
-    const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }),
-    );
+    // Two layers of shadow. A tight dark one right under the feet grounds him (contact shadow),
+    // and a long soft one falls away from the sun the way the trees' shadows do. The long one
+    // sits in a holder that setGolfer turns against the rig, so it keeps to the sun however he aims.
+    const shadow = new THREE.Group();
     shadow.name = "shadow";
+    const disc = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
+    const contact = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false }));
+    contact.scale.set(0.34, 1, 0.42);
+    const cast = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false }));
+    cast.scale.set(0.95, 1, 0.38);
+    cast.position.set(SHADOW_FALL.x * 0.62, 0.06, SHADOW_FALL.y * 0.62);
+    cast.rotation.y = Math.atan2(-SHADOW_FALL.y, SHADOW_FALL.x);
+    const castHolder = new THREE.Group();
+    castHolder.name = "castShadow";
+    castHolder.add(cast);
+    shadow.add(contact, castHolder);
     rig.add(golfer.group, shadow);
     return rig;
   }
@@ -1380,6 +1427,8 @@ export class SceneView {
       const side = this.golferModel.leftHanded ? 1 : -1;
       this.golferModel.group.position.set(side * ball.z, 0, ball.x);
       this.modelRig.getObjectByName("shadow")?.position.set(side * ball.z, 0.05, ball.x);
+      const cast = this.modelRig.getObjectByName("castShadow");
+      if (cast) cast.rotation.y = bearing;
     }
     if (!visible) return;
     // Stand to the left of the target line, far enough that the club head meets the ball.
@@ -1538,6 +1587,71 @@ export class SceneView {
 
   render(): void {
     this.renderer.render(this.scene, this.camera);
+    this.watchFrames();
+  }
+
+  /** The render resolution as a multiple of CSS pixels; auto-quality moves it between its floor and ceiling. */
+  pixelRatio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
+  /** Off in automated browsers (they draw in software, slowly, and their screenshots should stay sharp) unless ?autoq=1. */
+  autoQuality = !navigator.webdriver || new URLSearchParams(window.location.search).get("autoq") === "1";
+  private frameGaps: number[] = [];
+  private lastFrameAt = 0;
+  private quickWindows = 0;
+  /** The step down just taken, to see whether it helped. */
+  private lastStep: { ratio: number; median: number } | null = null;
+  /** Set once lowering the resolution proved not to raise the frame rate. */
+  private capped = false;
+  /** Highest ratio still allowed: lowered whenever a step down was needed, so it never climbs back into a ratio that was too slow. */
+  private ratioCeiling = this.pixelRatio;
+
+  /**
+   * Auto-quality: keep the frame rate by drawing fewer pixels. Every 60 frames the median gap
+   * between frames is checked. Slower than about 40 a second, the resolution steps down by 15%
+   * (to a floor of 0.75 CSS pixels); comfortably at 60 for four checks in a row, it steps back up,
+   * never past a ratio that already proved too slow. Pauses (a hidden tab, a loading hitch) are
+   * left out, and only the median counts, so one shader compile does not cost resolution.
+   */
+  private watchFrames(): void {
+    if (!this.autoQuality) return;
+    const now = performance.now();
+    const gap = now - this.lastFrameAt;
+    this.lastFrameAt = now;
+    if (gap <= 0 || gap > 250) return;
+    this.frameGaps.push(gap);
+    if (this.frameGaps.length < 60) return;
+    const sorted = this.frameGaps.sort((a, b) => a - b);
+    const median = sorted[sorted.length >> 1]!;
+    this.frameGaps = [];
+    const floor = 0.75;
+    const tried = this.lastStep;
+    this.lastStep = null;
+    if (tried && median > tried.median * 0.9) {
+      // Fewer pixels did not help: the frame rate is held down by something else (a phone in
+      // low-power mode caps it at 30), so put the sharpness back and stop lowering it.
+      this.capped = true;
+      this.ratioCeiling = tried.ratio;
+      this.setPixelRatio(tried.ratio);
+      return;
+    }
+    if (median > 25 && this.pixelRatio > floor && !this.capped) {
+      this.lastStep = { ratio: this.pixelRatio, median };
+      this.ratioCeiling = this.pixelRatio - 0.05;
+      this.setPixelRatio(Math.max(floor, this.pixelRatio * 0.85));
+      this.quickWindows = 0;
+    } else if (median < 18) {
+      this.quickWindows++;
+      if (this.quickWindows >= 4 && this.pixelRatio < this.ratioCeiling) {
+        this.setPixelRatio(Math.min(this.ratioCeiling, this.pixelRatio / 0.85));
+        this.quickWindows = 0;
+      }
+    } else {
+      this.quickWindows = 0;
+    }
+  }
+
+  private setPixelRatio(ratio: number): void {
+    this.pixelRatio = Math.round(ratio * 100) / 100;
+    this.resize();
   }
 
   start(loop: (timeMs: number) => void): void {
@@ -1547,7 +1661,7 @@ export class SceneView {
   resize(): void {
     const width = this.canvas.clientWidth || 1;
     const height = this.canvas.clientHeight || 1;
-    this.renderer.setPixelRatio(Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1));
+    this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
@@ -1612,6 +1726,56 @@ function grainTexture(): THREE.CanvasTexture {
     }
   }
   ctx.putImageData(image, 0, 0);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+let bladeCache: THREE.CanvasTexture | null = null;
+
+/**
+ * Grass blades seen from a few metres: short strokes, mostly upright, light and dark on a mid
+ * grey (0.5 meaning unchanged). The strokes wrap at the edges so the tile has no seams. Made once.
+ */
+function bladeTexture(): THREE.CanvasTexture {
+  if (bladeCache) return bladeCache;
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const texture = new THREE.CanvasTexture(canvas);
+  bladeCache = texture;
+  if (!ctx) return texture;
+  ctx.fillStyle = "rgb(128,128,128)";
+  ctx.fillRect(0, 0, size, size);
+  let seed = 1234567;
+  const random = (): number => {
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+    return seed / 4294967296;
+  };
+  ctx.lineCap = "round";
+  for (let i = 0; i < 2600; i++) {
+    const x = random() * size;
+    const y = random() * size;
+    const lean = (random() - 0.5) * 0.9;
+    const long = 3 + random() * 7;
+    const shade = random() < 0.5 ? Math.round(55 + random() * 40) : Math.round(175 + random() * 50);
+    ctx.strokeStyle = `rgba(${shade},${shade},${shade},${0.55 + random() * 0.4})`;
+    ctx.lineWidth = 0.8 + random() * 1.1;
+    const dx = Math.sin(lean) * long;
+    const dy = -Math.cos(lean) * long;
+    // Drawn nine times over (the tile and its neighbours) so strokes crossing an edge wrap.
+    for (const ox of [-size, 0, size]) {
+      for (const oy of [-size, 0, size]) {
+        if (x + ox < -12 || x + ox > size + 12 || y + oy < -12 || y + oy > size + 12) continue;
+        ctx.beginPath();
+        ctx.moveTo(x + ox, y + oy);
+        ctx.lineTo(x + ox + dx, y + oy + dy);
+        ctx.stroke();
+      }
+    }
+  }
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.anisotropy = 8;
   texture.needsUpdate = true;
@@ -1862,6 +2026,8 @@ interface BiomeLook {
   skyTop: number;
   haze: number;
   sun: number;
+  /** The warm light around the sun, low in the sky. */
+  glow: number;
   skyLight: number;
   groundLight: number;
   beyond: number;
@@ -1885,6 +2051,7 @@ const LOOKS: Record<string, BiomeLook> = {
     skyTop: 0x2d6fce,
     haze: 0xc4e2f4,
     sun: 0xfff2d8,
+    glow: 0xffd49a,
     skyLight: 0xd6ecff,
     groundLight: 0x4a7a3c,
     beyond: 0x2c5a30,
@@ -1934,6 +2101,7 @@ const LOOKS: Record<string, BiomeLook> = {
     skyTop: 0x5a82b4,
     haze: 0xd2dde4,
     sun: 0xf4f0e6,
+    glow: 0xf6dcb8,
     skyLight: 0xdfe8ee,
     groundLight: 0x8a8660,
     beyond: 0x3e6c88,
@@ -1965,6 +2133,7 @@ const LOOKS: Record<string, BiomeLook> = {
     skyTop: 0x2a66c8,
     haze: 0xf0dcc0,
     sun: 0xfff0d0,
+    glow: 0xffb878,
     skyLight: 0xf4e8d4,
     groundLight: 0xb48a5c,
     beyond: 0xb4825a,

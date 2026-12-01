@@ -309,3 +309,11 @@ It is a fifth clubhouse panel, after Pro Shop, so the existing panels keep their
 **Asked for by:** creative director (on long putts the hole is "an absolute guess"; he asked for "a light shine out like a tracer, maybe custom, or leave the flag in").
 
 I chose the light over leaving the flag in: a 3.2 m shaft rising from the cup, brightest at the hole, in the aim line's colour, so the existing AIM LINE items in the Pro Shop make it customisable. The flag still comes out on the green. He also said he wasn't keen on the flyover and top view when putting, so those buttons are hidden for putts; the keys still work.
+
+## D-49 — Graphics: performance first, looks a close second (30 Nov 2026)
+
+**Asked for by:** creative director ("push graphics as much and make it as mobile friendly as possible"; "performance first but looks a close 1st too"). He approved four items: grass detail, sky and light, contact shadows, and phone auto-quality.
+
+- **Every effect is per pixel on surfaces that are already drawn.** There are no new passes, no shadow maps and no post-processing. Grass blades are one extra texture read faded by distance. The sheen is one dot product. The sun glow is a few powers on the sky dome. The golfer's shadows are two textured discs. Real-time shadow maps were ruled out: on phones they cost more than everything else here put together.
+- **The drawn sun is lower than the light.** The sun is drawn about 18° up on the light's bearing, while the light falls from about 58°. A sun at 58° would never be in a golfer's view, and lowering the light itself would lengthen every shadow and change the look of all three courses.
+- **Auto-quality only changes resolution.** Scenery detail stays where it is, because switching detail rebuilds the course and would hitch. Resolution steps down when the median gap between frames is over 25 ms, measured over 60-frame windows, so one hitch costs nothing. The floor is 0.75 CSS pixels. Resolution climbs back only after four quick windows in a row, and never into a ratio that already proved too slow. A step down that does not help is undone (the frame rate is capped by something else). Auto-quality is off in automated test browsers, which draw in software, so their screenshots stay sharp. `?autoq=1` turns it on for the test that checks it.
