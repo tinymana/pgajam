@@ -98,13 +98,14 @@ test.describe("auto-quality", () => {
   const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["Pixel 7 landscape"]!;
   test.use({ viewport, deviceScaleFactor, isMobile, hasTouch, userAgent });
   test("scales the render resolution to hold the frame rate", async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(300_000);
     mkdirSync(SHOTS, { recursive: true });
     await page.goto("/?autoq=1&accounts=off");
     await waitPhase(page, ["title", "error"]);
     const start = await page.evaluate(() => window.__arcadeGolf!.quality());
     expect(start.auto).toBe(true);
-    await page.waitForTimeout(20_000);
+    // Software drawing is slow: give it time for a few 60-frame checks.
+    await page.waitForTimeout(60_000);
     const after = await page.evaluate(() => window.__arcadeGolf!.quality());
     console.log(`AUTOQ|start ${start.pixelRatio}|after ${after.pixelRatio}|median ${after.median}ms|${after.log.join(" ")}`);
     expect(after.pixelRatio).toBeGreaterThanOrEqual(0.75);

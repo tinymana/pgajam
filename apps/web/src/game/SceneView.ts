@@ -1619,7 +1619,7 @@ export class SceneView {
     const now = performance.now();
     const gap = now - this.lastFrameAt;
     this.lastFrameAt = now;
-    if (gap <= 0 || gap > 250) return;
+    if (gap <= 0 || gap > 1000) return;
     this.frameGaps.push(gap);
     if (this.frameGaps.length < 60) return;
     const sorted = this.frameGaps.sort((a, b) => a - b);
