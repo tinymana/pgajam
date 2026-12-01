@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **The final screen is one results panel.** The course name is up top. Your score to par sits big beside your strokes and how the round went ("1 BIRDIE · 2 PARS"), with your golfer alongside. The scorecard runs across the middle, and the leaderboard and your build sit side by side below. Before, they floated as separate blocks across the art. On phones on their side it tightens up and scrolls if needed.
+- **The final screen is one results panel.** The course name is up top. Your score to par sits big beside your strokes and how the round went ("1 BIRDIE · 2 PARS"), with your golfer alongside. The scorecard runs across the middle, with the course's leaderboard below. (The build isn't shown here; it's on the player card.) Your own row on the leaderboard uses your current photo. Before, they floated as separate blocks across the art. On phones on their side it tightens up and scrolls if needed.
 - **Softer, better clouds.** The chunky pixel clouds are now painted cumulus with sunlit tops and flat grey bases, plus long thin stratus low over the horizon for depth. Clouds on the sun's side catch its warm glow, and they all drift slowly round the course. Still just a handful of flat sprites, so they cost nothing on phones.
 - **Closest to the Pin is only under Daily Challenges now.** Compete is down to Multiplayer and the Leaderboard. The pin's screen also now says the top three each week win rep (as since 0008), not a single 1,000-rep winner.
 - **Daily challenges say when the server hasn't had its update.** If the server answers but the daily challenges' SQL (0008) hasn't been run on it, the challenge now says "NOT ON THE SERVER YET · PRACTICE" instead of "CAN'T REACH THE SERVER".

@@ -164,12 +164,6 @@ function Form({ attributes }: { attributes: Attributes }) {
   );
 }
 
-/** The skill build as a set of dots, for the screens that show a golfer's card. */
-function buildDots(hud: HudState): Attributes {
-  const level = (id: keyof Attributes): number => hud.skills.rows.find((row) => row.id === id)?.level ?? 1;
-  return { power: level("power"), accuracy: level("accuracy"), ballControl: level("ballControl"), recovery: level("recovery"), putting: level("putting"), consistency: level("consistency") };
-}
-
 /** The golfer's portrait, cut from the atlas; `small` is the in-round HUD size. */
 function Portrait({ face, small = false }: { face: Face; small?: boolean }) {
   const i = FACES.indexOf(face);
@@ -751,7 +745,7 @@ function Leaderboard({ hud }: { hud: HudState }) {
           <div key={row.tag} className={`leaders__row${row.tag === hud.account ? " leaders__row--you" : ""}`}>
             <span>{n + 1}</span>
             <span className="leaders__who">
-              <Avatar tag={row.tag} photo={row.photo} />
+              <Avatar tag={row.tag} photo={row.tag === hud.account && hud.photo ? hud.photo : row.photo} />
               {row.tag}
             </span>
             <span>{toPar(row.toPar)}</span>
@@ -782,7 +776,7 @@ function roundLine(hud: HudState): string {
 
 /**
  * The final screen: one results panel. The score and golfer up top, the card across the middle,
- * then the board and the build side by side, with Press Start under it all.
+ * then the board, with Press Start under it all.
  */
 function Summary({ hud }: { hud: HudState }) {
   const strokes = hud.scores.reduce<number>((a, s) => a + (s ?? 0), 0);
@@ -845,13 +839,8 @@ function Summary({ hud }: { hud: HudState }) {
             </tr>
           </tbody>
         </table>
-        <div className={`results__lower${hud.leaders ? "" : " results__lower--single"}`}>
+        <div className="results__lower">
           <Leaderboard hud={hud} />
-          <div className="results__build">
-            {/* The golfer's skill build, as on the player card (the performance ratings are career stats now). */}
-            <div className="results__label">YOUR BUILD</div>
-            <Dots attributes={buildDots(hud)} />
-          </div>
         </div>
       </div>
       <div className="blink start">PRESS START</div>
