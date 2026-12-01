@@ -363,6 +363,80 @@ export function buildCourse(spec: CourseSpec): CourseData {
     holes,
     ponds,
     trees,
+    spec,
+  };
+}
+
+/** Signed distances in metres to the edges of a course's surfaces: positive inside, negative outside. */
+export interface EdgeDistances {
+  sand: number;
+  green: number;
+  fringe: number;
+  tee: number;
+  fairway: number;
+  /** Desert waste (sand beyond a band of rough); far negative on courses without it. */
+  waste: number;
+}
+
+/**
+ * The exact shapes behind the surface grid, for drawing. Play reads surfaces from the 1 m cells
+ * (classify, in buildCourse); this measures the same shapes continuously (bunker circles, green
+ * and fringe ellipses, tee boxes, fairway bands, the waste line), so a renderer can draw their
+ * edges as smooth lines. Distances are exact for circles, boxes and bands, and first-order
+ * (accurate near the edge, which is all that is drawn from them) for ellipses.
+ */
+export function edgeDistances(spec: CourseSpec): (x: number, z: number, out: EdgeDistances) => void {
+  const holes = spec.holes.map((hole) => {
+    const tee = hole.path[0]!;
+    const green = hole.path[hole.path.length - 1]!;
+    const dir = hole.path[1]!;
+    const len = distance(tee, dir) || 1;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const p of hole.path) {
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minZ = Math.min(minZ, p.z);
+      maxZ = Math.max(maxZ, p.z);
+    }
+    return { hole, tee, green, fx: (dir.x - tee.x) / len, fz: (dir.z - tee.z) / len, minX: minX - 60, maxX: maxX + 60, minZ: minZ - 60, maxZ: maxZ + 60 };
+  });
+  const ellipse = (x: number, z: number, cx: number, cz: number, rx: number, rz: number): number => {
+    const dx = x - cx;
+    const dz = z - cz;
+    const norm = Math.sqrt((dx / rx) * (dx / rx) + (dz / rz) * (dz / rz));
+    const gx = dx / (rx * rx);
+    const gz = dz / (rz * rz);
+    const grad = Math.sqrt(gx * gx + gz * gz);
+    return grad > 1e-9 ? ((1 - norm) * norm) / grad : Math.min(rx, rz);
+  };
+  const FAR = -1e3;
+  return (x, z, out) => {
+    out.sand = out.green = out.fringe = out.tee = out.fairway = FAR;
+    let nearest = Infinity;
+    const p = { x, z };
+    for (const m of holes) {
+      if (x < m.minX || x > m.maxX || z < m.minZ || z > m.maxZ) continue;
+      for (const b of m.hole.bunkers) out.sand = Math.max(out.sand, b.r - distance(p, b));
+      const g = m.hole.green;
+      out.green = Math.max(out.green, ellipse(x, z, m.green.x, m.green.z, g.rx, g.rz));
+      out.fringe = Math.max(out.fringe, ellipse(x, z, m.green.x, m.green.z, g.rx + 3, g.rz + 3));
+      const along = (x - m.tee.x) * m.fx + (z - m.tee.z) * m.fz;
+      const across = (x - m.tee.x) * -m.fz + (z - m.tee.z) * m.fx;
+      const ax = Math.abs(along) - 4;
+      const cz = Math.abs(across) - 5;
+      const ox = Math.max(ax, 0);
+      const oz = Math.max(cz, 0);
+      out.tee = Math.max(out.tee, ax < 0 && cz < 0 ? Math.min(-ax, -cz) : -Math.sqrt(ox * ox + oz * oz));
+      const { d, along: travelled } = polylineDistance(p, m.hole.path);
+      const half = m.hole.fairwayWidth / 2;
+      out.fairway = Math.max(out.fairway, Math.min(half - d, travelled - m.hole.fairwayStart));
+      const edge = travelled >= m.hole.fairwayStart ? d - half : d;
+      if (edge < nearest) nearest = edge;
+    }
+    out.waste = spec.wasteBeyond !== undefined ? nearest - spec.wasteBeyond : FAR;
   };
 }
 

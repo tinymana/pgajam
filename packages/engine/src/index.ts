@@ -22,7 +22,7 @@ export {
   type SurfaceId,
   type Tree,
 } from "./course";
-export { buildCourse, buildFlatCourse, type CourseSpec, type HoleSpec, type GreenSpec } from "./courseBuilder";
+export { buildCourse, buildFlatCourse, edgeDistances, type CourseSpec, type EdgeDistances, type HoleSpec, type GreenSpec } from "./courseBuilder";
 export { demoCourse, DEMO_COURSE_SPEC } from "./courses/demo";
 export {
   simulateShot,

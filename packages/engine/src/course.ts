@@ -105,6 +105,8 @@ export interface CourseData {
   readonly ponds: readonly Pond[];
   /** Scenery only for now: trees do not yet block the ball. */
   readonly trees: readonly Tree[];
+  /** The spec it was built from, for drawing its surfaces' exact edges (see edgeDistances). */
+  readonly spec?: import("./courseBuilder").CourseSpec;
 }
 
 /** Samples a course. Heights use bicubic (Catmull–Rom) interpolation so slopes are smooth for putting. */

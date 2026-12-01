@@ -1,4 +1,4 @@
-import { SURFACE, plantsOf, pondReach, type Terrain } from "@pgajam/engine";
+import { SURFACE, edgeDistances, plantsOf, pondReach, type EdgeDistances, type Terrain } from "@pgajam/engine";
 import { cameraPosition, clamp, color as colorNode, dot, float, length, max as maxNode, mix, normalWorld, normalize, positionWorld, pow, reflect, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
@@ -23,7 +23,6 @@ import golferAtlas from "../assets/golfer.json";
 import { GolferRig, type ClubKind } from "./golferRig";
 import { PATTERN_COLUMNS, type Loadout } from "./locker";
 import { AutoQuality } from "./quality";
-import { sampleField, signedDistance } from "./surfaceEdges";
 import patternAtlasUrl from "../assets/patterns/atlas.jpg";
 import { drawHorizonStrip, type HorizonStyle } from "./pixelArt";
 
@@ -64,8 +63,8 @@ const PIN_HEIGHT = 2.1;
 const FIRST_CUT_METRES = 4;
 /** How wide, in metres, the surface map ramps from one surface to the next; the shader then cuts it crisp. */
 const EDGE_RAMP = 1;
-/** The fringe's width around a green, as the engine lays it (courseBuilder: the green's ellipse plus 3 m). */
-const FRINGE_METRES = 3;
+/** How far, in cells (metres), from a change of surface the exact edges are worked out; past the first cut's outer line. */
+const EDGE_REACH = 7;
 const TRAIL_LENGTH = 44;
 /** Pieces in the aim line; enough for it to follow the ground. */
 const AIM_STEPS = 48;
@@ -586,36 +585,44 @@ export class SceneView {
     const h = c.surfaceRows * scale;
     const data = new Uint8Array(w * h * 4);
     const cutData = new Uint8Array(w * h * 4);
-    // The edges of sand, green and short grass as signed distance fields (see surfaceEdges.ts),
-    // so every boundary is drawn as a smooth curve rather than the 1 m cells' staircase. Three
-    // fields cover it: the fringe is the band just outside the green, and the first cut the band
-    // just outside the short grass.
+    // Surfaces are decided per 1 m cell, so drawn from the cells every edge is a staircase.
+    // Near an edge, the texel instead asks the engine how far it is from the exact shapes behind
+    // the cells (edgeDistances: bunker circles, green and fringe ellipses, tee boxes, fairway
+    // bands), and draws each edge as the smooth line it really is. Away from edges, the cell will do.
     const cols = c.surfaceCols;
     const rows = c.surfaceRows;
     const cells = cols * rows;
     const surfaces = c.surfaces;
-    const sandField = signedDistance((i) => surfaces[i] === SURFACE.SAND, cols, rows);
-    const greenField = signedDistance((i) => surfaces[i] === SURFACE.GREEN, cols, rows);
-    const shortField = signedDistance((i) => {
-      const t = surfaces[i];
-      return t === SURFACE.FAIRWAY || t === SURFACE.TEE || t === SURFACE.FRINGE || t === SURFACE.GREEN;
-    }, cols, rows);
-    // Cells near any edge get the careful treatment; the rest are drawn straight from their cell.
-    const edgy = new Uint8Array(cells);
-    for (let i = 0; i < cells; i++) {
-      const t = surfaces[i];
-      const x = i % cols;
-      if (
-        Math.abs(sandField[i]!) < 2.2 ||
-        Math.abs(greenField[i]! + FRINGE_METRES / 2) < FRINGE_METRES / 2 + 2.2 ||
-        Math.abs(shortField[i]!) < 2.2 ||
-        Math.abs(shortField[i]! + FIRST_CUT_METRES) < 2.2 ||
-        (x > 0 && surfaces[i - 1] !== t) ||
-        (x < cols - 1 && surfaces[i + 1] !== t) ||
-        (i >= cols && surfaces[i - cols] !== t) ||
-        (i + cols < cells && surfaces[i + cols] !== t)
-      )
-        edgy[i] = 1;
+    const measure = c.spec ? edgeDistances(c.spec) : null;
+    const distances: EdgeDistances = { sand: 0, green: 0, fringe: 0, tee: 0, fairway: 0, waste: 0 };
+    // "Near an edge": within EDGE_REACH cells of a cell whose neighbour differs (which covers
+    // the first cut's outer line, FIRST_CUT_METRES out from the short grass). Found by marking
+    // the boundary cells, then widening the marks along rows and then along columns.
+    let edgy: Uint8Array = new Uint8Array(cells);
+    if (measure) {
+      for (let i = 0; i < cells; i++) {
+        const t = surfaces[i];
+        const x = i % cols;
+        if ((x > 0 && surfaces[i - 1] !== t) || (x < cols - 1 && surfaces[i + 1] !== t) || (i >= cols && surfaces[i - cols] !== t) || (i + cols < cells && surfaces[i + cols] !== t)) edgy[i] = 1;
+      }
+      const widen = (from: Uint8Array, step: number, count: number, length: number, stride: number): Uint8Array => {
+        const to = new Uint8Array(cells);
+        for (let line = 0; line < count; line++) {
+          const start = line * stride;
+          let last = -1e9;
+          for (let k = 0; k < length; k++) {
+            if (from[start + k * step]) last = k;
+            if (k - last <= EDGE_REACH) to[start + k * step] = 1;
+          }
+          last = 1e9;
+          for (let k = length - 1; k >= 0; k--) {
+            if (from[start + k * step]) last = k;
+            if (last - k <= EDGE_REACH) to[start + k * step] = 1;
+          }
+        }
+        return to;
+      };
+      edgy = widen(widen(edgy, 1, rows, cols, cols), cols, cols, rows, 1);
     }
     const ramp = (distance: number): number => Math.min(1, Math.max(0, 0.5 + distance / EDGE_RAMP));
     const hash = (i: number, j: number): number => {
@@ -673,19 +680,20 @@ export class SceneView {
       for (let x = 0; x < w; x++) {
         const mx = (x + 0.5) / scale;
         const mz = (y + 0.5) / scale;
-        const i0 = Math.floor(mx - 0.5);
-        const j0 = Math.floor(mz - 0.5);
         out[0] = out[1] = out[2] = out[3] = 0;
         semi = 0;
         const here = index(Math.floor(mx), Math.floor(mz));
         const cell = surfaces[here] ?? SURFACE.ROUGH;
-        if (!edgy[index(i0, j0)] && !edgy[index(i0 + 1, j0)] && !edgy[index(i0, j0 + 1)] && !edgy[index(i0 + 1, j0 + 1)]) {
-          // Well inside one surface: no edge to draw.
-          add(cell, mx, mz, 1, cell === SURFACE.ROUGH && shortField[here]! > -FIRST_CUT_METRES);
+        if (!measure || !edgy[here] || cell === SURFACE.WATER || cell === SURFACE.OB) {
+          // Away from any edge (or in water or out of bounds, whose banks the water and the
+          // boundary hide): the cell's own surface.
+          // (Rough this far from any edge is beyond the first cut.)
+          add(cell, mx, mz, 1);
         } else {
-          // Near an edge: each surface covers the texel by how far inside its edge it is, ramped
-          // over EDGE_RAMP metres, laid in order: sand, green, fringe, short grass, then the
-          // first cut and the rough (or the water or out of bounds the cell belongs to).
+          // Near an edge: each surface covers the texel by how far inside its exact edge it is,
+          // ramped over EDGE_RAMP metres, laid in the classifier's order (sand, green, fringe, tee,
+          // fairway, desert waste), then the first cut and the rough.
+          measure(c.originX + mx * c.surfaceCell, c.originZ + mz * c.surfaceCell, distances);
           let left = 1;
           const lay = (surface: number, cover: number, firstCut = false): void => {
             const weight = cover * left;
@@ -693,17 +701,14 @@ export class SceneView {
             add(surface, mx, mz, weight, firstCut);
             left -= weight;
           };
-          const green = sampleField(greenField, cols, rows, mx, mz);
-          const short = ramp(sampleField(shortField, cols, rows, mx, mz));
-          lay(SURFACE.SAND, ramp(sampleField(sandField, cols, rows, mx, mz)));
-          lay(SURFACE.GREEN, ramp(green));
-          lay(SURFACE.FRINGE, Math.min(short, ramp(green + FRINGE_METRES)));
-          lay(cell === SURFACE.TEE ? SURFACE.TEE : SURFACE.FAIRWAY, short);
-          if (cell === SURFACE.WATER || cell === SURFACE.OB) lay(cell, 1);
-          else {
-            lay(SURFACE.ROUGH, ramp(sampleField(shortField, cols, rows, mx, mz) + FIRST_CUT_METRES), true);
-            lay(SURFACE.ROUGH, 1);
-          }
+          lay(SURFACE.SAND, ramp(distances.sand));
+          lay(SURFACE.GREEN, ramp(distances.green));
+          lay(SURFACE.FRINGE, ramp(distances.fringe));
+          lay(SURFACE.TEE, ramp(distances.tee));
+          lay(SURFACE.FAIRWAY, ramp(distances.fairway));
+          lay(SURFACE.SAND, ramp(distances.waste));
+          lay(SURFACE.ROUGH, ramp(Math.max(distances.fringe, distances.tee, distances.fairway) + FIRST_CUT_METRES), true);
+          lay(SURFACE.ROUGH, 1);
         }
         const k = (y * w + x) * 4;
         cutData[k] = Math.round(semi * 255);
