@@ -685,12 +685,12 @@ export class SceneView {
     const b = textureNode(map, at.mul(0.041).add(drift2).add(vec2(0.37, 0.61))).rgb;
     // Where both layers are bright their ripple lines cross, which is what makes water shimmer.
     const surface = mix(a, b, 0.5).add(a.g.mul(b.g).sub(0.2).mul(0.5));
-    const tilt = vec2(a.g.sub(b.g), a.b.sub(b.b)).mul(1.4);
+    const tilt = vec2(a.g.sub(b.g), a.b.sub(b.b)).mul(0.8);
     const normal = normalize(vec3(tilt.x, float(1), tilt.y));
     const view = normalize(cameraPosition.sub(positionWorld));
     // Schlick's fresnel: looking straight down you see into the water; at a low angle it turns
     // into a mirror of the sky. Capped short of a full mirror so the pond keeps its colour.
-    const fresnel = pow(float(1).sub(clamp(dot(view, normal), 0, 1)), 5).mul(0.78).add(0.06);
+    const fresnel = pow(float(1).sub(clamp(dot(view, normal), 0, 1)), 5).mul(0.6).add(0.05);
 
     const tint = colorNode(new THREE.Color(look.water).lerp(new THREE.Color(0xffffff), 0.55));
     // The sky it mirrors: the dome's own gradient along the reflected ray (haze low, deep blue
