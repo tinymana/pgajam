@@ -446,6 +446,8 @@ test("daily challenges: target practice, long putt and bullseye drive, as practi
   await page.keyboard.press("Enter");
   await waitPhase(page, ["aim"]);
   expect((await state(page)).contest).toContain("BALL 1 OF 9");
+  // Three targets of three rings each are painted on the ground.
+  expect(await page.evaluate(() => window.__arcadeGolf!.targetRings())).toBe(9);
   await shot(page, "05b-targets-tee", 2500);
   for (let ball = 1; ball <= 9; ball++) {
     expect(await page.evaluate(() => window.__arcadeGolf!.autoShot())).toBe(true);

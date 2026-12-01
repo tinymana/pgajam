@@ -739,8 +739,6 @@ export class SceneView {
           opacity: target.lit === false ? 0.35 : 0.85,
           side: THREE.DoubleSide,
           depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -4,
         });
         const mesh = new THREE.Mesh(geometry, material);
         mesh.renderOrder = 2;
@@ -1130,9 +1128,12 @@ export class SceneView {
         best = pin;
       }
     }
-    if (!best) return null;
-    // With the flag out for a putt there is nothing to clear, so the tag sits just above the cup.
-    const p = this.tmpVec.set(best.mesh.position.x, best.mesh.position.y + (atCup ? 0.3 : best.mesh.scale.y), best.mesh.position.z).project(this.camera);
+    // A point with no pin on it (a challenge's bullseye) gets the tag just above the ground there.
+    const p =
+      !best || bestDistance > 3
+        ? this.tmpVec.set(x, this.terrain.height(x, z) + 1.5, z).project(this.camera)
+        : // With the flag out for a putt there is nothing to clear, so the tag sits just above the cup.
+          this.tmpVec.set(best.mesh.position.x, best.mesh.position.y + (atCup ? 0.3 : best.mesh.scale.y), best.mesh.position.z).project(this.camera);
     if (p.z > 1 || p.z < -1) return null;
     return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
   }
@@ -1237,6 +1238,11 @@ export class SceneView {
     this.beam.frustumCulled = false;
     this.scene.add(this.beam);
     return this.beam;
+  }
+
+  /** For tests: how many painted rings are on the ground. */
+  targetRings(): number {
+    return this.targets?.children.length ?? 0;
   }
 
   /** For tests: the studio models the 3D golfer has on. */
