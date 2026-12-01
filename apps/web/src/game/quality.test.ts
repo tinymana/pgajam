@@ -42,7 +42,7 @@ describe("auto-quality", () => {
     let t = run(q, 61, 30, 1); // too slow at 2
     expect(q.ratio).toBe(1.7);
     t = run(q, 60, 20, t); // the step helped
-    t = run(q, 60 * 4, 15, t); // then plenty of headroom
+    run(q, 60 * 4, 15, t); // then plenty of headroom
     expect(q.ratio).toBeLessThan(2);
     expect(q.ratio).toBeLessThanOrEqual(1.95);
   });
