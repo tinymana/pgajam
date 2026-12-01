@@ -815,7 +815,8 @@
 @keyframes steamy-puff { 50% { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .fire-badge--steamy img { animation: none; } }
 /* The label sits clear of the art, on a dark pill so it reads over grass and sky alike. */
-.fire-badge--ice .fire-badge__note, .fire-badge--steamy .fire-badge__note {
+/* Each badge's line sits in a dark pill, a little below the art, so it never crowds the flames or the ice. */
+.fire-badge .fire-badge__note {
   width: max-content; margin: 6px auto 0; padding: 3px 10px; border-radius: 999px;
   background: rgba(10, 12, 30, 0.72); text-align: center; white-space: nowrap; letter-spacing: 0.08em;
 }
