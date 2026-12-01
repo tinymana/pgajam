@@ -472,6 +472,29 @@ export class GolferRig {
   }
 
   /** For tests: each model worn, whether it shows, and whether it is attached to the body. */
+  /**
+   * For tests: where each worn shoe sits on its foot, in metres, in the golfer group's own space.
+   * `sole` is the lowest point of the shoe (0 is the ground he stands on); `heelGap` is how far the
+   * ankle joint is behind the shoe's middle, along the foot; `ankle` the ankle joint's height.
+   */
+  shoeState(): { key: string; side: number; sole: number; ankle: number; heelGap: number; size: number }[] {
+    const out: { key: string; side: number; sole: number; ankle: number; heelGap: number; size: number }[] = [];
+    this.group.updateMatrixWorld(true);
+    const toGroup = new THREE.Matrix4().copy(this.group.matrixWorld).invert();
+    for (const [key, meshes] of this.gear) {
+      if (!key.startsWith("shoe")) continue;
+      meshes.forEach((mesh, i) => {
+        if (!mesh.geometry.getAttribute("position")) return;
+        const box = new THREE.Box3().setFromObject(mesh).applyMatrix4(toGroup);
+        const bone = mesh.parent;
+        const ankle = bone ? bone.getWorldPosition(new THREE.Vector3()).applyMatrix4(toGroup) : new THREE.Vector3();
+        const centre = box.getCenter(new THREE.Vector3());
+        out.push({ key, side: i === 0 ? 1 : -1, sole: box.min.y, ankle: ankle.y, heelGap: Math.hypot(centre.x - ankle.x, centre.z - ankle.z), size: box.getSize(new THREE.Vector3()).length() });
+      });
+    }
+    return out;
+  }
+
   gearState(): { key: string; visible: boolean; attached: boolean }[] {
     return [...this.gear].map(([key, meshes]) => ({ key, visible: meshes.every((mesh) => mesh.visible), attached: meshes.every((mesh) => mesh.parent !== null) }));
   }

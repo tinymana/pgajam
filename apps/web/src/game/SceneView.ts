@@ -1437,6 +1437,11 @@ export class SceneView {
     return this.golferModel?.gearState() ?? [];
   }
 
+  /** For tests: how the worn shoes sit on the feet (see GolferRig.shoeState). */
+  golferShoes(): ReturnType<GolferRig["shoeState"]> {
+    return this.golferModel?.shoeState() ?? [];
+  }
+
   /** Where the 3D golfer stands and which way he faces, in the world. */
   golferFocus(): { x: number; y: number; z: number; fx: number; fz: number } | null {
     if (!this.golferModel || !this.modelRig) return null;

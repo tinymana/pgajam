@@ -112,6 +112,15 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   expect((await state(page)).locker?.slot).toBe("shoes");
   for (let i = 0; i < 7; i++) await page.keyboard.press("s");
   await shot(page, "03g-locker-shoes", 3000);
+  // How every pair of shoes sits on his feet, tried on one after another (logged for checking).
+  for (let i = 0; i < 18; i++) {
+    await page.waitForTimeout(700);
+    const s = await state(page);
+    const item = s.locker?.items?.[s.locker.index]?.name ?? "?";
+    console.log(`SHOES|him|${item}|${JSON.stringify(await page.evaluate(() => window.__arcadeGolf!.shoes()))}`);
+    if (/cloud/i.test(item)) await shot(page, "03g2-locker-cloud-runners", 2000);
+    await page.keyboard.press("s");
+  }
   await page.keyboard.press("a");
   await page.keyboard.press("a");
   expect((await state(page)).locker?.slot).toBe("top");
@@ -548,6 +557,7 @@ test("playing as her", async ({ page, browserName }) => {
   await shot(page, "04b-her-chain", 3000);
   for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "shoes"; i++) await page.keyboard.press("a");
   await shot(page, "04c-her-shoes", 3000);
+  console.log(`SHOES|her|${JSON.stringify(await page.evaluate(() => window.__arcadeGolf!.shoes()))}`);
   // Her hands closed round the grip, up close (the glove section looks at the hands).
   for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "glove"; i++) await page.keyboard.press("d");
   await shot(page, "04g-her-hands", 3000);

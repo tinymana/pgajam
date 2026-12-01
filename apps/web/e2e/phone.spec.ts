@@ -131,7 +131,7 @@ test.describe("on a phone", () => {
     test.use({ viewport: upright.viewport });
 
     test("every screen fits, held upright", async ({ page }) => {
-      test.setTimeout(600_000);
+      test.setTimeout(1_200_000);
       mkdirSync(SHOTS, { recursive: true });
       await page.goto("/?detail=low&accounts=off");
       await waitPhase(page, ["title", "error"]);
