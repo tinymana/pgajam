@@ -1669,6 +1669,8 @@ export class SceneView {
 
   update(dt: number, glide: number): void {
     this.golferModel?.tick(dt);
+    // A celebration moves on its own, whether or not the game re-poses the golfer this frame.
+    if (this.golferStyle === "model" && (this.mood === "celebrate" || this.mood === "jump")) this.golferModel?.setSwing(0, this.mood);
     const k = 1 - Math.exp(-glide * dt);
     this.camera.position.lerp(this.camTarget, k);
     this.look.lerp(this.lookTarget, 1 - Math.exp(-glide * 1.6 * dt));
