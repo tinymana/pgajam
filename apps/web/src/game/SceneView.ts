@@ -1644,10 +1644,10 @@ export class SceneView {
     }
   }
 
-  /** During a shot: a ring and a beam of light where the ball will come down (hidden with visible false). */
+  /** During a shot: a ring on the ground where the ball will come down (hidden with visible false). No beam: the ring alone is enough. */
   markLanding(x: number, z: number, visible: boolean): void {
     this.landingRing.visible = visible;
-    this.beacon.visible = visible;
+    this.beacon.visible = false;
     if (!visible) return;
     const y = this.terrain.height(x, z);
     // Sized by how far off the camera is, so it reads from the tee and is not a blanket up close.
@@ -1655,8 +1655,6 @@ export class SceneView {
     const pulse = 1 + Math.sin(performance.now() / 160) * 0.08;
     this.landingRing.scale.set(r * pulse, 1, r * pulse);
     this.landingRing.position.set(x, y + 0.15, z);
-    this.beacon.scale.set(r * 0.16, 1, r * 0.16);
-    this.beacon.position.set(x, y + 14, z);
   }
 
   splash(x: number, y: number, z: number): void {
