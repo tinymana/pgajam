@@ -519,7 +519,26 @@ export class GolferRig {
       half: regions.height,
       patterns: { data: atlas.data, width: atlas.width, tile: atlas.width / PATTERN_COLUMNS },
     }));
-    void this.paintSource.then((source) => {
+    void this.paintSource.then(
+      (source) => this.paint(source, key),
+      () => {
+        // The pictures would not load: try again on the next change of clothes, and meanwhile wear
+        // the body's own texture, unpainted, rather than show a black figure.
+        this.paintSource = null;
+        this.outfitKey = "";
+        if (!this.material.map) {
+          const plain = new THREE.TextureLoader().load(body.skin);
+          plain.colorSpace = THREE.SRGBColorSpace;
+          plain.flipY = false;
+          this.material.map = plain;
+          this.material.needsUpdate = true;
+        }
+      },
+    );
+  }
+
+  private paint(source: Awaited<NonNullable<GolferRig["paintSource"]>>, key: string): void {
+    {
       if (this.outfitKey !== key || !this.outfit) return;
       const pixels = paintBody(source.base, source.size, source.regions, source.half, this.outfit, source.patterns);
       const texture = new THREE.DataTexture(new Uint8Array(pixels.buffer), source.size, source.size, THREE.RGBAFormat);
@@ -533,7 +552,7 @@ export class GolferRig {
       this.material.map = texture;
       this.material.needsUpdate = true;
       old?.dispose();
-    });
+    }
   }
 
   /** Right- or left-handed. A left-hander is the mirror image, standing on the other side of the ball. */
@@ -954,11 +973,28 @@ function setLie(geometry: THREE.BufferGeometry, headAtTop: boolean, angle: numbe
   return toe;
 }
 
+/** An image, loaded. Waits for its load event (image.decode() fails spuriously on some Android browsers with "The source image cannot be decoded"), and tries up to three times. */
+async function loadImage(url: string): Promise<HTMLImageElement> {
+  let last: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error(`could not load ${url.slice(0, 60)}`));
+        image.src = url;
+      });
+    } catch (error) {
+      last = error;
+      await new Promise((wait) => setTimeout(wait, 250 * (attempt + 1)));
+    }
+  }
+  throw last;
+}
+
 /** The pixels of an image, as RGBA bytes. */
 async function pixelsOf(url: string): Promise<ImageData> {
-  const image = new Image();
-  image.src = url;
-  await image.decode();
+  const image = await loadImage(url);
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
