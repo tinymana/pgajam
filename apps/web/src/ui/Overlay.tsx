@@ -1274,6 +1274,14 @@ export function Overlay({ game }: { game: Game }) {
   return (
     <div className={`overlay${hud.clutch ? " overlay--clutch" : ""}`} data-phase={hud.phase} style={{ "--title-art": `url(${titleArt})` } as React.CSSProperties}>
       {hud.phase === "loading" && <div className="screen screen--loading"><div className="blink start">LOADING</div></div>}
+      {hud.fault && (
+        // Shown when something breaks behind the scenes, so a player can screenshot it for us.
+        <div className="fault" role="status">
+          <b>SOMETHING WENT WRONG · SCREENSHOT THIS FOR TINY MANA</b>
+          <span>{hud.fault}</span>
+          <span>BUILD {hud.build}</span>
+        </div>
+      )}
       {hud.phase === "error" && (
         <div className="screen screen--panel">
           <h1 className="headline">GRAPHICS UNAVAILABLE</h1>

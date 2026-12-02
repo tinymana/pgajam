@@ -1074,7 +1074,11 @@ export class SceneView {
       }
       const places: { x: number; z: number; matrices: THREE.Matrix4[]; tone: THREE.Color }[] = [];
       mine.forEach((tree, i) => {
-        const height = tree.height * kind.height;
+        // Mixed sizes: trees from two-thirds to nearly one and a half times their kind's height,
+        // so a stand looks grown rather than planted; shrubs vary less.
+        const roll = ((Math.imul(i + 7, 2654435761) >>> 0) % 1000) / 1000;
+        const vary = kind.height > 0.5 ? 0.65 + roll * 0.8 : 0.85 + roll * 0.3;
+        const height = tree.height * kind.height * vary;
         const ground = this.terrain.height(tree.x, tree.z);
         const wide = model ? height : height * (0.85 + ((i * 37) % 30) / 100);
         q.setFromAxisAngle(up, (i * 2.399) % (Math.PI * 2));
@@ -2251,7 +2255,8 @@ const LOOKS: Record<string, BiomeLook> = {
     },
     scenery: [
       { shape: "oak", height: 1.15, shade: 0.55 },
-      { shape: "sequoia", height: 1.9, shade: 0.3 },
+      // Redwoods tower: 25 to 60 m and more, over everything else on the course.
+      { shape: "sequoia", height: 3.6, shade: 0.3 },
       { shape: "pine", height: 1.35, shade: 0.3 },
       { shape: "azalea", height: 0.16, shade: 0.7 },
       { shape: "oak", height: 1.0, shade: 0.55 },
@@ -2259,7 +2264,7 @@ const LOOKS: Record<string, BiomeLook> = {
       { shape: "cypress", height: 1.25, shade: 0.12 },
       { shape: "boxwood", height: 0.13, shade: 0.6 },
       { shape: "pine", height: 1.15, shade: 0.3 },
-      { shape: "sequoia", height: 1.5, shade: 0.3 },
+      { shape: "sequoia", height: 2.9, shade: 0.3 },
       { shape: "euonymus", height: 0.14, shade: 0.6 },
       { shape: "hedge", height: 0.12, shade: 0.9, flat: true },
     ],

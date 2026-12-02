@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Trees in mixed sizes, and redwoods that tower.** Every tree is now somewhere between two-thirds and nearly one and a half times its kind's height, so stands look grown rather than planted. Redwoods are now 25 to 60 m and more, well above everything else.
+- **Errors show on screen.** If something breaks behind the scenes, a small red note appears at the top with what went wrong, where and the build, so a player can screenshot it. The game also keeps running instead of freezing: a throw inside the frame loop is caught. This is for tracking down the iPad menu reports.
 - **The golfer celebrates.** After a birdie, the hole-out opens on him from the front: club down in one hand, right fist punched up and pumping. After an eagle or better he jumps with it. Then the camera goes round the cup as before.
 - **Shoes sit right.** Measured in the tests, the model shoes were already at ground level on the rig. What made them look like they floated was that nothing darkened the grass under them, and bare skin showed above the collar and through the sides. Now each foot casts its own soft shadow under the shoe, which fades as the heel lifts at the finish. Model shoes come with socks (the ankle and any foot showing through are sock-coloured, not skin), and the bare foot is drawn smaller inside the shoe.
 - **The putt's line bends with the green.** When putting, the aim line is the putt itself, rolled at the pace it needs, curving with the break. How far along it shows, and how bold it's drawn, follow your Vision: faint and short early on, strong and all the way to the hole with experience. The slope grid is toned down to go with it: lines every 2 m instead of every metre, much fainter, with the ant trails kept.

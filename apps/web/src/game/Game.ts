@@ -135,6 +135,10 @@ export interface HudState {
   backend: string;
   engineVersion: string;
   error: string | null;
+  /** Something went wrong behind the scenes (an uncaught error): shown small, for players to screenshot and report. */
+  fault: string | null;
+  /** When this copy of the game was built (UTC), for reports. */
+  build: string;
   initials: string;
   /** The PIN screen: how many digits are in, and what to say. Null when it is not up. */
   pin: { digits: number; busy: boolean; message: string; offline: boolean; title: string } | null;
@@ -500,6 +504,17 @@ export class Game {
     this.store = new Store<HudState>(this.snapshot());
   }
 
+  private fault: string | null = null;
+
+  /** Records an uncaught error for the on-screen report (the first one; later ones are usually knock-on). */
+  private noteFault(error: unknown): void {
+    if (this.fault) return;
+    const text = error instanceof Error ? `${error.name}: ${error.message} @ ${(error.stack ?? "").split("\n").slice(1, 3).join(" ").trim()}` : String(error);
+    this.fault = `${this.phase}/${this.menu?.id ?? "-"} · ${text}`.slice(0, 260);
+    console.error("Tee Jam fault:", error);
+    this.publish();
+  }
+
   async init(): Promise<void> {
     try {
       this.terrain = demoCourse();
@@ -524,7 +539,17 @@ export class Game {
     this.canvas.addEventListener("pointercancel", this.onPointerUp);
     this.canvas.addEventListener("contextmenu", this.onContextMenu);
     this.applyLook();
-    this.view.start(this.frame);
+    // One bad frame must not stop the game: a throw inside the loop is caught, noted on screen
+    // (see fault) so it can be reported, and the next frame carries on.
+    this.view.start((time) => {
+      try {
+        this.frame(time);
+      } catch (error) {
+        this.noteFault(error);
+      }
+    });
+    window.addEventListener("error", (event) => this.noteFault(event.error ?? event.message));
+    window.addEventListener("unhandledrejection", (event) => this.noteFault(event.reason));
     this.openMenu("title");
     this.resumeSession();
   }
@@ -3804,6 +3829,8 @@ export class Game {
       backend: this.view?.backend ?? "",
       engineVersion: ENGINE_VERSION,
       error: this.error,
+      fault: this.fault,
+      build: __BUILD__,
       initials: this.initials,
       pin: this.phase === "pin" ? { digits: this.pin.length, busy: this.pinBusy, message: this.pinMessage, offline: this.pinOffline, title: this.pinMode === "signin" ? `${this.initials} · ENTER YOUR PIN` : this.pinMode === "old" ? "YOUR PIN NOW" : "YOUR NEW PIN" } : null,
       account: this.session?.tag ?? null,

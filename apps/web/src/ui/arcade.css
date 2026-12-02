@@ -951,3 +951,7 @@
   .results__hero .bigscore { font-size: 40px; }
   .results .scorecard { border-spacing: 5px; }
 }
+
+/* The fault report: small, at the top, out of the way of play, for a screenshot. */
+.fault { position: fixed; left: 50%; top: 6px; translate: -50% 0; z-index: 60; display: flex; flex-direction: column; gap: 2px; max-width: min(94vw, 760px); padding: 6px 12px; text-align: left; pointer-events: none; background: rgba(120, 10, 30, 0.88); border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 10px; font: 700 10px/1.35 "Montserrat", system-ui, sans-serif; color: #fff; word-break: break-word; }
+.fault b { font-weight: 900; letter-spacing: 0.06em; color: #ffd21a; }
