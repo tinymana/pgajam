@@ -419,6 +419,8 @@ export class Game {
   private introTime = 0;
   private holeOutTime = 0;
   private orbit = 0;
+  /** This hole was a birdie or better: the hole-out opens on the golfer celebrating. */
+  private celebrating = false;
   private greenHitThisHole = false;
   private roundPutts = 0;
   private holeOut = { title: "", detail: "", tone: "neutral" as Tone };
@@ -2931,7 +2933,8 @@ export class Game {
     if (isIceCold(this.momentum) && !wasCold) this.say(pickLine("cold"), "ice");
 
     saveCareer(this.initials, c);
-    this.view.setGolferMood(toPar < 0 ? "celebrate" : "walk");
+    this.view.setGolferMood(toPar <= -2 ? "jump" : toPar < 0 ? "celebrate" : "walk");
+    this.celebrating = toPar < 0;
     void before;
     this.phase = "holeOut";
     this.holeOutTime = 0;
@@ -3757,9 +3760,15 @@ export class Game {
   private updateHoleOut(dt: number): void {
     this.holeOutTime += dt;
     this.view.setSwingPose(0);
-    this.orbit += dt * 0.35;
     const pin = this.hole.pin;
     const y = this.terrain.height(pin.x, pin.z);
+    // A birdie or better: first, a look at the golfer celebrating, from in front of him.
+    const golfer = this.celebrating && this.holeOutTime < 2.8 ? this.view.golferFocus() : null;
+    if (golfer) {
+      this.view.setCamera(golfer.x + golfer.fx * 4.2 + golfer.fz * 1.2, golfer.y + 1.5, golfer.z + golfer.fz * 4.2 - golfer.fx * 1.2, golfer.x, golfer.y + 1.15, golfer.z);
+      return;
+    }
+    this.orbit += dt * 0.35;
     this.view.setCamera(pin.x + Math.sin(this.orbit) * 11, y + 4.5, pin.z + Math.cos(this.orbit) * 11, pin.x, y + 1.2, pin.z);
     if (this.holeOutTime > 9) this.advance();
   }
@@ -3955,6 +3964,13 @@ export class Game {
     glow: (on: boolean): boolean => {
       this.view.glowWanted = on;
       return this.view.glowing();
+    },
+    /** Strike a post-hole pose and look at it from the front (null puts the golfer back to normal). */
+    celebrate: (mood: "celebrate" | "jump" | null): void => {
+      this.view.setGolferMood(mood);
+      const g = this.view.golferFocus();
+      if (mood && g) this.heldCamera = [g.x + g.fx * 4.2 + g.fz * 1.2, g.y + 1.5, g.z + g.fz * 4.2 - g.fx * 1.2, g.x, g.y + 1.15, g.z];
+      else this.heldCamera = null;
     },
     releaseCamera: (): void => {
       this.heldCamera = null;

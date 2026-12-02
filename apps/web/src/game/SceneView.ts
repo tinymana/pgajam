@@ -18,7 +18,7 @@ import roughGrassTile from "../assets/ground/roughGrass.jpg";
 import semiRoughTile from "../assets/ground/semiRough.jpg";
 import waterTile from "../assets/ground/water.jpg";
 import golferAtlas from "../assets/golfer.json";
-import { GolferRig, type ClubKind } from "./golferRig";
+import { GolferRig, type ClubKind, type Mood } from "./golferRig";
 import { PATTERN_COLUMNS, type Loadout } from "./locker";
 import { AutoQuality } from "./quality";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
@@ -95,7 +95,7 @@ export class SceneView {
   private golferModel: GolferRig | undefined;
   private golferStyle: "sprite" | "model" = "model";
   private golferAt = { x: 0, z: 0, bearing: 0 };
-  private mood: "celebrate" | "walk" | null = null;
+  private mood: Mood = null;
   private readonly splashRing: THREE.Mesh;
   private splashAge = 99;
   private fire = false;
@@ -1576,7 +1576,7 @@ export class SceneView {
       this.golferModel?.setSwing(swing, this.mood);
       return;
     }
-    if (this.mood === "celebrate") return this.showFrame(FRAME.celebrate);
+    if (this.mood === "celebrate" || this.mood === "jump") return this.showFrame(FRAME.celebrate);
     if (this.mood === "walk") return this.showFrame(FRAME.walk);
     if (swing < -0.55) this.showFrame(FRAME.top);
     else if (swing < -0.12) this.showFrame(FRAME.halfway);
@@ -1588,8 +1588,8 @@ export class SceneView {
     else this.showFrame(FRAME.through);
   }
 
-  /** After the hole: a fist pump, a walk-off, or back to normal. */
-  setGolferMood(mood: "celebrate" | "walk" | null): void {
+  /** After the hole: a fist pump, a jumping one, a walk-off, or back to normal. */
+  setGolferMood(mood: Mood): void {
     this.mood = mood;
   }
 

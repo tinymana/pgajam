@@ -111,6 +111,8 @@ const FOOT_IN_SHOE = 0.66;
  */
 
 export type ClubKind = "driver" | "iron" | "wedge" | "putter";
+/** After a hole: a fist pump (birdie), a jumping fist pump (eagle or better), a walk-off, or none. */
+export type Mood = "celebrate" | "jump" | "walk" | null;
 
 interface Pose {
   hips: number[];
@@ -125,6 +127,8 @@ interface Pose {
   heelL: number;
   heelR: number;
   club: number[];
+  /** The right hand lets go of the club and goes to handR (a fist pump), rather than taking the grip. */
+  freeRight?: boolean;
 }
 type PoseName = "address" | "top" | "through" | "finish" | "celebrate";
 const POSES = poseData as Record<PoseName, Pose>;
@@ -562,12 +566,14 @@ export class GolferRig {
   }
 
   /** swing: −1 top of the backswing, 0 address, +1 full finish. mood overrides it after the hole. */
-  setSwing(swing: number, mood: "celebrate" | "walk" | null): void {
-    const key = mood === "celebrate" ? 9 : mood === "walk" ? 8 : swing;
+  setSwing(swing: number, mood: Mood): void {
+    // A celebration moves, so it is posed afresh every frame; everything else only when it changes.
+    const key = mood === "celebrate" || mood === "jump" ? Number.NaN : mood === "walk" ? 8 : swing;
     if (key === this.last) return;
     this.last = key;
+    if (mood !== "celebrate" && mood !== "jump") this.cheerClock = 0;
     let pose: Pose;
-    if (mood === "celebrate") pose = POSES.celebrate;
+    if (mood === "celebrate" || mood === "jump") pose = this.celebration(mood === "jump");
     else if (mood === "walk") pose = blend(this.address, POSES.celebrate, 0.25);
     else if (this.club === "putter") {
       // A putt is a pendulum: the hands and putter rock back and through, the body stays still.
@@ -620,6 +626,31 @@ export class GolferRig {
     });
   }
 
+  /** Seconds into the celebration (advanced by tick). */
+  private cheerClock = 0;
+
+  /**
+   * The celebration after a birdie or better: club down in the left hand, right fist punched up
+   * and pumping, head back. An eagle or better adds a jump, both feet leaving the ground.
+   */
+  private celebration(jump: boolean): Pose {
+    const t = this.cheerClock;
+    const base = POSES.celebrate;
+    // The fist goes up over the first third of a second, then pumps.
+    const rise = Math.min(1, t / 0.32);
+    const pump = rise < 1 ? 0 : Math.sin((t - 0.32) * 11) * 0.07;
+    const hop = jump ? Math.max(0, Math.sin(t * 7.5)) * 0.16 : 0;
+    return {
+      ...base,
+      freeRight: true,
+      hips: [base.hips[0] ?? 0, (base.hips[1] ?? 0) + hop, base.hips[2] ?? 0],
+      head: [-18, 0, 0],
+      handR: [-0.2, -0.25 + rise * (0.82 + pump), 0.1 + rise * 0.05],
+      footL: [0, hop, 0],
+      footR: [0, hop, 0],
+    };
+  }
+
   /** On Fire: the golfer steams. (He used to glow red; the creative director asked for steam instead.) */
   setFire(on: boolean): void {
     this.steaming = on;
@@ -640,6 +671,7 @@ export class GolferRig {
 
   /** Moves the steam along. Called once a frame. */
   tick(dt: number): void {
+    this.cheerClock += dt;
     if (!this.steaming) return;
     this.steamClock += dt;
     this.steam.forEach((puff, i) => {
@@ -750,14 +782,21 @@ export class GolferRig {
     // passes: reach for the spot, then back the wrist off by the length of the palm.
     // (Its own vector: reach() uses the shared scratch ones, and once wiped this out between the two passes,
     // which left the right hand pointing at the ground through the whole swing.)
-    const below = this.below.copy(this.grip).addScaledVector(this.clubDir, HAND_GAP);
-    hint.set(-0.5, -1, -0.3).applyQuaternion(chest);
-    this.reach("RightArm", "RightForeArm", "RightHand", below, hint);
-    this.holdShaft("Right");
-    // Second pass: move the wrist so the middle of the right fist, not the wrist, is on the spot.
-    target.copy(this.pos[INDEX["RightHand"]!]!).add(below).sub(this.fistCentre("Right", this.v5));
-    this.reach("RightArm", "RightForeArm", "RightHand", target, hint);
-    this.holdShaft("Right");
+    if (pose.freeRight) {
+      // Off the club: the right fist goes where the pose puts it (a fist pump), elbow out to the side.
+      target.set(pose.handR[0] ?? 0, pose.handR[1] ?? 0, pose.handR[2] ?? 0).applyQuaternion(chest).add(origin);
+      hint.set(-1, -0.2, 0.2).applyQuaternion(chest);
+      this.reach("RightArm", "RightForeArm", "RightHand", target, hint);
+    } else {
+      const below = this.below.copy(this.grip).addScaledVector(this.clubDir, HAND_GAP);
+      hint.set(-0.5, -1, -0.3).applyQuaternion(chest);
+      this.reach("RightArm", "RightForeArm", "RightHand", below, hint);
+      this.holdShaft("Right");
+      // Second pass: move the wrist so the middle of the right fist, not the wrist, is on the spot.
+      target.copy(this.pos[INDEX["RightHand"]!]!).add(below).sub(this.fistCentre("Right", this.v5));
+      this.reach("RightArm", "RightForeArm", "RightHand", target, hint);
+      this.holdShaft("Right");
+    }
     const hips = this.rot[INDEX["Hips"]!]!;
     for (const [side, sign, foot, heel] of [["Left", 1, pose.footL, pose.heelL], ["Right", -1, pose.footR, pose.heelR]] as const) {
       const f = INDEX[`${side}Foot`]!;

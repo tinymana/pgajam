@@ -587,6 +587,12 @@ test("playing as her", async ({ page, browserName }) => {
   await page.keyboard.press("Enter");
   await waitPhase(page, ["aim"]);
   await shot(page, "04d-her-address", 2500);
+  // A birdie's fist pump, and an eagle's jumping one.
+  await page.evaluate(() => window.__arcadeGolf!.celebrate("celebrate"));
+  await shot(page, "04i-her-fist-pump", 1200);
+  await page.evaluate(() => window.__arcadeGolf!.celebrate("jump"));
+  await shot(page, "04j-her-jump", 900);
+  await page.evaluate(() => window.__arcadeGolf!.celebrate(null));
   expect((await page.evaluate(() => window.__arcadeGolf!.gear())).filter((gear) => gear.visible).map((gear) => gear.key).sort()).toEqual(["cap", "chaincuban", "shoegolf", "skirt"]);
   expect(pageErrors).toEqual([]);
   const box = (await page.locator("canvas").boundingBox())!;
