@@ -571,7 +571,9 @@ export class GolferRig {
     const key = mood === "celebrate" || mood === "jump" ? Number.NaN : mood === "walk" ? 8 : swing;
     if (key === this.last) return;
     this.last = key;
-    if (mood !== "celebrate" && mood !== "jump") this.cheerClock = 0;
+    // The celebration runs on the wall clock from when it starts, so a slow frame rate cannot stall it.
+    if (mood !== "celebrate" && mood !== "jump") this.cheerStart = -1;
+    else if (this.cheerStart < 0) this.cheerStart = performance.now();
     let pose: Pose;
     if (mood === "celebrate" || mood === "jump") pose = this.celebration(mood === "jump");
     else if (mood === "walk") pose = blend(this.address, POSES.celebrate, 0.25);
@@ -626,15 +628,15 @@ export class GolferRig {
     });
   }
 
-  /** Seconds into the celebration (advanced by tick). */
-  private cheerClock = 0;
+  /** When the celebration started (performance.now, ms), or −1 when there is none. */
+  private cheerStart = -1;
 
   /**
    * The celebration after a birdie or better: club down in the left hand, right fist punched up
    * and pumping, head back. An eagle or better adds a jump, both feet leaving the ground.
    */
   private celebration(jump: boolean): Pose {
-    const t = this.cheerClock;
+    const t = (performance.now() - this.cheerStart) / 1000;
     const base = POSES.celebrate;
     // The fist goes up over the first third of a second, then pumps.
     const rise = Math.min(1, t / 0.32);
@@ -671,7 +673,6 @@ export class GolferRig {
 
   /** Moves the steam along. Called once a frame. */
   tick(dt: number): void {
-    this.cheerClock += dt;
     if (!this.steaming) return;
     this.steamClock += dt;
     this.steam.forEach((puff, i) => {
