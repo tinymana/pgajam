@@ -3705,6 +3705,13 @@ export class Game {
 
     this.view.setBall(x, y, z, !shot.ballHidden);
     if (!shot.ballHidden && shot.speed > 0 && shot.time <= r.stats.duration) this.view.pushTrail(x, y, z);
+    // While the ball is in the air, where it will come down is marked on the ground, so a shot that
+    // climbs out of the picture can still be followed. (Read from the result each frame: spin added
+    // in the air moves it.)
+    const down = shot.club.putter ? undefined : r.events.find((e) => e.type === "land" || e.type === "water" || e.type === "ob" || e.type === "tree" || e.type === "trunk");
+    this.view.markLanding(down?.x ?? 0, down?.z ?? 0, down !== undefined && shot.time < down.t);
+    // Once it is down, the roll plays a little faster: the drama is in the flight.
+    if (down && shot.time > down.t + 0.25 && shot.speed > 0 && shot.speed < 1.7) shot.speed = 1.7;
 
     // Camera: hold the address view for the launch, then chase.
     const a = (shot.input.aimCdeg / 100) * DEG;
@@ -4090,13 +4097,19 @@ function writeHanded(left: boolean): void {
  * Which camera films a shot. Putts and short shots are always chased. Of the rest, a little under
  * half get a fixed camera, chosen from the shot itself so the same shot is always filmed the same way.
  */
+/**
+ * Most shots are chased from behind, which keeps the ball in the picture. A cut is saved for the
+ * shots worth it: one in five long shots (140 m and more of carry), to the green when the ball is
+ * finishing close to the pin, otherwise to a camera waiting where it lands. (The side-on pan was
+ * dropped: from that far off the ball was lost against the sky.)
+ */
 export function pickFlightCam(result: ShotResult, putter: boolean, seed: number): FlightCam {
-  if (putter || result.stats.carry < 55) return "chase";
+  if (putter || result.stats.carry < 140) return "chase";
   const roll = hashString(`flight-cam:${seed}`) % 100;
-  if (roll >= 45) return "chase";
+  if (roll >= 20) return "chase";
   const onGreen = result.outcome === "holed" || result.final.surface === SURFACE.GREEN;
   if (onGreen && result.stats.toPin < 18) return "green";
-  return roll % 2 === 0 ? "landing" : "side";
+  return "landing";
 }
 
 /** How far past the hole, in metres, the gauge's target pace would roll a putt that missed. */
