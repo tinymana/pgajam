@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Hats and shoes fit the new golfers.** They were placed using the skeleton, and the new golfers' joints sit differently (one has a right ankle 3 cm off), so shoes came out huge and splayed and caps perched on the back of the head. Now each golfer's head and feet are measured from the model itself, and every hat, pair of shades and shoe is carried onto them and sized to match.
+- **A waggle at address.** Every few seconds the golfer takes the club back a touch and returns it, twice, like a real golfer loosening up over the ball. It uses the first frames of his own swing, so it moves like the swing does.
+- **Dance celebrations.** Fifteen of the dances Ian sent (hip hop, house, samba, salsa, the Macarena, the Running Man, breakdance freezes and more). An eagle or better always gets a dance; a birdie gets the fist pump or, one time in three, a dance. The club goes down for it, and the camera stays on the golfer a second longer. The dances load only the first time one plays.
 - **Pro Shop pictures for every golfer.** Each GOLFER tile shows that golfer's head and shoulders, rendered from the model.
 - **The fist pump pumps again.** Setting the club every frame restarted the celebration each frame, so the golfer stood with his fist at his hip.
 - **Four female golfers.** Ian's new stylized Meshy golfers (white polo, navy shorts) at their own height (1.70 m): **Her 1 to Her 4** in the Pro Shop's GOLFER section, all free, replacing the old female golfer.

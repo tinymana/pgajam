@@ -1278,6 +1278,8 @@ export class SceneView {
     const golfer = new GolferRig();
     golfer.group.rotation.y = Math.PI / 2;
     this.golferModel = golfer;
+    // Automated browsers keep the golfer still at address, so their pictures repeat (see GolferRig.waggle).
+    golfer.still = typeof navigator !== "undefined" && navigator.webdriver === true;
     if (this.outfit) golfer.setOutfit(this.outfit);
     // Two layers of shadow. A tight dark one right under the feet grounds him (contact shadow),
     // and a long soft one falls away from the sun the way the trees' shadows do. The long one
@@ -1468,6 +1470,11 @@ export class SceneView {
     this.setGolfer(this.golferAt.x, this.golferAt.z, this.golferAt.bearing, this.modelRig?.visible ?? false);
   }
 
+  /** For test pictures: hold the waggle at a point (0–1), or null to let go. */
+  holdWaggle(at: number | null): void {
+    if (this.golferModel) this.golferModel.waggleAt = at;
+  }
+
   /** Puts the right kind of club in the 3D golfer's hands. */
   setGolferClub(kind: ClubKind): void {
     this.gameClub = kind;
@@ -1592,7 +1599,7 @@ export class SceneView {
       this.golferModel?.setSwing(this.held?.swing ?? swing, this.held ? null : this.mood);
       return;
     }
-    if (this.mood === "celebrate" || this.mood === "jump") return this.showFrame(FRAME.celebrate);
+    if (this.mood === "celebrate" || this.mood === "jump" || this.mood === "dance") return this.showFrame(FRAME.celebrate);
     if (this.mood === "walk") return this.showFrame(FRAME.walk);
     if (swing < -0.55) this.showFrame(FRAME.top);
     else if (swing < -0.12) this.showFrame(FRAME.halfway);
@@ -1605,7 +1612,13 @@ export class SceneView {
   }
 
   /** After the hole: a fist pump, a jumping one, a walk-off, or back to normal. */
-  setGolferMood(mood: Mood): void {
+  golferDancing(): boolean {
+    return this.mood === "dance";
+  }
+
+  setGolferMood(mood: Mood, dance?: string): void {
+    // A new dance is picked each time one starts (at random, unless one is named).
+    if (mood === "dance" && (this.mood !== "dance" || dance)) this.golferModel?.pickDance(dance);
     this.mood = mood;
   }
 
@@ -1771,7 +1784,7 @@ export class SceneView {
   update(dt: number, glide: number): void {
     this.golferModel?.tick(dt);
     // A celebration moves on its own, whether or not the game re-poses the golfer this frame.
-    if (this.golferStyle === "model" && (this.mood === "celebrate" || this.mood === "jump")) this.golferModel?.setSwing(0, this.mood);
+    if (this.golferStyle === "model" && (this.mood === "celebrate" || this.mood === "jump" || this.mood === "dance")) this.golferModel?.setSwing(0, this.mood);
     const k = 1 - Math.exp(-glide * dt);
     this.camera.position.lerp(this.camTarget, k);
     this.look.lerp(this.lookTarget, 1 - Math.exp(-glide * 1.6 * dt));

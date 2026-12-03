@@ -2976,7 +2976,8 @@ export class Game {
     if (isIceCold(this.momentum) && !wasCold) this.say(pickLine("cold"), "ice");
 
     saveCareer(this.initials, c);
-    this.view.setGolferMood(toPar <= -2 ? "jump" : toPar < 0 ? "celebrate" : "walk");
+    // An eagle or better dances; a birdie pumps a fist or, one time in three, dances too.
+    this.view.setGolferMood(toPar <= -2 || (toPar < 0 && Math.random() < 1 / 3) ? "dance" : toPar < 0 ? "celebrate" : "walk");
     this.celebrating = toPar < 0;
     void before;
     this.phase = "holeOut";
@@ -3818,7 +3819,7 @@ export class Game {
     const pin = this.hole.pin;
     const y = this.terrain.height(pin.x, pin.z);
     // A birdie or better: first, a look at the golfer celebrating, from in front of him.
-    const golfer = this.celebrating && this.holeOutTime < 2.8 ? this.view.golferFocus() : null;
+    const golfer = this.celebrating && this.holeOutTime < (this.view.golferDancing() ? 3.8 : 2.8) ? this.view.golferFocus() : null;
     if (golfer) {
       this.view.setCamera(golfer.x + golfer.fx * 4.2 + golfer.fz * 1.2, golfer.y + 1.5, golfer.z + golfer.fz * 4.2 - golfer.fx * 1.2, golfer.x, golfer.y + 1.15, golfer.z);
       return;
@@ -4023,8 +4024,8 @@ export class Game {
       return this.view.glowing();
     },
     /** Strike a post-hole pose and look at it from the front (null puts the golfer back to normal). */
-    celebrate: (mood: "celebrate" | "jump" | null): void => {
-      this.view.setGolferMood(mood);
+    celebrate: (mood: "celebrate" | "jump" | "dance" | null, dance?: string): void => {
+      this.view.setGolferMood(mood, dance);
       const g = this.view.golferFocus();
       if (mood && g) this.heldCamera = [g.x + g.fx * 4.2 + g.fz * 1.2, g.y + 1.5, g.z + g.fz * 4.2 - g.fx * 1.2, g.x, g.y + 1.15, g.z];
       else this.heldCamera = null;
@@ -4045,6 +4046,13 @@ export class Game {
       [0, 0.5, 1].forEach((size, i) => this.view.addPitchMark(b.x + fx * 1.2 + fz * (i - 1) * 0.5, b.z + fz * 1.2 - fx * (i - 1) * 0.5, fx, fz, size));
       const y = this.terrain.height(b.x, b.z);
       this.heldCamera = [b.x - fx * 0.6, y + 1.0, b.z - fz * 0.6, b.x + fx * 1.2, y, b.z + fz * 1.2];
+    },
+    /** Hold the golfer's waggle at a point (0–1, two little back-and-forths), seen from the front; null lets go. */
+    waggle: (at: number | null): void => {
+      this.view.holdWaggle(at);
+      const g = this.view.golferFocus();
+      if (at !== null && g) this.heldCamera = [g.x + g.fx * 4.6 + g.fz * 0.6, g.y + 1.3, g.z + g.fz * 4.6 - g.fx * 0.6, g.x, g.y + 0.95, g.z];
+      else this.heldCamera = null;
     },
     releaseCamera: (): void => {
       this.heldCamera = null;

@@ -14,7 +14,17 @@ import wedgeMesh from "../assets/golfer/club_wedge.bin?url";
 import wedgeSkin from "../assets/golfer/club_wedge.jpg";
 import clipData from "../assets/golfer/clips.json";
 import poseData from "../assets/golfer/poses.json";
+import fitReference from "../assets/golfer/fit_reference.json";
 import fitSkeleton from "../assets/golfer/fit_skeleton.json";
+import himFit from "../assets/golfer/fit.json";
+import m2Fit from "../assets/golfer/m2/fit.json";
+import m3Fit from "../assets/golfer/m3/fit.json";
+import m4Fit from "../assets/golfer/m4/fit.json";
+import m5Fit from "../assets/golfer/m5/fit.json";
+import herFit from "../assets/golfer/her/fit.json";
+import f2Fit from "../assets/golfer/f2/fit.json";
+import f3Fit from "../assets/golfer/f3/fit.json";
+import f4Fit from "../assets/golfer/f4/fit.json";
 import skeletonData from "../assets/golfer/skeleton.json";
 import herMeshUrl from "../assets/golfer/her/body.bin?url";
 import herSkin from "../assets/golfer/her/body.jpg";
@@ -142,7 +152,7 @@ const FOOT_IN_SHOE = 0.66;
 
 export type ClubKind = "driver" | "iron" | "wedge" | "putter";
 /** After a hole: a fist pump (birdie), a jumping fist pump (eagle or better), a walk-off, or none. */
-export type Mood = "celebrate" | "jump" | "walk" | null;
+export type Mood = "celebrate" | "jump" | "dance" | "walk" | null;
 
 interface Pose {
   hips: number[];
@@ -227,19 +237,31 @@ const restOf = (joints: { world: number[] }[]): THREE.Vector3[] => joints.map((j
  */
 export type BodyKind = "him" | "m2" | "m3" | "m4" | "m5" | "her" | "f2" | "f3" | "f4";
 /** Each golfer: mesh, skin, region map, rest joints, and the skin's own colour (for skin tones; see paintBody). */
-const BODIES: Record<BodyKind, { mesh: string; skin: string; regions: string; rest: THREE.Vector3[]; skinBase?: [number, number, number] }> = {
-  him: { mesh: bodyMeshUrl, skin: bodySkin, regions: bodyRegions, rest: restOf(JOINTS), skinBase: [181, 125, 88] },
-  m2: { mesh: m2MeshUrl, skin: m2Skin, regions: m2Regions, rest: restOf(m2Skeleton.joints), skinBase: [122, 67, 20] },
-  m3: { mesh: m3MeshUrl, skin: m3Skin, regions: m3Regions, rest: restOf(m3Skeleton.joints), skinBase: [182, 136, 104] },
-  m4: { mesh: m4MeshUrl, skin: m4Skin, regions: m4Regions, rest: restOf(m4Skeleton.joints), skinBase: [132, 74, 32] },
-  m5: { mesh: m5MeshUrl, skin: m5Skin, regions: m5Regions, rest: restOf(m5Skeleton.joints), skinBase: [133, 71, 13] },
-  her: { mesh: herMeshUrl, skin: herSkin, regions: herRegions, rest: restOf(herSkeleton.joints), skinBase: [206, 135, 98] },
-  f2: { mesh: f2MeshUrl, skin: f2Skin, regions: f2Regions, rest: restOf(f2Skeleton.joints), skinBase: [140, 75, 35] },
-  f3: { mesh: f3MeshUrl, skin: f3Skin, regions: f3Regions, rest: restOf(f3Skeleton.joints), skinBase: [206, 144, 106] },
-  f4: { mesh: f4MeshUrl, skin: f4Skin, regions: f4Regions, rest: restOf(f4Skeleton.joints), skinBase: [156, 96, 55] },
+interface Box { min: number[]; max: number[] }
+/** A body's head and feet as its mesh fills them at rest (tools/measure_fit.py): hats and shoes are fitted to these. */
+interface Fit { head: Box; footL: Box; footR: Box }
+const BODIES: Record<BodyKind, { mesh: string; skin: string; regions: string; rest: THREE.Vector3[]; skinBase?: [number, number, number]; fit: Fit }> = {
+  him: { mesh: bodyMeshUrl, skin: bodySkin, regions: bodyRegions, rest: restOf(JOINTS), skinBase: [181, 125, 88], fit: himFit },
+  m2: { mesh: m2MeshUrl, skin: m2Skin, regions: m2Regions, rest: restOf(m2Skeleton.joints), skinBase: [122, 67, 20], fit: m2Fit },
+  m3: { mesh: m3MeshUrl, skin: m3Skin, regions: m3Regions, rest: restOf(m3Skeleton.joints), skinBase: [182, 136, 104], fit: m3Fit },
+  m4: { mesh: m4MeshUrl, skin: m4Skin, regions: m4Regions, rest: restOf(m4Skeleton.joints), skinBase: [132, 74, 32], fit: m4Fit },
+  m5: { mesh: m5MeshUrl, skin: m5Skin, regions: m5Regions, rest: restOf(m5Skeleton.joints), skinBase: [133, 71, 13], fit: m5Fit },
+  her: { mesh: herMeshUrl, skin: herSkin, regions: herRegions, rest: restOf(herSkeleton.joints), skinBase: [206, 135, 98], fit: herFit },
+  f2: { mesh: f2MeshUrl, skin: f2Skin, regions: f2Regions, rest: restOf(f2Skeleton.joints), skinBase: [140, 75, 35], fit: f2Fit },
+  f3: { mesh: f3MeshUrl, skin: f3Skin, regions: f3Regions, rest: restOf(f3Skeleton.joints), skinBase: [206, 144, 106], fit: f3Fit },
+  f4: { mesh: f4MeshUrl, skin: f4Skin, regions: f4Regions, rest: restOf(f4Skeleton.joints), skinBase: [156, 96, 55], fit: f4Fit },
 };
 /** The joints of the first studio golfer, whom every hat, chain and shoe was fitted on (he has since been replaced; D-56). */
 const FIT_REST = restOf(fitSkeleton.joints);
+const FIT_BOX: Fit = fitReference;
+/** A foot's box, sound: a rig can weight one heel to the leg, which cuts that foot's box short; then the other foot, mirrored, stands in. */
+function footBox(fit: Fit, side: 1 | -1): Box {
+  const len = (b: Box): number => (b.max[2] ?? 0) - (b.min[2] ?? 0);
+  const mirror = (b: Box): Box => ({ min: [-(b.max[0] ?? 0), b.min[1] ?? 0, b.min[2] ?? 0], max: [-(b.min[0] ?? 0), b.max[1] ?? 0, b.max[2] ?? 0] });
+  const own = side === 1 ? fit.footL : fit.footR;
+  const other = side === 1 ? fit.footR : fit.footL;
+  return len(own) < len(other) * 0.85 ? mirror(other) : own;
+}
 /** The Pro Shop's GOLFER items, by body. */
 const BODY_OF: Record<string, BodyKind> = { "body-him": "him", "body-him-2": "m2", "body-him-3": "m3", "body-him-4": "m4", "body-him-5": "m5", "body-her": "her", "body-her-2": "f2", "body-her-3": "f3", "body-her-4": "f4" };
 
@@ -488,26 +510,38 @@ export class GolferRig {
         const mesh = new THREE.Mesh(geometry, material);
         // The foot bones are shrunk while shoes are on; the shoe rides on one, so it is sized back up to match.
         const undo = gear.slot === "shoes" ? 1 / FOOT_IN_SHOE : 1;
-        // Fits were set on the first golfer (FIT_REST). On any other body, a chain moves with the neck and a hat or shades with the top of the head.
+        // Fits were set on the first golfer. A chain moves with the neck (FIT_REST). Hats and shades,
+        // and shoes, are carried from his head and feet onto this body's, as its mesh fills them
+        // (FIT_BOX against the body's own fit), and sized to match.
         const shift = this.v5.set(0, 0, 0);
-        const joint = gear.drape ? "neck" : gear.slot === "hat" || gear.slot === "eyewear" ? "head_end" : null;
-        if (joint) shift.copy(this.rest[INDEX[joint]!]!).sub(FIT_REST[INDEX[joint]!]!);
+        if (gear.drape) shift.copy(this.rest[INDEX["neck"]!]!).sub(FIT_REST[INDEX["neck"]!]!);
+        const fit = BODIES[this.bodyKind].fit;
         if (gear.drape) {
           // A draped chain's points are already in the body's rest space; it only needs carrying by its bone.
           mesh.position.set(shift.x - rest.x, shift.y - rest.y, shift.z - rest.z);
         } else {
-          // Fits were set on him. Shoes on another body keep their place on the foot, not in the
-          // room: moved with the foot joint and sized to the foot's length.
-          let at = new THREE.Vector3(gear.at[0] * side, gear.at[1], gear.at[2]).add(shift);
+          let at = new THREE.Vector3(gear.at[0] * side, gear.at[1], gear.at[2]);
           let width = gear.width;
-          if (gear.slot === "shoes") {
-            const his = FIT_REST;
-            const foot = INDEX[boneName]!;
-            const toe = INDEX[side === 1 ? "LeftToeBase" : "RightToeBase"]!;
-            const ratio = rest.distanceTo(this.rest[toe]!) / his[foot]!.distanceTo(his[toe]!);
-            at = at.sub(his[foot]!).multiplyScalar(ratio).add(rest);
-            at.y = gear.at[1]; // the sole stays on the ground
-            width *= ratio;
+          if (gear.slot === "hat" || gear.slot === "eyewear") {
+            // Anchored at the top of the head, in the middle; scaled by the head's width.
+            const from = FIT_BOX.head;
+            const to = fit.head;
+            const s = ((to.max[0] ?? 0) - (to.min[0] ?? 0)) / ((from.max[0] ?? 0) - (from.min[0] ?? 0));
+            const anchor = (b: Box): THREE.Vector3 => new THREE.Vector3(((b.min[0] ?? 0) + (b.max[0] ?? 0)) / 2, b.max[1] ?? 0, ((b.min[2] ?? 0) + (b.max[2] ?? 0)) / 2);
+            at = at.sub(anchor(from)).multiplyScalar(s).add(anchor(to));
+            width *= s;
+          } else if (gear.slot === "shoes") {
+            // Anchored at the heel, under the middle of the foot, on the ground; scaled by the foot's length.
+            // (Worked on the left foot; the right is its mirror.)
+            const from = footBox(FIT_BOX, 1);
+            const to = footBox(fit, side === 1 ? 1 : -1);
+            const len = (b: Box): number => (b.max[2] ?? 0) - (b.min[2] ?? 0);
+            const s = len(to) / len(from);
+            const left = new THREE.Vector3(gear.at[0], gear.at[1], gear.at[2]);
+            const heel = new THREE.Vector3(((from.min[0] ?? 0) + (from.max[0] ?? 0)) / 2, 0, from.min[2] ?? 0);
+            const placed = left.sub(heel).multiplyScalar(s);
+            at = new THREE.Vector3(((to.min[0] ?? 0) + (to.max[0] ?? 0)) / 2 + placed.x * side, gear.at[1], (to.min[2] ?? 0) + placed.z);
+            width *= s;
           }
           mesh.position.set((at.x - rest.x) * undo, (at.y - rest.y) * undo, (at.z - rest.z) * undo);
           mesh.rotation.set((gear.pitch ?? 0) * DEG, (gear.yaw ?? 0) * DEG * side, 0, "XYZ");
@@ -683,23 +717,36 @@ export class GolferRig {
   /** swing: −1 top of the backswing, 0 address, +1 full finish. mood overrides it after the hole. */
   setSwing(swing: number, mood: Mood): void {
     // A celebration moves, so it is posed afresh every frame; everything else only when it changes.
-    const key = mood === "celebrate" || mood === "jump" ? Number.NaN : mood === "walk" ? 8 : swing;
+    // At address the golfer waggles now and then (below), so that is posed every frame too.
+    const idle = mood === null && swing === 0 && this.clubInHand !== null && (!this.still || this.waggleAt !== null);
+    const moving = mood === "celebrate" || mood === "jump" || mood === "dance";
+    const key = moving || idle ? Number.NaN : mood === "walk" ? 8 : swing;
     if (key === this.last) return;
     this.last = key;
     // The celebration runs on the wall clock from when it starts, so a slow frame rate cannot stall it.
-    if (mood !== "celebrate" && mood !== "jump") this.cheerStart = -1;
+    if (!moving) this.cheerStart = -1;
     else if (this.cheerStart < 0) this.cheerStart = performance.now();
+    // The club is put down for a dance.
+    const dance = mood === "dance" ? this.danceClip() : null;
+    this.clubs[this.club].visible = dance === null && this.clubs[this.club].geometry.getAttribute("position") !== undefined;
+    if (dance) {
+      this.solveDance(dance, (performance.now() - this.cheerStart) / 1000);
+      this.writeBones();
+      return;
+    }
     if (mood === null && this.clubInHand) {
       const clip = CLIPS[CLIP_FOR[this.club]];
       const m = clip.marks;
       // Back: address to the top. Through (the ball is away): impact to the finish.
-      const at = swing <= 0 ? m.address + (m.top - m.address) * Math.min(1, -swing) : this.impactAt + (this.finishAt - this.impactAt) * Math.min(1, swing);
+      let at = swing <= 0 ? m.address + (m.top - m.address) * Math.min(1, -swing) : this.impactAt + (this.finishAt - this.impactAt) * Math.min(1, swing);
+      if (idle) at = m.address + (m.top - m.address) * this.waggle();
       this.solveClip(clip, at);
       this.writeBones();
       return;
     }
     let pose: Pose;
-    if (mood === "celebrate" || mood === "jump") pose = this.celebration(mood === "jump");
+    // (A dance still loading falls back on the fist pump.)
+    if (mood === "celebrate" || mood === "jump" || mood === "dance") pose = this.celebration(mood === "jump");
     else if (mood === "walk") pose = blend(this.address, POSES.celebrate, 0.25);
     else if (this.club === "putter") {
       // A putt is a pendulum: the hands and putter rock back and through, the body stays still.
@@ -730,6 +777,91 @@ export class GolferRig {
     this.hang();
     this.placeClub();
     this.placeFootShadows();
+  }
+
+  /** The studio's dances (tools/convert_dances.mjs), loaded the first time one is wanted. */
+  private dances: Record<string, Clip & { loops: boolean }> | null = null;
+  private dancesLoading = false;
+  private danceName = "";
+
+  /** Picks the dance for the next celebration (a given one, or one at random), loading them if need be. */
+  pickDance(name?: string): void {
+    if (!this.dances && !this.dancesLoading) {
+      this.dancesLoading = true;
+      void import("../assets/golfer/dances.json").then(
+        (data) => {
+          this.dances = (data.default as unknown as { dances: Record<string, Clip & { loops: boolean }> }).dances;
+          if (!this.danceName) this.pickDance(name);
+        },
+        () => {
+          this.dancesLoading = false;
+        },
+      );
+    }
+    const names = this.dances ? Object.keys(this.dances) : [];
+    this.danceName = name ?? names[Math.floor(Math.random() * names.length)] ?? name ?? "";
+  }
+
+  private danceClip(): (Clip & { loops: boolean }) | null {
+    return (this.dances && this.dances[this.danceName]) || null;
+  }
+
+  /**
+   * Poses a dance at `t` seconds: the mocap's turns on our bones, hips moving as the dancer's do
+   * (scaled to this golfer's height), feet kept out of the ground. Short dances loop; long ones hold
+   * their last frame.
+   */
+  private solveDance(clip: Clip & { loops: boolean }, t: number): void {
+    const last = clip.frames.length - 1;
+    let f = t * clip.fps;
+    f = clip.loops ? f % last : Math.min(last, f);
+    const i0 = Math.floor(f);
+    const i1 = Math.min(last, i0 + 1);
+    const a = f - i0;
+    const r0 = clip.frames[i0]!;
+    const r1 = clip.frames[i1]!;
+    const fix = this.fixFor(clip);
+    JOINTS.forEach((_, i) => {
+      this.qa.set(r0[i * 4]!, r0[i * 4 + 1]!, r0[i * 4 + 2]!, r0[i * 4 + 3]!);
+      this.qb.set(r1[i * 4]!, r1[i * 4 + 1]!, r1[i * 4 + 2]!, r1[i * 4 + 3]!);
+      this.rot[i]!.slerpQuaternions(this.qa, this.qb, a).multiply(fix[i]!);
+    });
+    const hips = INDEX["Hips"]!;
+    const size = this.rest[hips]!.y / 1.015;
+    const h0 = clip.hips[i0]!;
+    const h1 = clip.hips[i1]!;
+    const hx = h0[0]! + (h1[0]! - h0[0]!) * a;
+    const hy = h0[1]! + (h1[1]! - h0[1]!) * a;
+    const hz = h0[2]! + (h1[2]! - h0[2]!) * a;
+    this.pos[hips]!.set(this.rest[hips]!.x + hx * size, hy * size, this.rest[hips]!.z + hz * size);
+    JOINTS.forEach((joint, i) => {
+      if (joint.parent < 0) return;
+      this.pos[i]!.copy(this.rest[i]!).sub(this.rest[joint.parent]!).applyQuaternion(this.rot[joint.parent]!).add(this.pos[joint.parent]!);
+    });
+    // Our legs aren't the dancer's: never let a foot sink into the ground (a jump may still leave it).
+    const sink = (side: string): number => this.rest[INDEX[`${side}Foot`]!]!.y - this.pos[INDEX[`${side}Foot`]!]!.y;
+    const lift = Math.max(0, sink("Left"), sink("Right"));
+    for (const p of this.pos) p.y += lift;
+  }
+
+  /** Hold still at address (no waggle): automated browsers do, so test pictures repeat. */
+  still = false;
+  /** For test pictures: where in the waggle to hold (0–1), or null for the clock. */
+  waggleAt: number | null = null;
+
+  /**
+   * How far into the backswing the waggle has the club, now: every few seconds the golfer takes the
+   * club back a touch and returns it, twice, the way golfers loosen up over the ball. Taken from the
+   * clip's own first frames of the backswing, so it moves like the swing does.
+   */
+  private waggle(): number {
+    const period = 4.6;
+    const length = 1.5;
+    const phase = this.waggleAt !== null ? this.waggleAt * length : ((performance.now() / 1000) % period) - (period - length);
+    if (phase < 0) return 0;
+    const p = phase / length;
+    const depth = this.club === "putter" ? 0.1 : 0.065;
+    return depth * (1 - Math.cos(p * Math.PI * 4)) * 0.5;
   }
 
   /** The A-to-T correction for the body in use (see Clip). */

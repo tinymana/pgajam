@@ -182,6 +182,12 @@ test("a full round can be played, start to finish", async ({ page, browserName }
     }
   }
   await page.evaluate(() => window.__arcadeGolf!.swingPose(null));
+  // The waggle at address: a quarter and halfway through (the club back a touch, then home).
+  await page.evaluate(() => window.__arcadeGolf!.waggle(0.25));
+  await shot(page, "05h-waggle-back", 400);
+  await page.evaluate(() => window.__arcadeGolf!.waggle(0.5));
+  await shot(page, "05h-waggle-home", 400);
+  await page.evaluate(() => window.__arcadeGolf!.waggle(null));
   // His birdie fist pump, close up.
   await page.evaluate(() => window.__arcadeGolf!.celebrate("celebrate"));
   await shot(page, "05g-him-fist-pump", 1200);
@@ -619,6 +625,12 @@ test("playing as her", async ({ page, browserName }) => {
   await shot(page, "04i-her-fist-pump", 1200);
   await page.evaluate(() => window.__arcadeGolf!.celebrate("jump"));
   await shot(page, "04j-her-jump", 900);
+  // Two of the dances (eagles dance; birdies sometimes do).
+  await page.evaluate(() => window.__arcadeGolf!.celebrate("dance", "hiphop"));
+  await shot(page, "04l-her-dance-hiphop", 1600);
+  await page.evaluate(() => window.__arcadeGolf!.celebrate(null));
+  await page.evaluate(() => window.__arcadeGolf!.celebrate("dance", "freeze"));
+  await shot(page, "04l-her-dance-freeze", 2600);
   await page.evaluate(() => window.__arcadeGolf!.celebrate(null));
   expect((await page.evaluate(() => window.__arcadeGolf!.gear())).filter((gear) => gear.visible).map((gear) => gear.key).sort()).toEqual(["cap", "chaincuban", "shoegolf", "skirt"]);
   expect(pageErrors).toEqual([]);
