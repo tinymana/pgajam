@@ -42,6 +42,7 @@ import {
   type Point2,
   type ShotInput,
   type ShotContext,
+  type ShotEvent,
   type ShotResult,
   type Terrain,
 } from "@pgajam/engine";
@@ -2307,8 +2308,25 @@ export class Game {
     this.beginHole(0);
   }
 
+  /**
+   * A ball that comes down hard on the green leaves a pitch mark. How hard is read from the flight's
+   * last samples before the landing: falling at 8 m/s or more marks the turf, bigger the harder.
+   */
+  private pitchMark(r: ShotResult, land: ShotEvent): void {
+    if (this.terrain.surface(land.x, land.z) !== SURFACE.GREEN) return;
+    const s = r.samples;
+    let i = 0;
+    while (i + 4 < s.length && s[i + 4]! < land.t - 0.06) i += 4;
+    const dt = land.t - s[i]!;
+    if (dt <= 0.001) return;
+    const fall = (s[i + 2]! - land.y) / dt;
+    if (fall < 8) return;
+    this.view.addPitchMark(land.x, land.z, land.x - s[i + 1]!, land.z - s[i + 3]!, (fall - 8) / 12);
+  }
+
   private beginHole(index: number): void {
     this.holeIndex = index;
+    this.view.clearPitchMarks();
     if (this.course) this.useTerrain(buildLoop(this.course, this.roundHoles[index]?.loop ?? 0));
     this.holeState = startHole(this.hole);
     this.view.setDetailFocus([this.hole.tee, ...this.hole.centerline, this.hole.pin]);
@@ -3674,7 +3692,10 @@ export class Game {
         this.audio.clank();
         this.say("OFF THE FLAGSTICK!", "good", false);
         this.view.cheer(0.5);
-      } else if (event.type === "land") this.audio.bounce(0.9);
+      } else if (event.type === "land") {
+        this.audio.bounce(0.9);
+        this.pitchMark(r, event);
+      }
       else if (event.type === "bounce") this.audio.bounce(0.4);
       else if (event.type === "water") {
         this.audio.splash();
@@ -4014,6 +4035,16 @@ export class Game {
       const g = this.view.golferFocus();
       if (swing !== null && g) this.heldCamera = [g.x + g.fx * 4.6 + g.fz * 0.6, g.y + 1.3, g.z + g.fz * 4.6 - g.fx * 0.6, g.x, g.y + 0.95, g.z];
       else this.heldCamera = null;
+    },
+    /** Three pitch marks (gentle, firm, hard) just in front of the ball on the green, seen from close by. */
+    pitchMarks: (): void => {
+      const b = this.ball;
+      const a = this.aimDeg * DEG;
+      const fx = Math.sin(a);
+      const fz = -Math.cos(a);
+      [0, 0.5, 1].forEach((size, i) => this.view.addPitchMark(b.x + fx * 1.2 + fz * (i - 1) * 0.5, b.z + fz * 1.2 - fx * (i - 1) * 0.5, fx, fz, size));
+      const y = this.terrain.height(b.x, b.z);
+      this.heldCamera = [b.x - fx * 0.6, y + 1.0, b.z - fz * 0.6, b.x + fx * 1.2, y, b.z + fz * 1.2];
     },
     releaseCamera: (): void => {
       this.heldCamera = null;

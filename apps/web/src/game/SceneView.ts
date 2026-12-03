@@ -1669,6 +1669,78 @@ export class SceneView {
     this.landingRing.position.set(x, y + 0.15, z);
   }
 
+  private pitchTexture: THREE.CanvasTexture | null = null;
+  private readonly pitchMarks: THREE.Mesh[] = [];
+
+  /**
+   * A pitch mark where a ball came down hard on the green: a small dent, longer along the ball's
+   * travel (dx, dz), with the turf pushed up on its far side. size is 0–1, from how hard it landed.
+   * They stay until clearPitchMarks (a new hole); the oldest goes once there are 16.
+   */
+  addPitchMark(x: number, z: number, dx: number, dz: number, size: number): void {
+    if (!this.pitchTexture) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 64;
+      canvas.height = 64;
+      const g = canvas.getContext("2d")!;
+      // Light turf pushed up round the far side (top of the picture is the way the ball went).
+      const lip = g.createRadialGradient(32, 26, 8, 32, 30, 28);
+      lip.addColorStop(0, "rgba(190, 200, 140, 0)");
+      lip.addColorStop(0.55, "rgba(196, 205, 150, 0.75)");
+      lip.addColorStop(1, "rgba(196, 205, 150, 0)");
+      g.fillStyle = lip;
+      g.beginPath();
+      g.ellipse(32, 30, 26, 28, 0, Math.PI, Math.PI * 2);
+      g.fill();
+      // The dent itself, darkest where the ball struck, with a little bare soil showing.
+      const dent = g.createRadialGradient(32, 36, 1, 32, 34, 20);
+      dent.addColorStop(0, "rgba(58, 44, 26, 0.95)");
+      dent.addColorStop(0.45, "rgba(40, 62, 30, 0.85)");
+      dent.addColorStop(1, "rgba(40, 62, 30, 0)");
+      g.fillStyle = dent;
+      g.beginPath();
+      g.ellipse(32, 35, 17, 22, 0, 0, Math.PI * 2);
+      g.fill();
+      this.pitchTexture = new THREE.CanvasTexture(canvas);
+      this.pitchTexture.colorSpace = THREE.SRGBColorSpace;
+    }
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshLambertMaterial({ map: this.pitchTexture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
+    );
+    const s = 0.16 + 0.12 * Math.max(0, Math.min(1, size));
+    mesh.scale.set(s, s * 1.3, 1);
+    // Lie flat on the slope, the long side along the ball's travel.
+    const e = 0.5;
+    const nx = this.terrain.height(x - e, z) - this.terrain.height(x + e, z);
+    const nz = this.terrain.height(x, z - e) - this.terrain.height(x, z + e);
+    const normal = this.tmpVec.set(nx, 2 * e, nz).normalize();
+    const flat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+    const len = Math.hypot(dx, dz) || 1;
+    // Turned in its own plane first, so the picture's top (the pushed-up lip) faces the way the ball went.
+    const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.atan2(-dx / len, -dz / len));
+    mesh.quaternion.copy(flat).multiply(turn);
+    mesh.position.set(x, this.terrain.height(x, z) + 0.015, z);
+    mesh.renderOrder = 1;
+    this.scene.add(mesh);
+    this.pitchMarks.push(mesh);
+    if (this.pitchMarks.length > 16) {
+      const old = this.pitchMarks.shift()!;
+      old.removeFromParent();
+      (old.material as THREE.Material).dispose();
+      old.geometry.dispose();
+    }
+  }
+
+  clearPitchMarks(): void {
+    for (const mark of this.pitchMarks) {
+      mark.removeFromParent();
+      (mark.material as THREE.Material).dispose();
+      mark.geometry.dispose();
+    }
+    this.pitchMarks.length = 0;
+  }
+
   splash(x: number, y: number, z: number): void {
     this.splashRing.position.set(x, y + 0.08, z);
     this.splashRing.visible = true;

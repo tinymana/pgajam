@@ -244,6 +244,10 @@ test("a full round can be played, start to finish", async ({ page, browserName }
         if (putt.powerTarget < 0.95) expect(putt.powerTarget).toBeCloseTo(2 / 3, 1);
         expect(putt.powerFull).toContain("FT");
         await shot(page, "08-putting");
+        // Pitch marks, as a hard-landing approach leaves on the green, looked at up close.
+        await page.evaluate(() => window.__arcadeGolf!.pitchMarks());
+        await shot(page, "08b-pitch-marks", 600);
+        await page.evaluate(() => window.__arcadeGolf!.releaseCamera());
       }
       if (s.holeNumber === 2 && s.momentum === "fire" && !fireShot) {
         fireShot = true;
