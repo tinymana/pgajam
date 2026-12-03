@@ -45,9 +45,10 @@ def find_belt():
     h, w = tex.shape[:2]
     c = tex[np.clip((uv[:, 1] * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1)]
     lum = c @ np.array([0.299, 0.587, 0.114]); sat = c.max(1) - c.min(1)
-    # The shirt is near grey (white in the light); the shorts are warmer (khaki, sand, stone).
-    white = (lum > 0.55) & (sat < 0.06)
-    khaki = ~white & (lum > 0.35) & (sat >= 0.06) & (sat < 0.3)
+    # The shirt is near grey (white in the light); the shorts are anything else that isn't near
+    # black (khaki, stone, navy; the belt itself is dark).
+    white = (lum > 0.55) & (sat < 0.09)
+    khaki = ~white & (lum > 0.12) & ((sat >= 0.06) | (lum < 0.45))
     dom = joints[np.arange(vc), weights.argmax(1)]
     torso = np.isin(dom, [names.index(n) for n in ("Hips", "Spine02", "Spine01")])
     hips = J["Hips"][1]

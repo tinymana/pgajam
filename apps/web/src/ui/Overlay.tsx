@@ -24,8 +24,9 @@ import artDrive from "../assets/menu/drive.jpg";
 import artPutt from "../assets/menu/putt.jpg";
 import portraitsUrl from "../assets/portraits.png";
 import windArrow from "../assets/ui2/arrow.webp";
-import gaugeBlank from "../assets/ui2/circle_blank.webp";
-import gaugeLit from "../assets/ui2/circle_power.webp";
+import gaugeBall from "../assets/ui2/gauge_ball.webp";
+import gaugeBlank from "../assets/ui2/gauge_empty.webp";
+import gaugeLit from "../assets/ui2/gauge_full.webp";
 import ballSpin from "../assets/ui2/ball_spin.webp";
 import clubDriver from "../assets/ui2/club_driver.webp";
 import clubIron from "../assets/ui2/club_iron.webp";
@@ -959,7 +960,8 @@ function Meter({ hud, game }: { hud: HudState; game: Game }) {
   const usingMeter = hud.meterStage !== "idle";
   const fill = usingMeter ? hud.meterPower : hud.swingBack;
   const active = usingMeter || hud.swingStage !== "idle";
-  const sweep = `conic-gradient(from 225deg, #000 0deg ${Math.round(fill * 270)}deg, transparent ${Math.round(fill * 270)}deg)`;
+  // The coloured track runs 240° clockwise, from the lower left (240° round from the top) to the lower right.
+  const sweep = `conic-gradient(from 240deg at 50% 50%, #000 0deg ${Math.round(fill * 240)}deg, transparent ${Math.round(fill * 240)}deg)`;
   return (
     <div className={`gauge${active ? " gauge--active" : ""}${hud.shaping ? " gauge--shaping" : ""}${hud.momentum === "fire" ? " gauge--fire" : ""}`}>
       {hud.momentum === "fire" && (
@@ -972,9 +974,10 @@ function Meter({ hud, game }: { hud: HudState; game: Game }) {
       )}
       <img className="gauge__base" src={gaugeBlank} alt="" />
       <img className="gauge__lit" src={gaugeLit} alt="" style={{ maskImage: sweep, WebkitMaskImage: sweep }} />
-      {hud.powerTarget >= 0 && <i className="gauge__target" style={{ transform: `rotate(${225 + hud.powerTarget * 270}deg)` }} />}
+      <img className="gauge__ball" src={gaugeBall} alt="" />
+      {hud.powerTarget >= 0 && <i className="gauge__target" style={{ transform: `rotate(${240 + hud.powerTarget * 240}deg)` }} />}
       <span className="gauge__full">{hud.powerFull}</span>
-      {!hud.isPutter && <i className="gauge__dot" style={{ left: `${50 + hud.spinX * 13}%`, top: `${46.5 + hud.spinY * 13}%` }} />}
+      {!hud.isPutter && <i className="gauge__dot" style={{ left: `${50 + hud.spinX * 13}%`, top: `${50 + hud.spinY * 13}%` }} />}
       {!hud.isPutter && hud.phase === "aim" && (
         <ShapePad game={game} />
       )}

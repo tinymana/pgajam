@@ -221,7 +221,7 @@ const BODIES: Record<BodyKind, { mesh: string; skin: string; regions: string; re
   m3: { mesh: m3MeshUrl, skin: m3Skin, regions: m3Regions, rest: restOf(m3Skeleton.joints), skinBase: [182, 136, 104] },
   m4: { mesh: m4MeshUrl, skin: m4Skin, regions: m4Regions, rest: restOf(m4Skeleton.joints), skinBase: [132, 74, 32] },
   m5: { mesh: m5MeshUrl, skin: m5Skin, regions: m5Regions, rest: restOf(m5Skeleton.joints), skinBase: [133, 71, 13] },
-  her: { mesh: herMeshUrl, skin: herSkin, regions: herRegions, rest: restOf(herSkeleton.joints) },
+  her: { mesh: herMeshUrl, skin: herSkin, regions: herRegions, rest: restOf(herSkeleton.joints), skinBase: [206, 135, 98] },
 };
 /** The joints of the first studio golfer, whom every hat, chain and shoe was fitted on (he has since been replaced; D-56). */
 const FIT_REST = restOf(fitSkeleton.joints);

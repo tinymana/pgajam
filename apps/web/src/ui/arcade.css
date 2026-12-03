@@ -276,6 +276,8 @@
 /* --- Studio UI set, second batch (art/source/ui-3d): round power gauge, alignment bar, arrow, fire badge --- */
 .gauge { position: relative; flex: none; width: clamp(96px, 11vw, 168px); aspect-ratio: 1; filter: drop-shadow(4px 5px 0 rgba(0, 0, 0, 0.45)); }
 .gauge img { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The ball sits in the ring's hole, its own picture so it stays sharp. */
+.gauge img.gauge__ball { inset: auto; left: 23%; top: 23%; width: 54%; height: 54%; }
 .gauge__dot { position: absolute; width: 7%; aspect-ratio: 1; margin: -3.5% 0 0 -3.5%; border-radius: 50%; background: var(--hot); box-shadow: 0 0 0 2px var(--ink); }
 .gauge--shaping .gauge__dot { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--gold); }
 .gauge__label { position: absolute; font-size: clamp(6px, 0.62vw, 9px); color: var(--gold); white-space: nowrap; }
@@ -390,8 +392,8 @@
 .airspin--open .airspin__hint { animation: none; opacity: 0.85; }
 
 /* Power gauge: a white notch on the ring marks the power that reaches the pin; the caption says what a full swing gives. */
-.gauge__target { position: absolute; inset: 0; transform-origin: 50% 46.5%; pointer-events: none; }
-.gauge__target::after { content: ""; position: absolute; left: calc(50% - 2.5px); top: 5%; width: 5px; height: 15%; background: #fff; border-radius: 2px; box-shadow: 0 0 0 2px var(--ink), 0 0 8px 2px rgba(255, 255, 255, 0.9); }
+.gauge__target { position: absolute; inset: 0; transform-origin: 50% 50%; pointer-events: none; }
+.gauge__target::after { content: ""; position: absolute; left: calc(50% - 2.5px); top: 3.5%; width: 5px; height: 13%; background: #fff; border-radius: 2px; box-shadow: 0 0 0 2px var(--ink), 0 0 8px 2px rgba(255, 255, 255, 0.9); }
 .gauge__full { position: absolute; left: 50%; bottom: -14%; transform: translateX(-50%); font-size: clamp(7px, 0.72vw, 10px); color: #fff; white-space: nowrap; text-shadow: var(--outline); }
 
 /* Roll and spin in the air: a turning ball where the power gauge sits, with arrows that light per tap. */
