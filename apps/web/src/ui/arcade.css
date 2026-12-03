@@ -816,9 +816,10 @@
 @media (prefers-reduced-motion: reduce) { .fire-badge--steamy img { animation: none; } }
 /* The label sits clear of the art, on a dark pill so it reads over grass and sky alike. */
 /* Each badge's line sits in a dark pill, a little below the art, so it never crowds the flames or the ice. */
+/* No wider than the badge, so it stays centred under it: a long line wraps, balanced, onto two. */
 .fire-badge .fire-badge__note {
-  width: max-content; margin: 6px auto 0; padding: 3px 10px; border-radius: 999px;
-  background: rgba(10, 12, 30, 0.72); text-align: center; white-space: nowrap; letter-spacing: 0.08em;
+  width: fit-content; max-width: 100%; box-sizing: border-box; margin: 6px auto 0; padding: 3px 10px; border-radius: 12px;
+  background: rgba(10, 12, 30, 0.72); text-align: center; white-space: normal; text-wrap: balance; line-height: 1.35; letter-spacing: 0.08em;
 }
 
 /* The Pro Shop by touch. */

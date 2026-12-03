@@ -454,6 +454,14 @@ export function simulateShot(terrain: Terrain, ctx: ShotContext, input: ShotInpu
           keep *= 1 - g.landingSpinBack * landingSpin * grip; // may go negative: the ball spins back
         }
       }
+      if (surfaceId === SURFACE.GREEN) {
+        // A green takes the skid out of a fast landing (see greenRunCap).
+        const run = tSpeed * (keep < 0 ? -keep : keep);
+        if (run > 0) {
+          const ratio = run / g.greenRunCap;
+          keep /= Math.sqrt(Math.sqrt(1 + ratio * ratio * ratio * ratio));
+        }
+      }
       tx *= keep;
       ty *= keep;
       tz *= keep;

@@ -741,8 +741,22 @@ export class GolferRig {
     for (const p of this.pos) p.y += lift;
     // The mocap left hand's turn, kept before the reach below replaces it: the shaft follows it.
     this.handQ.copy(this.rot[INDEX["LeftHand"]!]!);
-    const chest = this.pos[INDEX["Spine"]!]!;
-    const target = lerp3(clip.handsL, new THREE.Vector3()).add(chest);
+    // Where the left hand goes. The mocap's joint turns on our bones put each hand where the mocap's
+    // arms would, elbows bent as much as its were, but our shoulders are wider, so the hands land
+    // apart. They meet halfway, set from each other as the mocap's hands were.
+    const apart = lerp3(clip.handsL, new THREE.Vector3()).sub(lerp3(clip.handsR, this.v3));
+    const target = this.pos[INDEX["LeftHand"]!]!.clone().add(this.pos[INDEX["RightHand"]!]!).multiplyScalar(0.5).addScaledVector(apart, 0.5);
+    // Up to impact the lead arm is nearly straight, as a golfer's is: the hands go out along their line from
+    // the shoulder until it is (our arms and the mocap's differ, which otherwise leaves the elbow bent).
+    // It eases off over the frames after impact, as the arms fold into the finish.
+    const straight = Math.max(0, Math.min(1, (this.impactAt + 6 - f) / 4));
+    if (straight > 0) {
+      const shoulder = this.pos[INDEX["LeftArm"]!]!;
+      const arm = this.rest[INDEX["LeftForeArm"]!]!.distanceTo(this.rest[INDEX["LeftArm"]!]!) + this.rest[INDEX["LeftHand"]!]!.distanceTo(this.rest[INDEX["LeftForeArm"]!]!);
+      const out = target.distanceTo(shoulder);
+      const want = out + (arm * 0.985 - out) * straight;
+      if (out > 0.01 && out < want) target.sub(shoulder).multiplyScalar(want / out).add(shoulder);
+    }
     const hint = this.v2.copy(this.pos[INDEX["LeftForeArm"]!]!).sub(this.pos[INDEX["LeftArm"]!]!).clone();
     this.reach("LeftArm", "LeftForeArm", "LeftHand", target, hint);
     if (this.clubInHand) this.clubDir.copy(this.clubInHand.dir).applyQuaternion(this.handQ).normalize();

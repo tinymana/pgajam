@@ -100,6 +100,13 @@ export interface GroundTuning {
    */
   readonly landingSpinBack: number;
   readonly landingSpinRef: number;
+  /**
+   * A ball landing on a green can't skid on at speed: its forward speed after each landing there is
+   * eased toward this, m/s (v ÷ ⁴√(1 + (v / cap)⁴): below the cap nearly unchanged, far above it
+   * close to the cap). Before it, a low approach could run 70 m on a green, and roll added in the
+   * air made that worse.
+   */
+  readonly greenRunCap: number;
 }
 
 export interface Tuning {
@@ -160,6 +167,7 @@ export const TUNING: Tuning = {
     landingRoll: 0.9,
     landingSpinBack: 1.7,
     landingSpinRef: 14,
+    greenRunCap: 5,
   },
   // Order matches SURFACE ids: tee, fairway, fringe, green, rough, sand, water, out of bounds.
   surfaces: [
