@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import type { Attributes } from "../game/career";
 import { FACES, type Face, type Game, type HudState } from "../game/Game";
@@ -1122,6 +1122,16 @@ function Bag({ hud, game, close }: { hud: HudState; game: Game; close: () => voi
 function Play({ hud, game }: { hud: HudState; game: Game }) {
   const aiming = hud.phase === "aim";
   const [bagOpen, setBagOpen] = useState(false);
+  // A new perfect swing flares the gauge for 1.2 s of real time (not game time, which a slow frame stretches).
+  const [burst, setBurst] = useState(0);
+  const seenBursts = useRef(hud.perfectBurst);
+  useEffect(() => {
+    if (hud.perfectBurst <= seenBursts.current) return;
+    seenBursts.current = hud.perfectBurst;
+    setBurst(hud.perfectBurst);
+    const done = window.setTimeout(() => setBurst(0), 1200);
+    return () => window.clearTimeout(done);
+  }, [hud.perfectBurst]);
   return (
     <>
       <div className="plate plate--player">
@@ -1276,7 +1286,7 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
         </div>
       )}
       {hud.stamp && <img key={hud.stamp} className="stamp" src={hud.stamp === "perfect" ? perfectStamp : whoopsStamp} alt={hud.stamp === "perfect" ? "Perfect!" : "Whoops!"} />}
-      {hud.perfectBurst > 0 && <PerfectBurst key={hud.perfectBurst} />}
+      {burst > 0 && <PerfectBurst key={burst} />}
       {hud.phase === "flight" && (hud.airSpinOpen || hud.airSpin !== 0) && <SpinBall hud={hud} game={game} />}
       {hud.phase === "flight" && <div className="hints hints--solo">SPACE / CLICK TO FAST-FORWARD</div>}
     </>

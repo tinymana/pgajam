@@ -247,7 +247,7 @@ export interface HudState {
   face: Face;
   /** The stamp shown right after a swing. */
   stamp: "perfect" | "whoops" | null;
-  /** Counts perfect swings; while a burst plays (just after one) it is shown, otherwise 0. The gauge flares gold. */
+  /** Counts perfect swings this session: each new one flares the gauge gold (the overlay times the burst itself). */
   perfectBurst: number;
   /**
    * How the last swing was made, shown for a few seconds after it: where the push went
@@ -443,7 +443,6 @@ export class Game {
   private swingReadUntil = 0;
   private stampUntil = 0;
   private perfectBursts = 0;
-  private perfectBurstUntil = 0;
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
   private golfer3d = true;
@@ -2603,7 +2602,6 @@ export class Game {
       this.pendingMomentum = perfect;
       if (perfect) {
         this.perfectBursts += 1;
-        this.perfectBurstUntil = this.clock + 1.2;
         this.award(5, "PERFECT");
         const before = touchLevel(this.career.perfects).level;
         this.career.perfects += 1;
@@ -3948,7 +3946,7 @@ export class Game {
       callout: this.callout,
       face: this.face(),
       stamp: this.stamp,
-      perfectBurst: this.clock < this.perfectBurstUntil ? this.perfectBursts : 0,
+      perfectBurst: this.perfectBursts,
       swingRead: this.swingRead && this.clock < this.swingReadUntil && this.phase === "flight" ? this.swingRead : null,
       sweet: this.meter.sweet,
       fireShots: this.momentum.fireShots,
@@ -4064,8 +4062,7 @@ export class Game {
     /** Play the perfect-swing burst on the gauge. */
     perfectBurst: (): void => {
       this.perfectBursts += 1;
-      this.perfectBurstUntil = this.clock + 1.2;
-      this.dirty = true;
+      this.publish();
     },
     releaseCamera: (): void => {
       this.heldCamera = null;
