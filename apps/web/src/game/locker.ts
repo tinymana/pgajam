@@ -144,8 +144,12 @@ export const ITEMS: Item[] = [
   { id: "hair-pink", slot: "hair", name: "Bubblegum Buzz", price: 300, color: "#ff5a8a", swatch: ["#ff5a8a"] },
   { id: "hair-blue", slot: "hair", name: "Electric Buzz", price: 300, color: "#1e8bff", swatch: ["#1e8bff"] },
 
-  // Who you play as. Both are free; everything else in the locker fits either.
-  { id: "body-him", slot: "body", name: "Him", price: 0, swatch: ["#3f5bd8"] },
+  // Who you play as. All free; everything else in the locker fits any of them. Each golfer's swatch is his or her skin.
+  { id: "body-him", slot: "body", name: "Him 1", price: 0, swatch: ["#b57d58"] },
+  { id: "body-him-2", slot: "body", name: "Him 2", price: 0, swatch: ["#7a4314"] },
+  { id: "body-him-3", slot: "body", name: "Him 3", price: 0, swatch: ["#b68868"] },
+  { id: "body-him-4", slot: "body", name: "Him 4", price: 0, swatch: ["#844a20"] },
+  { id: "body-him-5", slot: "body", name: "Him 5", price: 0, swatch: ["#85470d"] },
   { id: "body-her", slot: "body", name: "Her", price: 0, swatch: ["#d83f9c"] },
   { id: "skin-none", slot: "skin", name: "Studio tone", price: 0, swatch: ["#e69a77"] },
   { id: "skin-porcelain", slot: "skin", name: "Porcelain", price: 0, tone: "#f6d3bd", swatch: ["#f6d3bd"] },
@@ -532,7 +536,11 @@ export interface PatternPixels {
 /** How big one repeat of a printed pattern is on the body, in metres. */
 const PRINT_SIZE = 0.26;
 
-export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8ClampedArray, half: number, loadout: Loadout, patterns?: PatternPixels): Uint8ClampedArray {
+/**
+ * baseSkin is the body's own skin colour in its texture: skin tones are worked out against it, so
+ * Porcelain looks the same on any golfer (it defaults to the original golfer's).
+ */
+export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8ClampedArray, half: number, loadout: Loadout, patterns?: PatternPixels, baseSkin: Rgb = BASE_SKIN): Uint8ClampedArray {
   const out = new Uint8ClampedArray(base);
   const skin = BY_ID.get(loadout.skin);
   const hair = BY_ID.get(loadout.hair);
@@ -542,7 +550,7 @@ export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8C
   const glove = BY_ID.get(loadout.glove);
 
   const tone = skin?.tone ? hex(skin.tone) : null;
-  const toneScale = tone ? [tone[0] / BASE_SKIN[0], tone[1] / BASE_SKIN[1], tone[2] / BASE_SKIN[2]] : null;
+  const toneScale = tone ? [tone[0] / baseSkin[0], tone[1] / baseSkin[1], tone[2] / baseSkin[2]] : null;
   const hairColor = hair?.color ? hex(hair.color) : null;
   const topColor = topItem?.color ? hex(topItem.color) : null;
   const topSecond = topItem?.second ? hex(topItem.second) : topColor;
@@ -683,7 +691,7 @@ export function paintBody(base: Uint8ClampedArray, size: number, regions: Uint8C
       if (!paint && topColor && topTrim && !isSkin && r + g + b > 200) {
         if (part === Part.Head && y < 1.56) paint = topItem?.tile !== undefined ? (printed(topItem.tile, Math.atan2(z + 0.028, x), y) ?? topColor) : topColor;
         else if (arm || part === Part.HandL || part === Part.HandR) {
-          const bare = tone ?? BASE_SKIN;
+          const bare = tone ?? baseSkin;
           paint = [bare[0] * 1.02, bare[1] * 1.02, bare[2] * 1.02];
         }
       }

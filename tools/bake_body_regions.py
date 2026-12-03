@@ -38,7 +38,33 @@ REFERENCE_HEIGHTS = [("Foot", 0.135), ("Leg", 0.515), ("UpLeg", 0.915), ("Hips",
                      ("Spine01", 1.261), ("Spine", 1.387), ("neck", 1.475), ("Head", 1.547), ("head_end", 1.784)]
 # A body's own belt line can sit a little off its hip joint compared with his: name it (in metres,
 # this body's own height) to pin it to his waist.
-BELT = float(sys.argv[2]) if len(sys.argv) > 2 else None
+# "auto" finds it from the texture: between the top of the shorts and the bottom of the shirt.
+BELT_ARG = sys.argv[2] if len(sys.argv) > 2 else None
+def find_belt():
+    tex = np.asarray(Image.open(ROOT + "body.jpg").convert("RGB")).astype(np.float32) / 255
+    h, w = tex.shape[:2]
+    c = tex[np.clip((uv[:, 1] * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1)]
+    lum = c @ np.array([0.299, 0.587, 0.114]); sat = c.max(1) - c.min(1)
+    # The shirt is near grey (white in the light); the shorts are warmer (khaki, sand, stone).
+    white = (lum > 0.55) & (sat < 0.06)
+    khaki = ~white & (lum > 0.35) & (sat >= 0.06) & (sat < 0.3)
+    dom = joints[np.arange(vc), weights.argmax(1)]
+    torso = np.isin(dom, [names.index(n) for n in ("Hips", "Spine02", "Spine01")])
+    hips = J["Hips"][1]
+    bins = np.arange(hips - 0.15, hips + 0.3, 0.005)
+    k_top, w_bottom = None, None
+    for lo in bins:
+        sel = torso & (pos[:, 1] >= lo) & (pos[:, 1] < lo + 0.005)
+        if sel.sum() < 4: continue
+        if khaki[sel].mean() > 0.5: k_top = lo + 0.005
+    for lo in bins:
+        sel = torso & (pos[:, 1] >= lo) & (pos[:, 1] < lo + 0.005)
+        if sel.sum() < 4 or k_top is None or lo < k_top: continue
+        if white[sel].mean() > 0.5: w_bottom = lo; break
+    if k_top is None or w_bottom is None: raise SystemExit("couldn't find the belt; give its height instead")
+    print(f"belt found between {k_top:.3f} and {w_bottom:.3f} m")
+    return (k_top + w_bottom) / 2
+BELT = None if BELT_ARG is None else find_belt() if BELT_ARG == "auto" else float(BELT_ARG)
 def height_of(name):
     if name in J: return J[name][1]
     return (J["Left" + name][1] + J["Right" + name][1]) / 2

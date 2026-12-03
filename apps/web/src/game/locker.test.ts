@@ -190,9 +190,10 @@ describe("gear", () => {
     expect(wornGear(locker.equipped).sort()).toEqual(["cap#7", "shoegolf#7"]);
   });
 
-  it("a golfer is him or her, both free; an old save without the choice is him", () => {
+  it("a golfer is one of five men or her, all free; an old save without the choice is the first", () => {
     expect(STARTER.body).toBe("body-him");
-    expect(wardrobe("body", newLocker().owned).map((item) => item.id)).toEqual(["body-him", "body-her"]);
+    expect(wardrobe("body", newLocker().owned).map((item) => item.id)).toEqual(["body-him", "body-him-2", "body-him-3", "body-him-4", "body-him-5", "body-her"]);
+    expect(equip(newLocker(), "body-him-3").equipped.body).toBe("body-him-3");
     expect(equip(newLocker(), "body-her").equipped.body).toBe("body-her");
     expect(repairLocker({ owned: [], equipped: { top: "top-none" } }).equipped.body).toBe("body-him");
     expect(wornGear(equip(newLocker(), "body-her").equipped)).toEqual([]);

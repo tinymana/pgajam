@@ -14,11 +14,28 @@ import wedgeMesh from "../assets/golfer/club_wedge.bin?url";
 import wedgeSkin from "../assets/golfer/club_wedge.jpg";
 import clipData from "../assets/golfer/clips.json";
 import poseData from "../assets/golfer/poses.json";
+import fitSkeleton from "../assets/golfer/fit_skeleton.json";
 import skeletonData from "../assets/golfer/skeleton.json";
 import herMeshUrl from "../assets/golfer/her/body.bin?url";
 import herSkin from "../assets/golfer/her/body.jpg";
 import herRegions from "../assets/golfer/her/body_regions.png";
 import herSkeleton from "../assets/golfer/her/skeleton.json";
+import m2MeshUrl from "../assets/golfer/m2/body.bin?url";
+import m2Skin from "../assets/golfer/m2/body.jpg";
+import m2Regions from "../assets/golfer/m2/body_regions.png";
+import m2Skeleton from "../assets/golfer/m2/skeleton.json";
+import m3MeshUrl from "../assets/golfer/m3/body.bin?url";
+import m3Skin from "../assets/golfer/m3/body.jpg";
+import m3Regions from "../assets/golfer/m3/body_regions.png";
+import m3Skeleton from "../assets/golfer/m3/skeleton.json";
+import m4MeshUrl from "../assets/golfer/m4/body.bin?url";
+import m4Skin from "../assets/golfer/m4/body.jpg";
+import m4Regions from "../assets/golfer/m4/body_regions.png";
+import m4Skeleton from "../assets/golfer/m4/skeleton.json";
+import m5MeshUrl from "../assets/golfer/m5/body.bin?url";
+import m5Skin from "../assets/golfer/m5/body.jpg";
+import m5Regions from "../assets/golfer/m5/body_regions.png";
+import m5Skeleton from "../assets/golfer/m5/skeleton.json";
 import { PATTERN_COLUMNS, paintBody, wornGear, type Loadout, type PatternPixels } from "./locker";
 import { FAN_MESHES, FAN_SKINS } from "./fanpack";
 import { GEAR_BONE, drapeChain, gearByKey } from "./gear";
@@ -196,11 +213,20 @@ const restOf = (joints: { world: number[] }[]): THREE.Vector3[] => joints.map((j
  * for joint (tools/build_body.py), so one set of poses and one rig serves both; only where the
  * joints sit, the mesh and the skin differ.
  */
-export type BodyKind = "him" | "her";
-const BODIES: Record<BodyKind, { mesh: string; skin: string; regions: string; rest: THREE.Vector3[] }> = {
-  him: { mesh: bodyMeshUrl, skin: bodySkin, regions: bodyRegions, rest: restOf(JOINTS) },
+export type BodyKind = "him" | "m2" | "m3" | "m4" | "m5" | "her";
+/** Each golfer: mesh, skin, region map, rest joints, and the skin's own colour (for skin tones; see paintBody). */
+const BODIES: Record<BodyKind, { mesh: string; skin: string; regions: string; rest: THREE.Vector3[]; skinBase?: [number, number, number] }> = {
+  him: { mesh: bodyMeshUrl, skin: bodySkin, regions: bodyRegions, rest: restOf(JOINTS), skinBase: [181, 125, 88] },
+  m2: { mesh: m2MeshUrl, skin: m2Skin, regions: m2Regions, rest: restOf(m2Skeleton.joints), skinBase: [122, 67, 20] },
+  m3: { mesh: m3MeshUrl, skin: m3Skin, regions: m3Regions, rest: restOf(m3Skeleton.joints), skinBase: [182, 136, 104] },
+  m4: { mesh: m4MeshUrl, skin: m4Skin, regions: m4Regions, rest: restOf(m4Skeleton.joints), skinBase: [132, 74, 32] },
+  m5: { mesh: m5MeshUrl, skin: m5Skin, regions: m5Regions, rest: restOf(m5Skeleton.joints), skinBase: [133, 71, 13] },
   her: { mesh: herMeshUrl, skin: herSkin, regions: herRegions, rest: restOf(herSkeleton.joints) },
 };
+/** The joints of the first studio golfer, whom every hat, chain and shoe was fitted on (he has since been replaced; D-56). */
+const FIT_REST = restOf(fitSkeleton.joints);
+/** The Pro Shop's GOLFER items, by body. */
+const BODY_OF: Record<string, BodyKind> = { "body-him": "him", "body-him-2": "m2", "body-him-3": "m3", "body-him-4": "m4", "body-him-5": "m5", "body-her": "her" };
 
 function mix(a: number[], b: number[], t: number): number[] {
   return a.map((v, i) => v + ((b[i] ?? v) - v) * t);
@@ -433,7 +459,7 @@ export class GolferRig {
           mesh.visible = false;
           mesh.frustumCulled = false;
           this.group.add(mesh);
-          const hips = BODIES.him.rest[INDEX["Hips"]!]!;
+          const hips = FIT_REST[INDEX["Hips"]!]!;
           const offset = new THREE.Vector3(gear.at[0], gear.at[1], gear.at[2]).sub(hips);
           this.hanging.push({ mesh, offset });
           // Placed now as well as every frame: a golfer standing still is not re-posed.
@@ -446,12 +472,10 @@ export class GolferRig {
         const mesh = new THREE.Mesh(geometry, material);
         // The foot bones are shrunk while shoes are on; the shoe rides on one, so it is sized back up to match.
         const undo = gear.slot === "shoes" ? 1 / FOOT_IN_SHOE : 1;
-        // Fits were set on him. On another body, a chain moves with the neck and a hat or shades with the top of the head.
+        // Fits were set on the first golfer (FIT_REST). On any other body, a chain moves with the neck and a hat or shades with the top of the head.
         const shift = this.v5.set(0, 0, 0);
-        if (this.bodyKind !== "him") {
-          const joint = gear.drape ? "neck" : gear.slot === "hat" || gear.slot === "eyewear" ? "head_end" : null;
-          if (joint) shift.copy(this.rest[INDEX[joint]!]!).sub(BODIES.him.rest[INDEX[joint]!]!);
-        }
+        const joint = gear.drape ? "neck" : gear.slot === "hat" || gear.slot === "eyewear" ? "head_end" : null;
+        if (joint) shift.copy(this.rest[INDEX[joint]!]!).sub(FIT_REST[INDEX[joint]!]!);
         if (gear.drape) {
           // A draped chain's points are already in the body's rest space; it only needs carrying by its bone.
           mesh.position.set(shift.x - rest.x, shift.y - rest.y, shift.z - rest.z);
@@ -460,8 +484,8 @@ export class GolferRig {
           // room: moved with the foot joint and sized to the foot's length.
           let at = new THREE.Vector3(gear.at[0] * side, gear.at[1], gear.at[2]).add(shift);
           let width = gear.width;
-          if (gear.slot === "shoes" && this.bodyKind !== "him") {
-            const his = BODIES.him.rest;
+          if (gear.slot === "shoes") {
+            const his = FIT_REST;
             const foot = INDEX[boneName]!;
             const toe = INDEX[side === 1 ? "LeftToeBase" : "RightToeBase"]!;
             const ratio = rest.distanceTo(this.rest[toe]!) / his[foot]!.distanceTo(his[toe]!);
@@ -553,7 +577,7 @@ export class GolferRig {
 
   /** Dresses the golfer: paints the loadout's clothes, hair and skin tone onto the body texture, and puts on its models. */
   setOutfit(loadout: Loadout): void {
-    this.useBody(loadout.body === "body-her" ? "her" : "him");
+    this.useBody(BODY_OF[loadout.body] ?? "him");
     this.wear(wornGear(loadout));
     const key = [loadout.body, loadout.skin, loadout.hair, loadout.top, loadout.bottom, loadout.shoes, loadout.glove].join("|");
     if (key === this.outfitKey) return;
@@ -588,7 +612,7 @@ export class GolferRig {
   private paint(source: Awaited<NonNullable<GolferRig["paintSource"]>>, key: string): void {
     {
       if (this.outfitKey !== key || !this.outfit) return;
-      const pixels = paintBody(source.base, source.size, source.regions, source.half, this.outfit, source.patterns);
+      const pixels = paintBody(source.base, source.size, source.regions, source.half, this.outfit, source.patterns, BODIES[this.bodyKind].skinBase);
       const texture = new THREE.DataTexture(new Uint8Array(pixels.buffer), source.size, source.size, THREE.RGBAFormat);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.flipY = false;
