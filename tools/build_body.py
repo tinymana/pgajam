@@ -2,7 +2,7 @@
 Turns a second rigged golfer into game files beside the first, on the same skeleton.
 
 Usage:  node tools/extract_skin.mjs her.glb /tmp/her/body      (writes body.bin, body.json, body.png)
-        python3 tools/build_body.py /tmp/her/body apps/web/src/assets/golfer/her
+        python3 tools/build_body.py /tmp/her/body apps/web/src/assets/golfer/her [--keep-size]
         python3 tools/bake_body_regions.py apps/web/src/assets/golfer/her
 
 The studio's models share one 24-joint skeleton, joint for joint and in the same order, but name
@@ -21,6 +21,9 @@ import numpy as np
 from PIL import Image
 
 SOURCE, OUT = sys.argv[1:3]
+# --keep-size: leave the golfer at its own height (for golfers posed by the motion-captured swings,
+# which fit any leg length; see D-56).
+KEEP_SIZE = "--keep-size" in sys.argv[3:]
 Image.MAX_IMAGE_PIXELS = None
 REFERENCE = json.load(open("apps/web/src/assets/golfer/skeleton.json"))["joints"]
 
@@ -29,7 +32,7 @@ assert len(joints) == len(REFERENCE), "the skeletons differ"
 for mine, theirs in zip(joints, REFERENCE):
     assert mine["parent"] == theirs["parent"], f"{mine['name']} hangs off a different joint from {theirs['name']}"
 
-hips = REFERENCE[0]["world"][13] / joints[0]["world"][13]
+hips = 1.0 if KEEP_SIZE else REFERENCE[0]["world"][13] / joints[0]["world"][13]
 print(f"scale {hips:.4f}")
 
 for mine, theirs in zip(joints, REFERENCE):

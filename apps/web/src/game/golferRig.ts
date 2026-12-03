@@ -730,21 +730,25 @@ export class GolferRig {
     };
     const hipsAt = lerp3(clip.hips, this.v1);
     const hips = INDEX["Hips"]!;
-    this.pos[hips]!.set(this.rest[hips]!.x + hipsAt.x, hipsAt.y, this.rest[hips]!.z + hipsAt.z);
+    // The mocap's hips moves are for its own hip height (1.015 m once converted); a golfer with shorter
+    // legs moves less. (Height itself is set by the feet, just below.)
+    const size = this.rest[hips]!.y / 1.015;
+    this.pos[hips]!.set(this.rest[hips]!.x + hipsAt.x * size, hipsAt.y * size, this.rest[hips]!.z + hipsAt.z * size);
     JOINTS.forEach((joint, i) => {
       if (joint.parent < 0) return;
       this.pos[i]!.copy(this.rest[i]!).sub(this.rest[joint.parent]!).applyQuaternion(this.rot[joint.parent]!).add(this.pos[joint.parent]!);
     });
     // Feet on the ground: the lower ankle goes back to its height at rest (our legs are not the mocap's).
-    const ankle = this.rest[INDEX["LeftFoot"]!]!.y;
-    const lift = ankle - Math.min(this.pos[INDEX["LeftFoot"]!]!.y, this.pos[INDEX["RightFoot"]!]!.y);
+    // Each ankle is measured against its own rest height: a rig's two ankles need not be level.
+    const sink = (side: string): number => this.rest[INDEX[`${side}Foot`]!]!.y - this.pos[INDEX[`${side}Foot`]!]!.y;
+    const lift = Math.max(sink("Left"), sink("Right"));
     for (const p of this.pos) p.y += lift;
     // The mocap left hand's turn, kept before the reach below replaces it: the shaft follows it.
     this.handQ.copy(this.rot[INDEX["LeftHand"]!]!);
     // Where the left hand goes. The mocap's joint turns on our bones put each hand where the mocap's
     // arms would, elbows bent as much as its were, but our shoulders are wider, so the hands land
     // apart. They meet halfway, set from each other as the mocap's hands were.
-    const apart = lerp3(clip.handsL, new THREE.Vector3()).sub(lerp3(clip.handsR, this.v3));
+    const apart = lerp3(clip.handsL, new THREE.Vector3()).sub(lerp3(clip.handsR, this.v3)).multiplyScalar(size);
     const target = this.pos[INDEX["LeftHand"]!]!.clone().add(this.pos[INDEX["RightHand"]!]!).multiplyScalar(0.5).addScaledVector(apart, 0.5);
     // Up to impact the lead arm is nearly straight, as a golfer's is: the hands go out along their line from
     // the shoulder until it is (our arms and the mocap's differ, which otherwise leaves the elbow bent).

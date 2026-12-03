@@ -30,6 +30,35 @@ skel = json.load(open(ROOT + "skeleton.json"))["joints"]
 J = {j["name"]: np.array(j["world"][12:15]) for j in skel}
 names = [j["name"] for j in skel]
 
+# The clothes painter (locker.ts) works in the first golfer's heights: waist at 1.03 m, neckline
+# at 1.455 m, and so on. A golfer built at its own size (build_body.py --keep-size) has its joints
+# elsewhere, so the heights stored here are moved, piece by piece between joints, onto where his
+# joints were. A golfer scaled to his hips comes out nearly unchanged.
+REFERENCE_HEIGHTS = [("Foot", 0.135), ("Leg", 0.515), ("UpLeg", 0.915), ("Hips", 1.015), ("Spine02", 1.138),
+                     ("Spine01", 1.261), ("Spine", 1.387), ("neck", 1.475), ("Head", 1.547), ("head_end", 1.784)]
+# A body's own belt line can sit a little off its hip joint compared with his: name it (in metres,
+# this body's own height) to pin it to his waist.
+BELT = float(sys.argv[2]) if len(sys.argv) > 2 else None
+def height_of(name):
+    if name in J: return J[name][1]
+    return (J["Left" + name][1] + J["Right" + name][1]) / 2
+mine = [height_of(n) for n, _ in REFERENCE_HEIGHTS]
+his = [h for _, h in REFERENCE_HEIGHTS]
+if BELT is not None:
+    # Replace the hip landmark with the belt, mapped to just under his waist line (1.03 m), and drop
+    # the joint above it: rigs place the lowest spine joint differently, close to the belt or not.
+    mine[3], his[3] = BELT, 1.0125
+    del mine[4], his[4]
+order = np.argsort(mine)
+mine, his = np.array(mine)[order], np.array(his)[order]
+def to_his(y):
+    inside = np.interp(y, mine, his)
+    below = his[0] + (y - mine[0]) * his[0] / max(mine[0], 1e-6)  # ankle to sole, scaled
+    above = his[-1] + (y - mine[-1])
+    return np.where(y < mine[0], below, np.where(y > mine[-1], above, inside))
+posr = pos.copy()  # heights on his scale, for the painter; `pos` stays the body's own, to measure along its limbs
+posr[:, 1] = to_his(pos[:, 1])
+
 def part_of(name):
     side = "L" if name.startswith("Left") else "R"
     if name in ("Head", "head_end", "headfront", "neck"): return "head"
@@ -60,7 +89,7 @@ for i in range(vc):
     elif part in (4, 6): valong[i] = along_chain(p, [J["RightArm"], J["RightForeArm"], J["RightHand"]])
     elif part in (7, 9): valong[i] = along_chain(p, [J["LeftUpLeg"], J["LeftLeg"], J["LeftFoot"]])
     elif part in (8, 10): valong[i] = along_chain(p, [J["RightUpLeg"], J["RightLeg"], J["RightFoot"]])
-    else: valong[i] = np.clip((p[1] - 0.8) / (1.85 - 0.8), 0, 1)
+    else: valong[i] = np.clip((posr[i][1] - 0.8) / (1.85 - 0.8), 0, 1)
 
 posmap = np.zeros((SIZE, SIZE, 3), np.float32)
 partmap = np.zeros((SIZE, SIZE), np.uint8)
@@ -82,7 +111,7 @@ for tri in idx:
     if not m.any(): continue
     w = np.stack([w0, w1, w2], -1).clip(0, 1); w /= w.sum(-1, keepdims=True)
     parts = np.bincount(vpart[tri]).argmax()
-    posmap[y0:y1 + 1, x0:x1 + 1][m] = (w @ pos[tri])[m]
+    posmap[y0:y1 + 1, x0:x1 + 1][m] = (w @ posr[tri])[m]
     alongmap[y0:y1 + 1, x0:x1 + 1][m] = (w @ valong[tri])[m]
     sub[m] = parts
 

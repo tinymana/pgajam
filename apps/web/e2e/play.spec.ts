@@ -182,6 +182,10 @@ test("a full round can be played, start to finish", async ({ page, browserName }
     }
   }
   await page.evaluate(() => window.__arcadeGolf!.swingPose(null));
+  // His birdie fist pump, close up.
+  await page.evaluate(() => window.__arcadeGolf!.celebrate("celebrate"));
+  await shot(page, "05g-him-fist-pump", 1200);
+  await page.evaluate(() => window.__arcadeGolf!.celebrate(null));
 
   // One real mouse swing: pull back, push through.
   const box = (await page.locator("canvas").boundingBox())!;
