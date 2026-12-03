@@ -287,6 +287,7 @@ export class GolferRig {
   private readonly material: THREE.MeshLambertMaterial;
   private readonly clubs = {} as Record<ClubKind, THREE.Mesh>;
   private club: ClubKind = "driver";
+  private clubSet = false;
   /** Which side of the shaft each club's toe is on in its model: +1 or −1 along the model's x. */
   private readonly toe: Record<ClubKind, number> = { driver: 1, iron: 1, wedge: 1, putter: 1 };
   leftHanded = false;
@@ -652,7 +653,10 @@ export class GolferRig {
 
   /** Puts a different club in his hands and re-fits the address so its head rests on the ground. */
   setClub(kind: ClubKind): void {
-    if (kind === this.club && !Number.isNaN(this.last)) return;
+    // (Not keyed on `last`: a celebration keeps that unset, and setting the club every frame then
+    // re-posed the golfer at address every frame, restarting the fist pump.)
+    if (kind === this.club && this.clubSet) return;
+    this.clubSet = true;
     this.club = kind;
     for (const name of Object.keys(this.clubs) as ClubKind[]) {
       const mesh = this.clubs[name];

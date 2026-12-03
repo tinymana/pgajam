@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Pro Shop pictures for every golfer.** Each GOLFER tile shows that golfer's head and shoulders, rendered from the model.
+- **The fist pump pumps again.** Setting the club every frame restarted the celebration each frame, so the golfer stood with his fist at his hip.
 - **Four female golfers.** Ian's new stylized Meshy golfers (white polo, navy shorts) at their own height (1.70 m): **Her 1 to Her 4** in the Pro Shop's GOLFER section, all free, replacing the old female golfer.
 - **New power gauge.** Ian's new gold-and-neon ring, with the golf ball and red shot-shape dot kept in the middle on a black disc, so it reads over grass and sky. The track fills green to red over 240° as power builds.
 - **Skin tones look the same on every golfer.** Pro Shop skin tones are now worked out against each golfer's own skin colour, so Porcelain is Porcelain whoever wears it.
