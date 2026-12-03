@@ -4006,6 +4006,13 @@ export class Game {
       if (mood && g) this.heldCamera = [g.x + g.fx * 4.2 + g.fz * 1.2, g.y + 1.5, g.z + g.fz * 4.2 - g.fx * 1.2, g.x, g.y + 1.15, g.z];
       else this.heldCamera = null;
     },
+    /** Hold the golfer at a point of the swing (-1 top, 0 address, +1 finish) with a club, seen from the front; null lets go. */
+    swingPose: (swing: number | null, club?: "driver" | "iron" | "wedge" | "putter"): void => {
+      this.view.holdSwing(swing, club);
+      const g = this.view.golferFocus();
+      if (swing !== null && g) this.heldCamera = [g.x + g.fx * 4.6 + g.fz * 0.6, g.y + 1.3, g.z + g.fz * 4.6 - g.fx * 0.6, g.x, g.y + 0.95, g.z];
+      else this.heldCamera = null;
+    },
     releaseCamera: (): void => {
       this.heldCamera = null;
     },

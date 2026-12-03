@@ -12,6 +12,7 @@ import putterMesh from "../assets/golfer/club_putter.bin?url";
 import putterSkin from "../assets/golfer/club_putter.jpg";
 import wedgeMesh from "../assets/golfer/club_wedge.bin?url";
 import wedgeSkin from "../assets/golfer/club_wedge.jpg";
+import clipData from "../assets/golfer/clips.json";
 import poseData from "../assets/golfer/poses.json";
 import skeletonData from "../assets/golfer/skeleton.json";
 import herMeshUrl from "../assets/golfer/her/body.bin?url";
@@ -151,6 +152,40 @@ const BUTT = 0.1;
 const DEG = Math.PI / 180;
 
 const JOINTS = skeletonData.joints;
+
+/**
+ * Motion-captured swings (Mixamo, converted by tools/convert_mixamo.mjs). Each frame holds every
+ * joint's turn away from the mocap's T-pose, its hips' place, and where its hands are from the top
+ * of its spine. The rig adds its own correction from our A-pose to that T-pose, reaches our golfer's
+ * hands to the mocap's, and keeps the club in the left hand as the mocap's hand turns.
+ */
+interface Clip {
+  fps: number;
+  restDirs: (number[] | null)[];
+  frames: number[][];
+  hips: number[][];
+  handsL: number[][];
+  handsR: number[][];
+  marks: { address: number; top: number; impact: number; finish: number };
+}
+type ClipName = "drive" | "chip" | "putt";
+const CLIPS = clipData.clips as Record<ClipName, Clip>;
+/** Which swing each club uses: the full swing for the driver and irons, the chip for wedges. */
+const CLIP_FOR: Record<ClubKind, ClipName> = { driver: "drive", iron: "drive", wedge: "chip", putter: "putt" };
+/** Each joint's bone, as two joints (from, to), for the A-to-T correction: the same pairs the converter used. */
+const BONE_OF: Record<string, [string, string]> = { Spine02: ["Spine02", "Spine01"], Spine01: ["Spine01", "Spine"], Spine: ["Spine", "neck"], neck: ["neck", "Head"], Head: ["Head", "head_end"] };
+for (const side of ["Left", "Right"]) {
+  Object.assign(BONE_OF, {
+    [`${side}Shoulder`]: [`${side}Shoulder`, `${side}Arm`],
+    [`${side}Arm`]: [`${side}Arm`, `${side}ForeArm`],
+    [`${side}ForeArm`]: [`${side}ForeArm`, `${side}Hand`],
+    [`${side}Hand`]: [`${side}ForeArm`, `${side}Hand`],
+    [`${side}UpLeg`]: [`${side}UpLeg`, `${side}Leg`],
+    [`${side}Leg`]: [`${side}Leg`, `${side}Foot`],
+    [`${side}Foot`]: [`${side}Foot`, `${side}ToeBase`],
+    [`${side}ToeBase`]: [`${side}Foot`, `${side}ToeBase`],
+  });
+}
 const INDEX: Record<string, number> = {};
 JOINTS.forEach((joint, i) => (INDEX[joint.name] = i));
 /** Rest position of every joint, from the fourth column of its rest matrix. */
@@ -219,6 +254,15 @@ export class GolferRig {
   private readonly below = new THREE.Vector3();
   private readonly clubDir = new THREE.Vector3(0, -0.8, 0.6);
   private last = Number.NaN;
+  /** Per body: each joint's turn from our A-pose to the mocap's T-pose. */
+  private readonly clipFix = new Map<BodyKind, THREE.Quaternion[]>();
+  /** The shaft's direction in the left hand's own frame, set at the clip's address (per club and body). */
+  private clubInHand: { key: string; dir: THREE.Vector3 } | null = null;
+  /** The clip frame where the head reaches the ball (found per club and body: the mocap's own mark is a frame or so early for our longer arms). */
+  private impactAt = 0;
+  private readonly handQ = new THREE.Quaternion();
+  private readonly qa = new THREE.Quaternion();
+  private readonly qb = new THREE.Quaternion();
 
   // Scratch values, reused every frame.
   private readonly e = new THREE.Euler(0, 0, 0, "YXZ");
@@ -327,7 +371,9 @@ export class GolferRig {
 
   /** How steeply this club's shaft drops from the hands to the ground at address (the downward share of its direction). */
   private dropOf(kind: ClubKind): number {
-    this.solve(POSES.address);
+    const clip = CLIPS[CLIP_FOR[kind]];
+    if (clip) this.solveClip(clip, clip.marks.address);
+    else this.solve(POSES.address);
     return Math.min(0.985, Math.max(0.2, (this.grip.y - 0.02) / (CLUBS[kind].length - BUTT)));
   }
 
@@ -573,8 +619,13 @@ export class GolferRig {
     }
     // Solve the address once to find the hands, then aim the shaft so the head just touches the ground.
     this.address = POSES.address;
-    this.solve(this.address);
     const reach = CLUBS[kind].length - BUTT;
+    if (this.calibrateClip(kind, reach)) {
+      this.last = Number.NaN;
+      this.setSwing(0, null);
+      return;
+    }
+    this.solve(this.address);
     const drop = Math.min(0.985, Math.max(0.2, (this.grip.y - 0.02) / reach));
     this.address = { ...POSES.address, club: [0, -drop, Math.sqrt(1 - drop * drop)] };
     // The head rests just behind the ball, which sits on the target side of it.
@@ -593,6 +644,15 @@ export class GolferRig {
     // The celebration runs on the wall clock from when it starts, so a slow frame rate cannot stall it.
     if (mood !== "celebrate" && mood !== "jump") this.cheerStart = -1;
     else if (this.cheerStart < 0) this.cheerStart = performance.now();
+    if (mood === null && this.clubInHand) {
+      const clip = CLIPS[CLIP_FOR[this.club]];
+      const m = clip.marks;
+      // Back: address to the top. Through (the ball is away): impact to the finish.
+      const at = swing <= 0 ? m.address + (m.top - m.address) * Math.min(1, -swing) : this.impactAt + (m.finish - this.impactAt) * Math.min(1, swing);
+      this.solveClip(clip, at);
+      this.writeBones();
+      return;
+    }
     let pose: Pose;
     if (mood === "celebrate" || mood === "jump") pose = this.celebration(mood === "jump");
     else if (mood === "walk") pose = blend(this.address, POSES.celebrate, 0.25);
@@ -612,6 +672,10 @@ export class GolferRig {
     else if (swing < 0.45) pose = blend(this.address, POSES.through, ease(swing / 0.45));
     else pose = blend(POSES.through, POSES.finish, ease(Math.min(1, (swing - 0.45) / 0.55)));
     this.solve(pose);
+    this.writeBones();
+  }
+
+  private writeBones(): void {
     this.bones.forEach((bone, i) => {
       // A flat bone at rest sits at its rest position with no turn; posed, it is turned about that
       // point and moved to where the joint now is.
@@ -621,6 +685,110 @@ export class GolferRig {
     this.hang();
     this.placeClub();
     this.placeFootShadows();
+  }
+
+  /** The A-to-T correction for the body in use (see Clip). */
+  private fixFor(clip: Clip): THREE.Quaternion[] {
+    let fix = this.clipFix.get(this.bodyKind);
+    if (fix) return fix;
+    fix = JOINTS.map((joint, i) => {
+      const pair = BONE_OF[joint.name];
+      const to = clip.restDirs[i];
+      if (!pair || !to) return new THREE.Quaternion();
+      const from = this.rest[INDEX[pair[1]]!]!.clone().sub(this.rest[INDEX[pair[0]]!]!).normalize();
+      return new THREE.Quaternion().setFromUnitVectors(from, new THREE.Vector3(to[0], to[1], to[2]).normalize());
+    });
+    this.clipFix.set(this.bodyKind, fix);
+    return fix;
+  }
+
+  /**
+   * Poses the golfer from a clip at frame `at` (fractional): joint turns from the mocap, positions
+   * from our own bone lengths, feet set on the ground, the left hand reached to where the mocap's is
+   * and the shaft kept in it, the right hand on the grip below it as in every other pose.
+   */
+  private solveClip(clip: Clip, at: number): void {
+    const last = clip.frames.length - 1;
+    const f = Math.max(0, Math.min(last, at));
+    const i0 = Math.floor(f);
+    const i1 = Math.min(last, i0 + 1);
+    const a = f - i0;
+    const r0 = clip.frames[i0]!;
+    const r1 = clip.frames[i1]!;
+    const fix = this.fixFor(clip);
+    JOINTS.forEach((_, i) => {
+      this.qa.set(r0[i * 4]!, r0[i * 4 + 1]!, r0[i * 4 + 2]!, r0[i * 4 + 3]!);
+      this.qb.set(r1[i * 4]!, r1[i * 4 + 1]!, r1[i * 4 + 2]!, r1[i * 4 + 3]!);
+      this.rot[i]!.slerpQuaternions(this.qa, this.qb, a).multiply(fix[i]!);
+    });
+    const lerp3 = (list: number[][], out: THREE.Vector3): THREE.Vector3 => {
+      const p = list[i0]!;
+      const q = list[i1]!;
+      return out.set(p[0]! + (q[0]! - p[0]!) * a, p[1]! + (q[1]! - p[1]!) * a, p[2]! + (q[2]! - p[2]!) * a);
+    };
+    const hipsAt = lerp3(clip.hips, this.v1);
+    const hips = INDEX["Hips"]!;
+    this.pos[hips]!.set(this.rest[hips]!.x + hipsAt.x, hipsAt.y, this.rest[hips]!.z + hipsAt.z);
+    JOINTS.forEach((joint, i) => {
+      if (joint.parent < 0) return;
+      this.pos[i]!.copy(this.rest[i]!).sub(this.rest[joint.parent]!).applyQuaternion(this.rot[joint.parent]!).add(this.pos[joint.parent]!);
+    });
+    // Feet on the ground: the lower ankle goes back to its height at rest (our legs are not the mocap's).
+    const ankle = this.rest[INDEX["LeftFoot"]!]!.y;
+    const lift = ankle - Math.min(this.pos[INDEX["LeftFoot"]!]!.y, this.pos[INDEX["RightFoot"]!]!.y);
+    for (const p of this.pos) p.y += lift;
+    // The mocap left hand's turn, kept before the reach below replaces it: the shaft follows it.
+    this.handQ.copy(this.rot[INDEX["LeftHand"]!]!);
+    const chest = this.pos[INDEX["Spine"]!]!;
+    const target = lerp3(clip.handsL, new THREE.Vector3()).add(chest);
+    const hint = this.v2.copy(this.pos[INDEX["LeftForeArm"]!]!).sub(this.pos[INDEX["LeftArm"]!]!).clone();
+    this.reach("LeftArm", "LeftForeArm", "LeftHand", target, hint);
+    if (this.clubInHand) this.clubDir.copy(this.clubInHand.dir).applyQuaternion(this.handQ).normalize();
+    this.holdShaft("Left");
+    this.fistCentre("Left", this.grip);
+    const below = this.below.copy(this.grip).addScaledVector(this.clubDir, HAND_GAP);
+    const rightHint = new THREE.Vector3(-0.5, -1, -0.3).applyQuaternion(this.rot[INDEX["Spine"]!]!);
+    this.reach("RightArm", "RightForeArm", "RightHand", below, rightHint);
+    this.holdShaft("Right");
+    target.copy(this.pos[INDEX["RightHand"]!]!).add(below).sub(this.fistCentre("Right", this.v5));
+    this.reach("RightArm", "RightForeArm", "RightHand", target, rightHint);
+    this.holdShaft("Right");
+  }
+
+  /**
+   * Sets the clip's address up for this club: aims the shaft so the head just touches the ground in
+   * front of the hands, notes that direction in the left hand's own frame, and puts the ball at the
+   * head. False when the club has no clip (then the hand-made poses are used).
+   */
+  private calibrateClip(kind: ClubKind, reach: number): boolean {
+    const clip = CLIPS[CLIP_FOR[kind]];
+    if (!clip) {
+      this.clubInHand = null;
+      return false;
+    }
+    this.clubInHand = null;
+    // First pass with a rough shaft, to find the hands; second with the shaft aimed from the grip.
+    this.clubDir.set(0, -0.8, 0.6).normalize();
+    for (let pass = 0; pass < 2; pass++) {
+      this.solveClip(clip, clip.marks.address);
+      const drop = Math.min(0.985, Math.max(0.2, (this.grip.y - 0.02) / reach));
+      this.clubDir.set(0, -drop, Math.sqrt(1 - drop * drop));
+      this.clubInHand = { key: `${kind}:${this.bodyKind}`, dir: this.clubDir.clone().applyQuaternion(this.handQ.clone().invert()) };
+    }
+    this.solveClip(clip, clip.marks.address);
+    const drop = -this.clubDir.y;
+    this.ball.x = this.grip.x + CLUBS[kind].ballAhead;
+    this.ball.z = this.grip.z + Math.sqrt(Math.max(0, 1 - drop * drop)) * reach;
+    // Through: from where the head comes back to the ball.
+    this.impactAt = clip.marks.impact;
+    for (let f = clip.marks.top; f <= clip.marks.finish; f += 0.25) {
+      this.solveClip(clip, f);
+      if (this.clubDir.y < -0.5 && this.grip.x + this.clubDir.x * reach >= this.ball.x) {
+        this.impactAt = f;
+        break;
+      }
+    }
+    return true;
   }
 
   /** A soft shadow under each foot (made by the scene, which has the texture), so shoes sit on the grass. */

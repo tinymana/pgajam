@@ -173,6 +173,16 @@ test("a full round can be played, start to finish", async ({ page, browserName }
   await page.keyboard.press("g");
   await page.waitForTimeout(300);
 
+  // The motion-captured swings, held point by point and seen from the front.
+  for (const [club, points] of [["driver", [0, -0.5, -1, 0.0001, 0.35, 1]], ["wedge", [-1, 0.0001, 1]], ["putter", [-1, 0.0001, 1]]] as const) {
+    const names: Record<number, string> = { 0: "a-address", [-0.5]: "b-halfway-back", [-1]: "c-top", 0.0001: "d-impact", 0.35: "e-through", 1: "f-finish" };
+    for (const at of points) {
+      await page.evaluate(([c, s]) => window.__arcadeGolf!.swingPose(s, c), [club, at] as const);
+      await shot(page, `05f-swing-${club}-${names[at]}`, 400);
+    }
+  }
+  await page.evaluate(() => window.__arcadeGolf!.swingPose(null));
+
   // One real mouse swing: pull back, push through.
   const box = (await page.locator("canvas").boundingBox())!;
   const cx = box.x + box.width / 2;

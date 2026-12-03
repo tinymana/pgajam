@@ -1470,7 +1470,19 @@ export class SceneView {
 
   /** Puts the right kind of club in the 3D golfer's hands. */
   setGolferClub(kind: ClubKind): void {
-    this.golferModel?.setClub(kind);
+    this.gameClub = kind;
+    this.golferModel?.setClub(this.held?.club ?? kind);
+  }
+
+  private gameClub: ClubKind = "driver";
+  /** A swing held for a test picture (see holdSwing). */
+  private held: { swing: number; club: ClubKind } | null = null;
+
+  /** Holds the golfer at one point of a swing with this club, whatever the game asks; null lets go. */
+  holdSwing(swing: number | null, club: ClubKind = this.gameClub): void {
+    this.held = swing === null ? null : { swing, club };
+    this.golferModel?.setClub(this.held?.club ?? this.gameClub);
+    if (this.held) this.golferModel?.setSwing(this.held.swing, null);
   }
 
   /** Switches between the sprite golfer and the 3D model. */
@@ -1577,7 +1589,7 @@ export class SceneView {
   /** swing: -1 = top of backswing, 0 = address, +1 = full follow-through. */
   setSwingPose(swing: number): void {
     if (this.golferStyle === "model") {
-      this.golferModel?.setSwing(swing, this.mood);
+      this.golferModel?.setSwing(this.held?.swing ?? swing, this.held ? null : this.mood);
       return;
     }
     if (this.mood === "celebrate" || this.mood === "jump") return this.showFrame(FRAME.celebrate);
