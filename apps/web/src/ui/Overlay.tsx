@@ -1131,7 +1131,8 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
     if (hud.perfectBurst <= seenBursts.current) return;
     seenBursts.current = hud.perfectBurst;
     setBurst(hud.perfectBurst);
-    const done = window.setTimeout(() => setBurst(0), 1200);
+    // (A test picture can hold the burst mid-flare: slow test machines draw a frame a second.)
+    const done = window.setTimeout(() => !document.body.classList.contains("hold-burst") && setBurst(0), 1200);
     return () => window.clearTimeout(done);
   }, [hud.perfectBurst]);
   return (

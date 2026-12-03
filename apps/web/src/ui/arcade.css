@@ -974,3 +974,5 @@
 /* The power percentage, in the opening at the foot of the gauge's ring. */
 .gauge__pct { position: absolute; left: 50%; top: 86%; transform: translate(-50%, -50%); z-index: 2; font-size: clamp(8px, 0.95vw, 13px); font-weight: 900; color: #fff; letter-spacing: 0.02em; text-shadow: var(--outline); pointer-events: none; white-space: nowrap; }
 .gauge__pct--full { color: var(--gold); text-shadow: var(--outline), 0 0 8px rgba(255, 200, 40, 0.9); }
+/* Test pictures: the burst held a quarter of the way through. */
+body.hold-burst .perfect-burst * { animation-delay: -0.3s !important; animation-play-state: paused !important; }
