@@ -976,6 +976,8 @@ function Meter({ hud, game }: { hud: HudState; game: Game }) {
       <img className="gauge__lit" src={gaugeLit} alt="" style={{ maskImage: sweep, WebkitMaskImage: sweep }} />
       <img className="gauge__ball" src={gaugeBall} alt="" />
       {hud.powerTarget >= 0 && <i className="gauge__target" style={{ transform: `rotate(${240 + hud.powerTarget * 240}deg)` }} />}
+      {/* The swing's power so far, in the opening at the foot of the ring. */}
+      <span className={`gauge__pct${fill >= 0.995 ? " gauge__pct--full" : ""}`}>{Math.round(fill * 100)}%</span>
       <span className="gauge__full">{hud.powerFull}</span>
       {!hud.isPutter && <i className="gauge__dot" style={{ left: `${50 + hud.spinX * 13}%`, top: `${50 + hud.spinY * 13}%` }} />}
       {!hud.isPutter && hud.phase === "aim" && (

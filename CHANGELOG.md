@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Power percentage on the gauge.** The opening at the foot of the ring shows the swing's power as you load it (0–100%), turning gold at full.
 - **No more sneaker poking out of Pro Shop shoes.** The new golfers wear modelled sneakers, and shrinking the foot didn't catch all of it (some rigs tie the heel to the leg), so white showed through the shoes. With Pro Shop shoes on, the built-in sneaker is now tucked in toward the middle of the foot; take them off and it's back.
 - **Caps sit at the forehead.** Hats are sized to each head's width and depth but only to its height, so a cap's brim no longer drops over the new golfers' eyes.
 - **Fists read the thumb off the model.** The hand-closing assumed every model stands palms down with thumbs forward; it now finds which way each model's thumb points.
