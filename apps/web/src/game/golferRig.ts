@@ -14,6 +14,15 @@ import wedgeMesh from "../assets/golfer/club_wedge.bin?url";
 import wedgeSkin from "../assets/golfer/club_wedge.jpg";
 import clipData from "../assets/golfer/clips.json";
 import poseData from "../assets/golfer/poses.json";
+import bodySkinHd from "../assets/golfer/body_hd.jpg";
+import herSkinHd from "../assets/golfer/her/body_hd.jpg";
+import m2SkinHd from "../assets/golfer/m2/body_hd.jpg";
+import m3SkinHd from "../assets/golfer/m3/body_hd.jpg";
+import m4SkinHd from "../assets/golfer/m4/body_hd.jpg";
+import m5SkinHd from "../assets/golfer/m5/body_hd.jpg";
+import f2SkinHd from "../assets/golfer/f2/body_hd.jpg";
+import f3SkinHd from "../assets/golfer/f3/body_hd.jpg";
+import f4SkinHd from "../assets/golfer/f4/body_hd.jpg";
 import fitReference from "../assets/golfer/fit_reference.json";
 import fitSkeleton from "../assets/golfer/fit_skeleton.json";
 import himFit from "../assets/golfer/fit.json";
@@ -240,16 +249,16 @@ export type BodyKind = "him" | "m2" | "m3" | "m4" | "m5" | "her" | "f2" | "f3" |
 interface Box { min: number[]; max: number[] }
 /** A body's head and feet as its mesh fills them at rest (tools/measure_fit.py): hats and shoes are fitted to these. */
 interface Fit { head: Box; footL: Box; footR: Box }
-const BODIES: Record<BodyKind, { mesh: string; skin: string; regions: string; rest: THREE.Vector3[]; skinBase?: [number, number, number]; fit: Fit }> = {
-  him: { mesh: bodyMeshUrl, skin: bodySkin, regions: bodyRegions, rest: restOf(JOINTS), skinBase: [181, 125, 88], fit: himFit },
-  m2: { mesh: m2MeshUrl, skin: m2Skin, regions: m2Regions, rest: restOf(m2Skeleton.joints), skinBase: [122, 67, 20], fit: m2Fit },
-  m3: { mesh: m3MeshUrl, skin: m3Skin, regions: m3Regions, rest: restOf(m3Skeleton.joints), skinBase: [182, 136, 104], fit: m3Fit },
-  m4: { mesh: m4MeshUrl, skin: m4Skin, regions: m4Regions, rest: restOf(m4Skeleton.joints), skinBase: [132, 74, 32], fit: m4Fit },
-  m5: { mesh: m5MeshUrl, skin: m5Skin, regions: m5Regions, rest: restOf(m5Skeleton.joints), skinBase: [133, 71, 13], fit: m5Fit },
-  her: { mesh: herMeshUrl, skin: herSkin, regions: herRegions, rest: restOf(herSkeleton.joints), skinBase: [206, 135, 98], fit: herFit },
-  f2: { mesh: f2MeshUrl, skin: f2Skin, regions: f2Regions, rest: restOf(f2Skeleton.joints), skinBase: [140, 75, 35], fit: f2Fit },
-  f3: { mesh: f3MeshUrl, skin: f3Skin, regions: f3Regions, rest: restOf(f3Skeleton.joints), skinBase: [206, 144, 106], fit: f3Fit },
-  f4: { mesh: f4MeshUrl, skin: f4Skin, regions: f4Regions, rest: restOf(f4Skeleton.joints), skinBase: [156, 96, 55], fit: f4Fit },
+const BODIES: Record<BodyKind, { mesh: string; skin: string; regions: string; rest: THREE.Vector3[]; skinBase?: [number, number, number]; fit: Fit; skinHd: string }> = {
+  him: { mesh: bodyMeshUrl, skin: bodySkin, regions: bodyRegions, rest: restOf(JOINTS), skinBase: [181, 125, 88], fit: himFit, skinHd: bodySkinHd },
+  m2: { mesh: m2MeshUrl, skin: m2Skin, regions: m2Regions, rest: restOf(m2Skeleton.joints), skinBase: [122, 67, 20], fit: m2Fit, skinHd: m2SkinHd },
+  m3: { mesh: m3MeshUrl, skin: m3Skin, regions: m3Regions, rest: restOf(m3Skeleton.joints), skinBase: [182, 136, 104], fit: m3Fit, skinHd: m3SkinHd },
+  m4: { mesh: m4MeshUrl, skin: m4Skin, regions: m4Regions, rest: restOf(m4Skeleton.joints), skinBase: [132, 74, 32], fit: m4Fit, skinHd: m4SkinHd },
+  m5: { mesh: m5MeshUrl, skin: m5Skin, regions: m5Regions, rest: restOf(m5Skeleton.joints), skinBase: [133, 71, 13], fit: m5Fit, skinHd: m5SkinHd },
+  her: { mesh: herMeshUrl, skin: herSkin, regions: herRegions, rest: restOf(herSkeleton.joints), skinBase: [206, 135, 98], fit: herFit, skinHd: herSkinHd },
+  f2: { mesh: f2MeshUrl, skin: f2Skin, regions: f2Regions, rest: restOf(f2Skeleton.joints), skinBase: [140, 75, 35], fit: f2Fit, skinHd: f2SkinHd },
+  f3: { mesh: f3MeshUrl, skin: f3Skin, regions: f3Regions, rest: restOf(f3Skeleton.joints), skinBase: [206, 144, 106], fit: f3Fit, skinHd: f3SkinHd },
+  f4: { mesh: f4MeshUrl, skin: f4Skin, regions: f4Regions, rest: restOf(f4Skeleton.joints), skinBase: [156, 96, 55], fit: f4Fit, skinHd: f4SkinHd },
 };
 /** The joints of the first studio golfer, whom every hat, chain and shoe was fitted on (he has since been replaced; D-56). */
 const FIT_REST = restOf(fitSkeleton.joints);
@@ -634,7 +643,7 @@ export class GolferRig {
     this.outfitKey = key;
     this.outfit = loadout;
     const body = BODIES[this.bodyKind];
-    this.paintSource ??= Promise.all([pixelsOf(body.skin), pixelsOf(body.regions), pixelsOf(patternAtlas)]).then(([base, regions, atlas]) => ({
+    this.paintSource ??= Promise.all([pixelsOf(this.hd ? body.skinHd : body.skin), pixelsOf(body.regions), pixelsOf(patternAtlas)]).then(([base, regions, atlas]) => ({
       base: base.data,
       regions: regions.data,
       size: base.width,
@@ -649,7 +658,7 @@ export class GolferRig {
         this.paintSource = null;
         this.outfitKey = "";
         if (!this.material.map) {
-          const plain = new THREE.TextureLoader().load(body.skin);
+          const plain = new THREE.TextureLoader().load(this.hd ? body.skinHd : body.skin);
           plain.colorSpace = THREE.SRGBColorSpace;
           plain.flipY = false;
           this.material.map = plain;
@@ -669,6 +678,7 @@ export class GolferRig {
       texture.magFilter = THREE.LinearFilter;
       texture.minFilter = THREE.LinearMipmapLinearFilter;
       texture.generateMipmaps = true;
+      texture.anisotropy = 8;
       texture.needsUpdate = true;
       const old = this.material.map;
       this.material.map = texture;
@@ -843,6 +853,9 @@ export class GolferRig {
     const lift = Math.max(0, sink("Left"), sink("Right"));
     for (const p of this.pos) p.y += lift;
   }
+
+  /** Skins at 2048 rather than 1024: set on desktops (see SceneView), before the first outfit. */
+  hd = false;
 
   /** Hold still at address (no waggle): automated browsers do, so test pictures repeat. */
   still = false;

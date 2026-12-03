@@ -1280,6 +1280,8 @@ export class SceneView {
     this.golferModel = golfer;
     // Automated browsers keep the golfer still at address, so their pictures repeat (see GolferRig.waggle).
     golfer.still = typeof navigator !== "undefined" && navigator.webdriver === true;
+    // Sharper skins (2048) on computers: a mouse and a big screen. Phones and tablets keep 1024, for memory.
+    golfer.hd = typeof window !== "undefined" && window.matchMedia?.("(pointer: fine)").matches === true && Math.min(window.screen.width, window.screen.height) >= 700;
     if (this.outfit) golfer.setOutfit(this.outfit);
     // Two layers of shadow. A tight dark one right under the feet grounds him (contact shadow),
     // and a long soft one falls away from the sun the way the trees' shadows do. The long one

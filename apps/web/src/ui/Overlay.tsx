@@ -992,6 +992,19 @@ function Meter({ hud, game }: { hud: HudState; game: Game }) {
   );
 }
 
+/** A perfect swing: where the gauge sat, its full ring flares gold and throws gold sparks. */
+function PerfectBurst() {
+  return (
+    <div className="perfect-burst" aria-hidden="true">
+      <img className="perfect-burst__ring" src={gaugeLit} alt="" />
+      <i className="perfect-burst__flash" />
+      {Array.from({ length: 14 }, (_, i) => (
+        <i key={i} className="perfect-burst__spark" style={{ ["--a" as string]: `${(i * 360) / 14 + (i % 2) * 9}deg`, ["--d" as string]: `${0.75 + (i % 3) * 0.2}`, ["--w" as string]: `${i % 4 === 0 ? 1.4 : 1}` }} />
+      ))}
+    </div>
+  );
+}
+
 /**
  * Roll and spin in the air, shown where the power gauge sits: the ball itself, turning. It rolls
  * forward under an up arrow for roll, backward over a down arrow for spin back, at one of three
@@ -1263,6 +1276,7 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
         </div>
       )}
       {hud.stamp && <img key={hud.stamp} className="stamp" src={hud.stamp === "perfect" ? perfectStamp : whoopsStamp} alt={hud.stamp === "perfect" ? "Perfect!" : "Whoops!"} />}
+      {hud.perfectBurst > 0 && <PerfectBurst key={hud.perfectBurst} />}
       {hud.phase === "flight" && (hud.airSpinOpen || hud.airSpin !== 0) && <SpinBall hud={hud} game={game} />}
       {hud.phase === "flight" && <div className="hints hints--solo">SPACE / CLICK TO FAST-FORWARD</div>}
     </>

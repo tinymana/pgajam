@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Sharper golfers on computers.** The golfers' skins are now used at full 2048 resolution on desktops and laptops (they'd been halved to 1024), with better filtering at an angle. Phones and tablets keep 1024 to save memory.
+- **Gold burst on a perfect swing.** Where the gauge sat, its full ring flares gold and throws a spray of gold sparks.
 - **Hats and shoes fit the new golfers.** They were placed using the skeleton, and the new golfers' joints sit differently (one has a right ankle 3 cm off), so shoes came out huge and splayed and caps perched on the back of the head. Now each golfer's head and feet are measured from the model itself, and every hat, pair of shades and shoe is carried onto them and sized to match.
 - **A waggle at address.** Every few seconds the golfer takes the club back a touch and returns it, twice, like a real golfer loosening up over the ball. It uses the first frames of his own swing, so it moves like the swing does.
 - **Dance celebrations.** Fifteen of the dances Ian sent (hip hop, house, samba, salsa, the Macarena, the Running Man, breakdance freezes and more). An eagle or better always gets a dance; a birdie gets the fist pump or, one time in three, a dance. The club goes down for it, and the camera stays on the golfer a second longer. The dances load only the first time one plays.

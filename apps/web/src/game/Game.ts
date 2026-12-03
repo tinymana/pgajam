@@ -247,6 +247,8 @@ export interface HudState {
   face: Face;
   /** The stamp shown right after a swing. */
   stamp: "perfect" | "whoops" | null;
+  /** Counts perfect swings; while a burst plays (just after one) it is shown, otherwise 0. The gauge flares gold. */
+  perfectBurst: number;
   /**
    * How the last swing was made, shown for a few seconds after it: where the push went
    * (-1 hard left to +1 hard right, 0 straight), how clean the strike was, and a line saying so.
@@ -440,6 +442,8 @@ export class Game {
   private swingRead: { path: number; strike: number; power: number; verdict: string; perfect: boolean } | null = null;
   private swingReadUntil = 0;
   private stampUntil = 0;
+  private perfectBursts = 0;
+  private perfectBurstUntil = 0;
   private pendingMomentum = false;
   /** Sprite golfer, or the studio's 3D model (G switches). */
   private golfer3d = true;
@@ -2598,6 +2602,8 @@ export class Game {
       this.stampUntil = this.clock + 1.3;
       this.pendingMomentum = perfect;
       if (perfect) {
+        this.perfectBursts += 1;
+        this.perfectBurstUntil = this.clock + 1.2;
         this.award(5, "PERFECT");
         const before = touchLevel(this.career.perfects).level;
         this.career.perfects += 1;
@@ -3942,6 +3948,7 @@ export class Game {
       callout: this.callout,
       face: this.face(),
       stamp: this.stamp,
+      perfectBurst: this.clock < this.perfectBurstUntil ? this.perfectBursts : 0,
       swingRead: this.swingRead && this.clock < this.swingReadUntil && this.phase === "flight" ? this.swingRead : null,
       sweet: this.meter.sweet,
       fireShots: this.momentum.fireShots,
@@ -4053,6 +4060,12 @@ export class Game {
       const g = this.view.golferFocus();
       if (at !== null && g) this.heldCamera = [g.x + g.fx * 4.6 + g.fz * 0.6, g.y + 1.3, g.z + g.fz * 4.6 - g.fx * 0.6, g.x, g.y + 0.95, g.z];
       else this.heldCamera = null;
+    },
+    /** Play the perfect-swing burst on the gauge. */
+    perfectBurst: (): void => {
+      this.perfectBursts += 1;
+      this.perfectBurstUntil = this.clock + 1.2;
+      this.dirty = true;
     },
     releaseCamera: (): void => {
       this.heldCamera = null;

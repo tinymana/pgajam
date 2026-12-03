@@ -960,3 +960,13 @@
 /* The fault report: small, at the top, out of the way of play, for a screenshot. */
 .fault { position: fixed; left: 50%; top: 6px; translate: -50% 0; z-index: 60; display: flex; flex-direction: column; gap: 2px; max-width: min(94vw, 760px); padding: 6px 12px; text-align: left; pointer-events: none; background: rgba(120, 10, 30, 0.88); border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 10px; font: 700 10px/1.35 "Montserrat", system-ui, sans-serif; color: #fff; word-break: break-word; }
 .fault b { font-weight: 900; letter-spacing: 0.06em; color: #ffd21a; }
+
+/* A perfect swing: the gauge's full ring flares gold where it sat, and gold sparks fly out from it. */
+.perfect-burst { position: absolute; right: clamp(44px, 4.4vw, 64px); bottom: clamp(30px, 4vh, 44px); width: clamp(96px, 11vw, 168px); aspect-ratio: 1; pointer-events: none; z-index: 6; }
+.perfect-burst__ring { position: absolute; inset: 0; width: 100%; height: 100%; animation: perfect-ring 1.15s ease-out forwards; filter: drop-shadow(0 0 10px rgba(255, 196, 40, 0.95)) drop-shadow(0 0 26px rgba(255, 150, 0, 0.7)); }
+.perfect-burst__flash { position: absolute; inset: 14%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 248, 200, 0.95), rgba(255, 196, 40, 0.55) 40%, transparent 70%); animation: perfect-flash 0.7s ease-out forwards; }
+.perfect-burst__spark { position: absolute; left: 50%; top: 50%; width: calc(4% * var(--w)); height: calc(16% * var(--w)); margin: -8% 0 0 -2%; border-radius: 999px; background: linear-gradient(#fffbe0, #ffd23a 45%, rgba(255, 140, 0, 0)); box-shadow: 0 0 8px 2px rgba(255, 200, 40, 0.9); transform: rotate(var(--a)) translateY(0) scale(0.4); opacity: 0; animation: perfect-spark 0.95s cubic-bezier(0.15, 0.7, 0.3, 1) forwards; animation-duration: calc(0.95s * var(--d)); }
+@keyframes perfect-ring { 0% { transform: scale(0.9); opacity: 0; } 12% { transform: scale(1.08); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.04); opacity: 0; } }
+@keyframes perfect-flash { 0% { transform: scale(0.3); opacity: 0; } 20% { opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes perfect-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateY(-10%) scale(0.5); } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-330%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .perfect-burst__spark { display: none; } }

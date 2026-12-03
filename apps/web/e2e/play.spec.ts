@@ -254,6 +254,9 @@ test("a full round can be played, start to finish", async ({ page, browserName }
         if (putt.powerTarget < 0.95) expect(putt.powerTarget).toBeCloseTo(2 / 3, 1);
         expect(putt.powerFull).toContain("FT");
         await shot(page, "08-putting");
+        // A perfect swing's gold burst on the gauge, caught mid-flare.
+        await page.evaluate(() => window.__arcadeGolf!.perfectBurst());
+        await shot(page, "08c-perfect-burst", 300);
         // Pitch marks, as a hard-landing approach leaves on the green, looked at up close.
         await page.evaluate(() => window.__arcadeGolf!.pitchMarks());
         await shot(page, "08b-pitch-marks", 600);
