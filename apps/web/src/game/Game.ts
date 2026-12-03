@@ -3710,8 +3710,10 @@ export class Game {
     // in the air moves it.)
     const down = shot.club.putter ? undefined : r.events.find((e) => e.type === "land" || e.type === "water" || e.type === "ob" || e.type === "tree" || e.type === "trunk");
     this.view.markLanding(down?.x ?? 0, down?.z ?? 0, down !== undefined && shot.time < down.t);
-    // Once it is down, the roll plays a little faster: the drama is in the flight.
-    if (down && shot.time > down.t + 0.25 && shot.speed > 0 && shot.speed < 1.7) shot.speed = 1.7;
+    // Once it is down, the roll plays a little faster: the drama is in the flight. Not for a ball
+    // finishing on the green, though: that roll is worth watching at its true pace.
+    const toGreen = r.outcome === "holed" || r.final.surface === SURFACE.GREEN;
+    if (down && !toGreen && shot.time > down.t + 0.25 && shot.speed > 0 && shot.speed < 1.7) shot.speed = 1.7;
 
     // Camera: hold the address view for the launch, then chase.
     const a = (shot.input.aimCdeg / 100) * DEG;
