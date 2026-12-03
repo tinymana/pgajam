@@ -20,6 +20,18 @@ import herMeshUrl from "../assets/golfer/her/body.bin?url";
 import herSkin from "../assets/golfer/her/body.jpg";
 import herRegions from "../assets/golfer/her/body_regions.png";
 import herSkeleton from "../assets/golfer/her/skeleton.json";
+import f2MeshUrl from "../assets/golfer/f2/body.bin?url";
+import f2Skin from "../assets/golfer/f2/body.jpg";
+import f2Regions from "../assets/golfer/f2/body_regions.png";
+import f2Skeleton from "../assets/golfer/f2/skeleton.json";
+import f3MeshUrl from "../assets/golfer/f3/body.bin?url";
+import f3Skin from "../assets/golfer/f3/body.jpg";
+import f3Regions from "../assets/golfer/f3/body_regions.png";
+import f3Skeleton from "../assets/golfer/f3/skeleton.json";
+import f4MeshUrl from "../assets/golfer/f4/body.bin?url";
+import f4Skin from "../assets/golfer/f4/body.jpg";
+import f4Regions from "../assets/golfer/f4/body_regions.png";
+import f4Skeleton from "../assets/golfer/f4/skeleton.json";
 import m2MeshUrl from "../assets/golfer/m2/body.bin?url";
 import m2Skin from "../assets/golfer/m2/body.jpg";
 import m2Regions from "../assets/golfer/m2/body_regions.png";
@@ -213,7 +225,7 @@ const restOf = (joints: { world: number[] }[]): THREE.Vector3[] => joints.map((j
  * for joint (tools/build_body.py), so one set of poses and one rig serves both; only where the
  * joints sit, the mesh and the skin differ.
  */
-export type BodyKind = "him" | "m2" | "m3" | "m4" | "m5" | "her";
+export type BodyKind = "him" | "m2" | "m3" | "m4" | "m5" | "her" | "f2" | "f3" | "f4";
 /** Each golfer: mesh, skin, region map, rest joints, and the skin's own colour (for skin tones; see paintBody). */
 const BODIES: Record<BodyKind, { mesh: string; skin: string; regions: string; rest: THREE.Vector3[]; skinBase?: [number, number, number] }> = {
   him: { mesh: bodyMeshUrl, skin: bodySkin, regions: bodyRegions, rest: restOf(JOINTS), skinBase: [181, 125, 88] },
@@ -222,11 +234,14 @@ const BODIES: Record<BodyKind, { mesh: string; skin: string; regions: string; re
   m4: { mesh: m4MeshUrl, skin: m4Skin, regions: m4Regions, rest: restOf(m4Skeleton.joints), skinBase: [132, 74, 32] },
   m5: { mesh: m5MeshUrl, skin: m5Skin, regions: m5Regions, rest: restOf(m5Skeleton.joints), skinBase: [133, 71, 13] },
   her: { mesh: herMeshUrl, skin: herSkin, regions: herRegions, rest: restOf(herSkeleton.joints), skinBase: [206, 135, 98] },
+  f2: { mesh: f2MeshUrl, skin: f2Skin, regions: f2Regions, rest: restOf(f2Skeleton.joints), skinBase: [140, 75, 35] },
+  f3: { mesh: f3MeshUrl, skin: f3Skin, regions: f3Regions, rest: restOf(f3Skeleton.joints), skinBase: [206, 144, 106] },
+  f4: { mesh: f4MeshUrl, skin: f4Skin, regions: f4Regions, rest: restOf(f4Skeleton.joints), skinBase: [156, 96, 55] },
 };
 /** The joints of the first studio golfer, whom every hat, chain and shoe was fitted on (he has since been replaced; D-56). */
 const FIT_REST = restOf(fitSkeleton.joints);
 /** The Pro Shop's GOLFER items, by body. */
-const BODY_OF: Record<string, BodyKind> = { "body-him": "him", "body-him-2": "m2", "body-him-3": "m3", "body-him-4": "m4", "body-him-5": "m5", "body-her": "her" };
+const BODY_OF: Record<string, BodyKind> = { "body-him": "him", "body-him-2": "m2", "body-him-3": "m3", "body-him-4": "m4", "body-him-5": "m5", "body-her": "her", "body-her-2": "f2", "body-her-3": "f3", "body-her-4": "f4" };
 
 function mix(a: number[], b: number[], t: number): number[] {
   return a.map((v, i) => v + ((b[i] ?? v) - v) * t);

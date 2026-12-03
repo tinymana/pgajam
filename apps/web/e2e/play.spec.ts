@@ -591,16 +591,16 @@ test("playing as her", async ({ page, browserName }) => {
   // Everything she had on is on him too, shown (it once went missing after a switch).
   expect((await page.evaluate(() => window.__arcadeGolf!.gear())).filter((gear) => gear.visible).map((gear) => gear.key).sort()).toEqual(["cap", "chaincuban", "shoegolf", "skirt"]);
   for (let i = 0; i < 16 && (await state(page)).locker?.slot !== "body"; i++) await page.keyboard.press("d");
-  // The other four male golfers, each in the Pro Shop's view.
-  for (const [n, id] of ["body-him-2", "body-him-3", "body-him-4", "body-him-5"].entries()) {
+  // The other golfers, each in the Pro Shop's view.
+  for (const id of ["body-him-2", "body-him-3", "body-him-4", "body-him-5", "body-her-2", "body-her-3", "body-her-4"]) {
     const at = (await state(page)).locker?.items.findIndex((item) => item.id === id) ?? 0;
-    for (let i = 0; i < 8 && ((await state(page)).locker?.index ?? 0) < at; i++) await page.keyboard.press("s");
+    for (let i = 0; i < 12 && ((await state(page)).locker?.index ?? 0) < at; i++) await page.keyboard.press("s");
     await page.keyboard.press("Enter");
-    await shot(page, `04k-him-${n + 2}`, 3500);
+    await shot(page, `04k-${id.slice(5)}`, 3500);
   }
   // Back to her for the round.
   const herAt = (await state(page)).locker?.items.findIndex((item) => item.id === "body-her") ?? 0;
-  for (let i = 0; i < 8 && ((await state(page)).locker?.index ?? 0) < herAt; i++) await page.keyboard.press("s");
+  for (let i = 0; i < 12 && ((await state(page)).locker?.index ?? 0) > herAt; i++) await page.keyboard.press("w");
   await page.keyboard.press("Enter");
 
   // Onto the first tee, and the top of a swing.

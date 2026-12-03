@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- **A new female golfer.** She's Ian's new stylized Meshy golfer (white polo, navy shorts, ponytail), replacing the old one, at her own height (1.70 m).
-- **New power gauge.** Ian's new gold-and-neon ring, with the golf ball and red shot-shape dot kept in the middle. The track fills green to red over 240° as power builds.
+- **Four female golfers.** Ian's new stylized Meshy golfers (white polo, navy shorts) at their own height (1.70 m): **Her 1 to Her 4** in the Pro Shop's GOLFER section, all free, replacing the old female golfer.
+- **New power gauge.** Ian's new gold-and-neon ring, with the golf ball and red shot-shape dot kept in the middle on a black disc, so it reads over grass and sky. The track fills green to red over 240° as power builds.
 - **Skin tones look the same on every golfer.** Pro Shop skin tones are now worked out against each golfer's own skin colour, so Porcelain is Porcelain whoever wears it.
 - **A new male golfer.** He's the stylized golfer Ian made in Meshy: modelled polo, shorts, belt, socks, shoes and hair, in place of the bare figure with painted-on clothes. He swings with the motion-captured clips like before, and Pro Shop tops, bottoms and patterns still paint over his own clothes. He keeps his own height (1.80 m) rather than being stretched to the old golfer's leg length. Four more male golfers from the same Meshy set join him in the Pro Shop's GOLFER section, all free: **Him 1 to Him 5**, each shown by his skin colour. A new female golfer is on the way.
 - **No more rocket rolls on the green (a change to play).** A low or part-power approach could land on the green and run 30 to 70 m, and roll added in the air (Up taps) made it worse. Now a green takes the skid out of a fast landing: a ball can run on perhaps 13 m at most, however it comes in. Full short irons and wedges stop as before, and Up still adds roll, just within reason. Because the bots that vet generated courses play on this, the course generator is now version 5. Generated courses start fresh leaderboards, and dares sent on older courses ask to be re-sent (see D-55).
