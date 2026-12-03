@@ -531,13 +531,18 @@ export class GolferRig {
         } else {
           let at = new THREE.Vector3(gear.at[0] * side, gear.at[1], gear.at[2]);
           let width = gear.width;
+          let tall = 1;
           if (gear.slot === "hat" || gear.slot === "eyewear") {
-            // Anchored at the top of the head, in the middle; scaled by the head's width.
+            // Anchored at the top of the head, in the middle; as wide and deep as the head, but only
+            // as much taller as the head is (the new golfers' heads are broad with hair, not tall),
+            // so a cap's brim stays at the forehead instead of dropping over the eyes.
             const from = FIT_BOX.head;
             const to = fit.head;
-            const s = ((to.max[0] ?? 0) - (to.min[0] ?? 0)) / ((from.max[0] ?? 0) - (from.min[0] ?? 0));
+            const extent = (b: Box, k: number): number => (b.max[k] ?? 0) - (b.min[k] ?? 0);
+            const s = (extent(to, 0) / extent(from, 0) + extent(to, 2) / extent(from, 2)) / 2;
+            tall = extent(to, 1) / extent(from, 1) / s;
             const anchor = (b: Box): THREE.Vector3 => new THREE.Vector3(((b.min[0] ?? 0) + (b.max[0] ?? 0)) / 2, b.max[1] ?? 0, ((b.min[2] ?? 0) + (b.max[2] ?? 0)) / 2);
-            at = at.sub(anchor(from)).multiplyScalar(s).add(anchor(to));
+            at = at.sub(anchor(from)).multiply(new THREE.Vector3(s, s * tall, s)).add(anchor(to));
             width *= s;
           } else if (gear.slot === "shoes") {
             // Anchored at the heel, under the middle of the foot, on the ground; scaled by the foot's length.
@@ -557,7 +562,7 @@ export class GolferRig {
           // The shoe models are right shoes (toe along -x, so their sides are along z). Flipping z
           // swaps a shoe's inside and outside without turning it round: the left foot gets a left shoe.
           const across = gear.slot === "shoes" ? -1 : 1;
-          mesh.scale.set(width * side * undo, width * undo, width * across * undo);
+          mesh.scale.set(width * side * undo, width * tall * undo, width * across * undo);
         }
         mesh.visible = false;
         mesh.frustumCulled = false;
@@ -582,6 +587,59 @@ export class GolferRig {
     this.worn = keys;
     const size = shod ? FOOT_IN_SHOE : 1;
     for (const name of ["LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase"]) this.bones[INDEX[name]!]!.scale.setScalar(size);
+    this.tuckFeet(shod);
+  }
+
+  /** Each body's mesh positions as loaded (fists closed), kept while its feet are tucked into model shoes. */
+  private readonly untucked = new Map<BodyKind, Float32Array>();
+
+  /**
+   * The studio's newer golfers wear modelled sneakers, and some rigs weight the heel to the leg, so
+   * shrinking the foot bones (FOOT_IN_SHOE) leaves part of the sneaker poking out of a Pro Shop
+   * shoe. With model shoes on, everything in the foot's box below the ankle is drawn in toward the
+   * foot's middle as well; taken off, the mesh goes back as it was.
+   */
+  private tuckFeet(on: boolean): void {
+    const kind = this.bodyKind;
+    void this.meshOf(kind).then((geometry) => {
+      if (this.bodyKind !== kind) return;
+      const position = geometry.getAttribute("position") as THREE.BufferAttribute;
+      const array = position.array as Float32Array;
+      let original = this.untucked.get(kind);
+      if (!on) {
+        if (!original) return;
+        array.set(original);
+        this.untucked.delete(kind);
+        position.needsUpdate = true;
+        return;
+      }
+      if (original) return;
+      original = array.slice();
+      this.untucked.set(kind, original);
+      const fit = BODIES[kind].fit;
+      for (const side of [1, -1] as const) {
+        const box = footBox(fit, side);
+        const x0 = (box.min[0] ?? 0) - 0.03;
+        const x1 = (box.max[0] ?? 0) + 0.03;
+        const z0 = (box.min[2] ?? 0) - 0.03;
+        const z1 = (box.max[2] ?? 0) + 0.03;
+        const top = (box.max[1] ?? 0.12) + 0.01;
+        const cx = ((box.min[0] ?? 0) + (box.max[0] ?? 0)) / 2;
+        const cz = ((box.min[2] ?? 0) + (box.max[2] ?? 0)) / 2;
+        for (let i = 0; i < position.count; i++) {
+          const x = original[i * 3]!;
+          const y = original[i * 3 + 1]!;
+          const z = original[i * 3 + 2]!;
+          if (y > top || x < x0 || x > x1 || z < z0 || z > z1) continue;
+          // Drawn in most at the sole, a little less toward the collar (the sock above stays put).
+          const t = 0.66 + 0.18 * (y / top);
+          array[i * 3] = cx + (x - cx) * t;
+          array[i * 3 + 1] = 0.03 + (y - 0.03) * (0.85 + 0.15 * (y / top));
+          array[i * 3 + 2] = cz + (z - cz) * t;
+        }
+      }
+      position.needsUpdate = true;
+    });
   }
   private worn: string[] = [];
   /** Models hung from the hips (a skirt), and where each sits from the hip joint at rest. */

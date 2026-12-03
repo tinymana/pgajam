@@ -45,11 +45,11 @@ export function closeFists(geometry: THREE.BufferGeometry, joints: THREE.Vector3
   for (const side of ["Left", "Right"] as const) {
     const hand = index[`${side}Hand`]!;
     const wrist = joints[hand]!;
-    const { along, thumb, palm } = handFrame(joints[index[`${side}ForeArm`]!]!, wrist, side === "Left");
+    const frame = handFrame(joints[index[`${side}ForeArm`]!]!, wrist, side === "Left");
+    const { along } = frame;
     // The hand's points: mostly weighted to the hand bone.
     const points: number[] = [];
     let length = 0;
-    let across = 0;
     for (let i = 0; i < position.count; i++) {
       let w = 0;
       for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === hand) w += skinWeight.getComponent(i, k);
@@ -57,8 +57,31 @@ export function closeFists(geometry: THREE.BufferGeometry, joints: THREE.Vector3
       points.push(i);
       p.fromBufferAttribute(position, i).sub(wrist);
       length = Math.max(length, p.dot(along));
-      across = Math.max(across, p.dot(thumb));
     }
+    // Which way the thumb points is read off the mesh: models differ (palms down with thumbs forward,
+    // or thumbs down). Round the hand, in the first half of its length, the thumb sticks out furthest.
+    const thumb = frame.thumb.clone();
+    const side2 = new THREE.Vector3().crossVectors(along, thumb);
+    let best = -Infinity;
+    const dir = new THREE.Vector3();
+    for (let step = 0; step < 72; step++) {
+      const a = (step / 72) * Math.PI * 2;
+      dir.copy(frame.thumb).multiplyScalar(Math.cos(a)).addScaledVector(side2, Math.sin(a));
+      let reach = -Infinity;
+      for (const i of points) {
+        p.fromBufferAttribute(position, i).sub(wrist);
+        const s = p.dot(along);
+        if (s < 0.1 * length || s > 0.55 * length) continue;
+        reach = Math.max(reach, p.dot(dir));
+      }
+      if (reach > best) {
+        best = reach;
+        thumb.copy(dir);
+      }
+    }
+    const palm = new THREE.Vector3().crossVectors(along, thumb).multiplyScalar(side === "Left" ? 1 : -1);
+    let across = 0;
+    for (const i of points) across = Math.max(across, p.fromBufferAttribute(position, i).sub(wrist).dot(thumb));
     // Knuckles a little under halfway along; the fist curls round a grip about a seventh of the hand's length in radius.
     const knuckles = 0.47 * length;
     const radius = 0.15 * length;

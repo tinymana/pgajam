@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **No more sneaker poking out of Pro Shop shoes.** The new golfers wear modelled sneakers, and shrinking the foot didn't catch all of it (some rigs tie the heel to the leg), so white showed through the shoes. With Pro Shop shoes on, the built-in sneaker is now tucked in toward the middle of the foot; take them off and it's back.
+- **Caps sit at the forehead.** Hats are sized to each head's width and depth but only to its height, so a cap's brim no longer drops over the new golfers' eyes.
+- **Fists read the thumb off the model.** The hand-closing assumed every model stands palms down with thumbs forward; it now finds which way each model's thumb points.
 - **Sharper golfers on computers.** The golfers' skins are now used at full 2048 resolution on desktops and laptops (they'd been halved to 1024), with better filtering at an angle. Phones and tablets keep 1024 to save memory.
 - **Gold burst on a perfect swing.** Where the gauge sat, its full ring flares gold and throws a spray of gold sparks.
 - **Hats and shoes fit the new golfers.** They were placed using the skeleton, and the new golfers' joints sit differently (one has a right ankle 3 cm off), so shoes came out huge and splayed and caps perched on the back of the head. Now each golfer's head and feet are measured from the model itself, and every hat, pair of shades and shoe is carried onto them and sized to match.
