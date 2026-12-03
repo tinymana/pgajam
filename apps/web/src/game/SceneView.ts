@@ -1686,8 +1686,8 @@ export class SceneView {
       // Light turf pushed up round the far side (top of the picture is the way the ball went).
       const lip = g.createRadialGradient(32, 26, 8, 32, 30, 28);
       lip.addColorStop(0, "rgba(190, 200, 140, 0)");
-      lip.addColorStop(0.55, "rgba(196, 205, 150, 0.75)");
-      lip.addColorStop(1, "rgba(196, 205, 150, 0)");
+      lip.addColorStop(0.55, "rgba(150, 178, 104, 0.5)");
+      lip.addColorStop(1, "rgba(150, 178, 104, 0)");
       g.fillStyle = lip;
       g.beginPath();
       g.ellipse(32, 30, 26, 28, 0, Math.PI, Math.PI * 2);

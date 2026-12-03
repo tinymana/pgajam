@@ -260,6 +260,8 @@ export class GolferRig {
   private clubInHand: { key: string; dir: THREE.Vector3 } | null = null;
   /** The clip frame where the head reaches the ball (found per club and body: the mocap's own mark is a frame or so early for our longer arms). */
   private impactAt = 0;
+  /** Where the follow-through ends: the clip's finish, or for a putt, as far through as it went back. */
+  private finishAt = 0;
   private readonly handQ = new THREE.Quaternion();
   private readonly qa = new THREE.Quaternion();
   private readonly qb = new THREE.Quaternion();
@@ -648,7 +650,7 @@ export class GolferRig {
       const clip = CLIPS[CLIP_FOR[this.club]];
       const m = clip.marks;
       // Back: address to the top. Through (the ball is away): impact to the finish.
-      const at = swing <= 0 ? m.address + (m.top - m.address) * Math.min(1, -swing) : this.impactAt + (m.finish - this.impactAt) * Math.min(1, swing);
+      const at = swing <= 0 ? m.address + (m.top - m.address) * Math.min(1, -swing) : this.impactAt + (this.finishAt - this.impactAt) * Math.min(1, swing);
       this.solveClip(clip, at);
       this.writeBones();
       return;
@@ -788,6 +790,8 @@ export class GolferRig {
         break;
       }
     }
+    // A putt's clip goes on to lift the putter away; the stroke itself ends as far through as it went back.
+    this.finishAt = kind === "putter" ? Math.min(clip.marks.finish, this.impactAt + (this.impactAt - clip.marks.top)) : clip.marks.finish;
     return true;
   }
 
