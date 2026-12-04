@@ -522,3 +522,10 @@ Across 31 generated courses every first loop still gets its clubhouse, hut and s
 - **Server (supabase/migrations/0011_driving_ranges.sql; to be run).** `teejam_daily` gains `arena`, `spot_x` and `spot_z`. `teejam_drive_finish` records score, range and spot. `teejam_drive_board` returns this week's best per golfer with spots, the range's world record (best `drive` score on that `arena`, any week), last week's prizes, and tries left. Until 0011 is run, the game falls back to the plain board and finish: tries count, but there are no markers and no records.
 - **Markers.** A light column where each of this week's top ten drives stopped, with a fixed-size tag (tag and yards): the record gold, the golfer's own green, the rest white.
 - **Landmarks** (D-64) come with the range: each range's id has no loop, so it gets the first tee's clubhouse and starter's hut.
+
+## D-69 — Skill levels three times dearer (4 Dec 2026)
+
+**Asked for by:** creative director ("leveling up your skills really long and tough a lot of rep … to max your character you need to be very active"). He chose 3×.
+
+- LEVEL_PRICE ×3: 3,000 / 4,500 / 6,000 / 9,000 / 12,000 / 15,000 / 19,500 / 24,000 / 30,000 for levels 2–10. That is 123,000 rep per skill and about 738,000 for all six (less the three free points). A nine-hole round earns a few hundred rep, and the weekly prizes 1,000 / 500 / 250.
+- Levels already bought are kept, and so is a refund taken on the card (it returns what was paid). Shop prices and every way of earning rep are unchanged. The hole-in-one prize stays 5,000.

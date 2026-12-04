@@ -3242,7 +3242,7 @@ export class Game {
     else if (toPar >= 1) this.say(pickLine("bogey"), "bad");
 
     const prize: [number, string] | null =
-      // A hole in one is the rarest thing in the game, and pays like it: half of a top skill level.
+      // A hole in one is the rarest thing in the game, and pays like it.
       shot.result.outcome === "holed" && before.strokes === 0 ? [HOLE_IN_ONE_REP, "HOLE IN ONE"]
       : toPar <= -3 ? [400, "ALBATROSS"]
       : toPar === -2 ? [150, "EAGLE"]

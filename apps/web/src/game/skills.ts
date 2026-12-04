@@ -30,9 +30,10 @@ export const MAX_LEVEL = 10;
 export const START_POINTS = 3;
 /**
  * After the free points, each level is bought with rep, and it gets dearer the higher the skill:
- * LEVEL_PRICE[n] is the price of reaching level n. Taking a skill from 1 to 10 costs 41,000 rep.
+ * LEVEL_PRICE[n] is the price of reaching level n. Taking a skill from 1 to 10 costs 123,000 rep,
+ * and all six about 738,000: months of very active play (D-69, three times the first prices).
  */
-export const LEVEL_PRICE = [0, 0, 1000, 1500, 2000, 3000, 4000, 5000, 6500, 8000, 10000];
+export const LEVEL_PRICE = [0, 0, 3000, 4500, 6000, 9000, 12000, 15000, 19500, 24000, 30000];
 
 /** What each skill gives at level 10 (it grows evenly from nothing at level 1). */
 export const AT_TEN = {

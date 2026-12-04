@@ -453,7 +453,7 @@ test("spending skill points on the player card", async ({ page, browserName }) =
   skills = (await state(page)).skills;
   expect(skills.free).toBe(0);
   expect(skills.rows.map((row) => row.level)).toEqual([3, 1, 1, 2, 1, 1]);
-  expect(skills.rows[3]?.price).toBe(1500);
+  expect(skills.rows[3]?.price).toBe(4500);
   await shot(page, "03t-skills-spent", 500);
   // A level put on by mistake comes back off before leaving the card.
   await page.keyboard.press("a");

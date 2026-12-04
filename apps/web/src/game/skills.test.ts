@@ -13,13 +13,13 @@ describe("skills", () => {
   it("after the free points each level costs rep, more the higher the skill", () => {
     const build = { ...STARTER_BUILD, power: 3, recovery: 2 };
     expect(freeLeft(build)).toBe(0);
-    expect(nextPrice(build, "power")).toBe(2000);
-    expect(nextPrice(build, "recovery")).toBe(1500);
-    expect(nextPrice(build, "accuracy")).toBe(1000);
-    expect(nextPrice({ ...build, power: 9 }, "power")).toBe(10000);
+    expect(nextPrice(build, "power")).toBe(6000);
+    expect(nextPrice(build, "recovery")).toBe(4500);
+    expect(nextPrice(build, "accuracy")).toBe(3000);
+    expect(nextPrice({ ...build, power: 9 }, "power")).toBe(30000);
     expect(nextPrice({ ...build, power: 10 }, "power")).toBeNull();
     for (let n = 3; n < LEVEL_PRICE.length; n++) expect(LEVEL_PRICE[n]!).toBeGreaterThan(LEVEL_PRICE[n - 1]!);
-    expect(LEVEL_PRICE.reduce((a, b) => a + b, 0)).toBe(41000);
+    expect(LEVEL_PRICE.reduce((a, b) => a + b, 0)).toBe(123000);
   });
 
   it("reads stored builds safely", () => {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Levelling up takes three times the rep.** A skill now costs 123,000 rep from 1 to 10 (it was 41,000), so maxing all six is about 738,000. Maxing your golfer means being very active. Levels already bought are kept; shop prices are unchanged.
 - **Driving ranges for Longest Drive.** Twelve ranges, a new one each week, each with its own name (The Launch Pad, The Ski Jump, Devil's Drop, The Wind Tunnel…):
   - **The layout:** a tight fairway framed by bunkers, then a giant hill. Clear the crest and the long slope beyond runs the ball on. Down that slope is an obstacle course of pot bunkers, mounds that kick the ball aside, and on some ranges a pond.
   - **The ace:** the cup sits in the valley 306–330 yards out. Miss everything with a near-perfect drive and you can hole it. An ace tops the board.
