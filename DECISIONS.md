@@ -423,6 +423,15 @@ I chose the light over leaving the flag in: a 3.2 m shaft rising from the cup, b
 - **Drawn at true thickness** (the old clubs were drawn 1.2× thicker so the thin shafts read), with a Phong material (shininess 60) for highlights. The driver is now set like the irons (its head is modelled as a flat L like theirs, not as a block).
 - **Open:** the models are low in detail (about 250 triangles a club). The HUD's club pictures are still the old clubs.
 
+## D-61 — The rack clubs become the default clubs (3–4 Dec 2026)
+
+**Asked for by:** creative director, who sent `golf-club.glb` (three clubs standing upside down in a wooden rack: a black blade putter, a white iron and a sky-blue driver, coloured grips, about 15,000 triangles) and asked to see them in game beside the default clubs. **Decided:** after the side-by-side (and the facing fix below) he chose them: "rack club looks better use them". They are everyone's clubs.
+
+- **Picked out of the rack** by `tools/convert_rack_clubs.py`: the grips are the three tall thin pieces standing in the cups; every other piece above the cups and no wider than a head goes to the club whose shaft it lies nearest. The rack (base, post, crossbar) and the cups are left out.
+- **Not mirrored.** The first try mirrored each club front to back, reasoning that its faces were on the wrong side for the rig; in game that turned every face away from the ball (he spotted it: "You have the clubs backward"). The rack's clubs are right-handed as modelled, and go in as they are.
+- **Into the game's format** as D-60's converter does: squared about the head's lowest point on the shaft, sized toe to heel to 15% of the club (driver), 12–13% (the others), top at the club's end, the shaft stretched to meet it; the shaft and grip are drawn 1.4× the model's thickness so they read at game distance. Hosels in `clubs.json`; one skin, `clubs.jpg` (the model's own colour map at 1024; its normal and metal maps aren't used).
+- **No wedge in the rack:** the wedge is the iron, its head a little bigger, with the putter's yellow grip.
+
 ## D-62 — Fists wrap a slanted grip off the palm; the wrist bends to the shaft (3 Dec 2026)
 
 **Reported by:** creative director ("Hands are waaaaaaaay off"), with a picture of an open hand beside the grip. The CI hand shots showed it on every golfer since the new bodies.

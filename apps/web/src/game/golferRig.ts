@@ -5,14 +5,12 @@ import bodySkin from "../assets/golfer/body.jpg";
 import bodyRegions from "../assets/golfer/body_regions.png";
 import patternAtlas from "../assets/patterns/atlas.jpg";
 import driverMesh from "../assets/golfer/club_driver.bin?url";
-import driverSkin from "../assets/golfer/club_driver.jpg";
 import ironMesh from "../assets/golfer/club_iron.bin?url";
-import ironSkin from "../assets/golfer/club_iron.jpg";
 import putterMesh from "../assets/golfer/club_putter.bin?url";
-import putterSkin from "../assets/golfer/club_putter.jpg";
 import wedgeMesh from "../assets/golfer/club_wedge.bin?url";
-import wedgeSkin from "../assets/golfer/club_wedge.jpg";
 import clipData from "../assets/golfer/clips.json";
+import clubSkin from "../assets/golfer/clubs.jpg";
+import clubHosels from "../assets/golfer/clubs.json";
 import poseData from "../assets/golfer/poses.json";
 import bodySkinHd from "../assets/golfer/body_hd.jpg";
 import herSkinHd from "../assets/golfer/her/body_hd.jpg";
@@ -188,14 +186,15 @@ const POSES = poseData as Record<PoseName, Pose>;
  * putter), and how far in front of the head's middle the ball sits.
  */
 /**
- * The studio's clubs: each one unit long (butt to head), its head square to the shaft from `hosel`
- * on (as a share of the length from the butt), set to the golfer's lie at load (setLie).
+ * The rack clubs (the studio's golf-club.glb, converted by tools/convert_rack_clubs.py): every club
+ * one unit long, butt at 0 and head at 1, its head square to the shaft from `hosel` on (as a share
+ * of the length from the butt), set to the golfer's lie at load (setLie); one skin for all.
  */
 const CLUBS: Record<ClubKind, { mesh: string; skin: string; length: number; headAtTop: boolean; flat: boolean; ballAhead: number; hosel: number }> = {
-  driver: { mesh: driverMesh, skin: driverSkin, length: 1.14, headAtTop: true, flat: true, ballAhead: 0.12, hosel: 0.87 },
-  iron: { mesh: ironMesh, skin: ironSkin, length: 1.05, headAtTop: true, flat: false, ballAhead: 0.06, hosel: 0.87 },
-  wedge: { mesh: wedgeMesh, skin: wedgeSkin, length: 1.02, headAtTop: true, flat: false, ballAhead: 0.06, hosel: 0.87 },
-  putter: { mesh: putterMesh, skin: putterSkin, length: 1.0, headAtTop: false, flat: false, ballAhead: 0.07, hosel: 0.87 },
+  driver: { mesh: driverMesh, skin: clubSkin, length: 1.14, headAtTop: true, flat: false, ballAhead: 0.12, hosel: clubHosels.driver },
+  iron: { mesh: ironMesh, skin: clubSkin, length: 1.05, headAtTop: true, flat: false, ballAhead: 0.06, hosel: clubHosels.iron },
+  wedge: { mesh: wedgeMesh, skin: clubSkin, length: 1.02, headAtTop: true, flat: false, ballAhead: 0.06, hosel: clubHosels.wedge },
+  putter: { mesh: putterMesh, skin: clubSkin, length: 1.0, headAtTop: true, flat: false, ballAhead: 0.07, hosel: clubHosels.putter },
 };
 /** How far down the shaft from the middle of the left fist the right fist holds the club, metres. */
 const HAND_GAP = 0.085;
@@ -392,8 +391,8 @@ export class GolferRig {
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhongMaterial({ map: skin, side: THREE.DoubleSide, shininess: 60, specular: 0x8a8a8a }));
       mesh.visible = false;
       mesh.frustumCulled = false;
-      // Drawn a little thicker than life, so the shaft still reads at game distance.
-      mesh.scale.set(spec.length * 1.2, spec.length, spec.length * 1.2);
+      // (The converter already draws the shaft and grip a little thicker than life.)
+      mesh.scale.setScalar(spec.length);
       this.clubs[kind] = mesh;
       this.group.add(mesh);
       void loadStatic(spec.mesh).then((geometry) => {
