@@ -447,7 +447,7 @@ I chose the light over leaving the flag in: a 3.2 m shaft rising from the cup, b
 
 - **What counts as the divot:** the pitch marks of D-55's hard green landings, the only marks the game leaves.
 - **How:** with a mouse, passing over a mark while aiming fixes it (pointer not locked, no swing under way). A finger or pen fixes one with a tap on it, which then starts no swing. A mark counts within 16 px of its middle, or its own drawn size if larger.
-- **Look:** a gold two-pronged repair tool (drawn about twice life, like the hands) goes in at the pushed-up lip, levers back, and lifts out; the dent shrinks and fades and a gold glint ring spreads. About 1.1 s.
+- **Look:** a gold two-pronged repair tool (drawn about 2.5× life, like the hands, and lit flat gold rather than as metal, which drew dull brown without reflections) goes in at the pushed-up lip, levers back, and lifts out; the dent shrinks and fades and a gold glint ring spreads. About 1.1 s.
 - **Reward:** a callout only (no score, money or XP): the first ever, then a running count for the round, lines in turn, and "HONORARY GREENKEEPER" every 25 in a lifetime (kept in this browser's storage). Presentation only; the engine and the replay never see it.
 ## D-64 — Landmarks: the studio's buildings and creatures, placed clear of play (4 Dec 2026)
 

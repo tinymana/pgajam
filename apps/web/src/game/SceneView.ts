@@ -1896,15 +1896,16 @@ export class SceneView {
     const mark = this.pitchMarks[i];
     if (!mark) return false;
     this.pitchMarks.splice(i, 1);
-    const gold = new THREE.MeshStandardMaterial({ color: 0xf2c14e, metalness: 0.8, roughness: 0.3, transparent: true });
+    // Lit, not metal: the scene has no reflections for a metal to show, so polished gold drew dull brown.
+    const gold = new THREE.MeshLambertMaterial({ color: 0xffcf4a, emissive: 0x6a4a00, transparent: true });
     const tool = new THREE.Group();
-    // Life size would be lost on screen: drawn about twice life (a 14 cm tool), like the arcade hands.
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.075, 0.016), gold);
-    handle.position.y = 0.1;
+    // Life size would be lost on screen: drawn about two and a half times life (a 17 cm tool), like the arcade hands.
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.095, 0.02), gold);
+    handle.position.y = 0.125;
     tool.add(handle);
     for (const side of [-1, 1]) {
-      const prong = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.07, 0.01), gold);
-      prong.position.set(side * 0.016, 0.03, 0);
+      const prong = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.09, 0.013), gold);
+      prong.position.set(side * 0.02, 0.04, 0);
       tool.add(prong);
     }
     // In at the far side of the dent, where the turf was pushed up.
@@ -1936,7 +1937,7 @@ export class SceneView {
       // Down into the turf, a lever back (the handle tips away), then up and gone.
       fix.tool.position.y = this.terrain.height(fix.tool.position.x, fix.tool.position.z) + 0.25 * (1 - into) - 0.03 * into + 0.3 * out * out;
       fix.tool.rotation.x = -0.5 * Math.sin(Math.PI * close);
-      for (const part of fix.tool.children) ((part as THREE.Mesh).material as THREE.MeshStandardMaterial).opacity = 1 - out;
+      for (const part of fix.tool.children) ((part as THREE.Mesh).material as THREE.MeshLambertMaterial).opacity = 1 - out;
       const shrink = 1 - close * close;
       fix.mark.scale.set(fix.scale.x * (0.4 + 0.6 * shrink), fix.scale.y * shrink, 1);
       (fix.mark.material as THREE.MeshLambertMaterial).opacity = shrink;
