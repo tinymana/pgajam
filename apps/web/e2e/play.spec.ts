@@ -748,7 +748,11 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
       await route.fulfill({ json: { ok: true, rows: [{ pin: "4827", from: "JAY", name: "Mana Springs", holes: 3, days_left: 6, of: 2, place: 2, mine_to_par: 0, best_tag: "JAY", best_to_par: -1 }] } });
     } else if (name === "teejam_game_open") {
       const right = body["p_pin"] === "4827";
-      await route.fulfill({ json: right ? { ok: true, pin: "4827", from: "JAY", course: "mana-springs", name: "Mana Springs", spec: { kind: "demo", round: "tee-test" }, holes: 3, days_left: 6, played: true, board: [{ tag: "JAY", photo: null, strokes: 11, to_par: -1 }, { tag: "TMS", photo: null, strokes: 12, to_par: 0 }] } : { ok: false, reason: "no-such-pin" } });
+      // Played for skins at 10 rep a hole: hole 1 carried, JAY took 2 (with the carry), TMS took 3.
+      const skins = { ante: 10, cards: 2, settled: false, holes: [{ hole: 1, tag: null, worth: 20 }, { hole: 2, tag: "JAY", worth: 40 }, { hole: 3, tag: "TMS", worth: 20 }], players: [{ tag: "JAY", photo: null, card: [4, 3, 4], ante: 30, won: 40, net: 10 }, { tag: "TMS", photo: null, card: [4, 5, 3], ante: 30, won: 20, net: -10 }] };
+      await route.fulfill({ json: right ? { ok: true, pin: "4827", from: "JAY", course: "mana-springs", name: "Mana Springs", spec: { kind: "demo", round: "tee-test" }, holes: 3, days_left: 6, played: true, carded: true, skins, board: [{ tag: "JAY", photo: null, strokes: 11, to_par: -1 }, { tag: "TMS", photo: null, strokes: 12, to_par: 0 }] } : { ok: false, reason: "no-such-pin" } });
+    } else if (name === "teejam_wager_board") {
+      await route.fulfill({ json: { ok: true, pot: 600, mine: 0, stakers: 3, leader: { tag: "ZED", best: 61 }, backing: [{ tag: "ZED", amount: 250 }], bets: [], betsOpen: true } });
     } else if (name === "teejam_online") {
       await route.fulfill({ json: { ok: true, rows: [{ tag: "JAY", photo: null, doing: "PLAYING MANA SPRINGS", ago: 20 }] } });
     } else if (name === "teejam_board") {
@@ -819,8 +823,11 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "daily");
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pin" && window.__arcadeGolf!.state().menu?.items.length === 5);
+  // With today's pot and backing a golfer, from the wagers (0013).
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "pin" && window.__arcadeGolf!.state().menu?.items.length === 7);
   expect((await state(page)).menu?.items[0]?.detail).toBe("5 TRIES LEFT TODAY");
+  expect((await state(page)).menu?.items.slice(1, 3).map((item) => item.label)).toEqual(["TODAY'S POT: 600 REP", "BACK A GOLFER"]);
+  expect((await state(page)).menu?.items[1]?.detail).toContain("LEADING: ZED");
   await shot(page, "03q-closest-to-the-pin", 500);
   await page.keyboard.press("Enter");
   await waitPhase(page, ["aim"]);
@@ -881,7 +888,11 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "teeTime");
   const tee = (await state(page)).menu;
   expect(tee?.title).toBe("TEE TIME 4827");
-  expect(tee?.items.map((item) => item.label)).toEqual(["TEE OFF", "SHARE THE CODE", "JAY", "TMS", "BACK"]);
+  // A skins tee time: the holes and who took them, then each golfer's skins and net rep.
+  expect(tee?.subtitle).toContain("SKINS 10 REP A HOLE");
+  expect(tee?.items.map((item) => item.label)).toEqual(["TEE OFF", "SHARE THE CODE", "SKINS SO FAR", "JAY", "TMS", "BACK"]);
+  expect(tee?.items[2]?.detail).toContain("1 CARRY · 2 JAY · 3 TMS");
+  expect(tee?.items[4]).toMatchObject({ chip: "1 SKIN", score: "-10 REP" });
   expect(tee?.items[0]?.detail).toContain("YOUR BEST ROUND COUNTS");
   await shot(page, "03n2-tee-time", 500);
   await page.keyboard.press("Escape");

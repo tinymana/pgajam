@@ -633,6 +633,65 @@ export interface TeeTime {
   /** The signed-in golfer has a round on its board. */
   played: boolean;
   board: TeeTimeRow[];
+  /** Skins (0014): null when the tee time is stroke play. */
+  skins: Skins | null;
+  /** The signed-in golfer has a skins card in. */
+  carded: boolean;
+}
+
+/** A skins tee time's table: who took each hole, and each golfer's ante, winnings and net. */
+export interface Skins {
+  /** Rep a hole. */
+  ante: number;
+  cards: number;
+  settled: boolean;
+  /** Each hole: who took it (null when carried) and what it was worth. */
+  holes: { hole: number; tag: string | null; worth: number }[];
+  players: { tag: string; photo: string | null; card: number[]; ante: number; won: number; net: number }[];
+}
+
+const skinsOf = (value: unknown): Skins | null => {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as Record<string, unknown>;
+  const list = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null) : []);
+  const ante = count(v["ante"]);
+  if (ante <= 0) return null;
+  return {
+    ante,
+    cards: count(v["cards"]),
+    settled: v["settled"] === true,
+    holes: list(v["holes"]).map((h) => ({ hole: count(h["hole"]), tag: typeof h["tag"] === "string" ? h["tag"].slice(0, 12) : null, worth: count(h["worth"]) })),
+    players: list(v["players"]).map((p) => ({
+      tag: String(p["tag"] ?? "???").slice(0, 12),
+      photo: typeof p["photo"] === "string" ? p["photo"] : null,
+      card: Array.isArray(p["card"]) ? p["card"].map((n) => count(n)) : [],
+      ante: count(p["ante"]),
+      won: count(p["won"]),
+      net: Math.round(Number(p["net"])) || 0,
+    })),
+  };
+};
+
+export type SkinsFailure = "session" | "no-such-pin" | "not-skins" | "settled" | "already" | "bad-score" | "no-rep" | "not-yours" | "setup" | "offline";
+const skinsFailure = (body: Record<string, unknown> | null): SkinsFailure => {
+  if (!body) return "offline";
+  if (body[NOT_SET_UP] === true) return "setup";
+  const reason = body["reason"];
+  return reason === "session" || reason === "no-such-pin" || reason === "not-skins" || reason === "settled" || reason === "already" || reason === "bad-score" || reason === "no-rep" || reason === "not-yours" ? reason : "offline";
+};
+
+/** Hands in a skins card: the strokes on each hole of the golfer's first round there (posted to the board first). */
+export async function skinsCard(server: Server, token: string, pin: string, card: number[], fetcher: Fetch = defaultFetch): Promise<{ ok: true; skins: Skins | null } | { ok: false; reason: SkinsFailure }> {
+  const body = await call(server, "teejam_skins_card", { p_token: token, p_pin: pin, p_card: card }, fetcher);
+  if (body && body["ok"] === true) return { ok: true, skins: skinsOf(body["skins"]) };
+  return { ok: false, reason: skinsFailure(body) };
+}
+
+/** The tee time's starter pays its skins out now. */
+export async function skinsClose(server: Server, token: string, pin: string, fetcher: Fetch = defaultFetch): Promise<{ ok: true; skins: Skins | null } | { ok: false; reason: SkinsFailure }> {
+  const body = await call(server, "teejam_skins_close", { p_token: token, p_pin: pin }, fetcher);
+  if (body && body["ok"] === true) return { ok: true, skins: skinsOf(body["skins"]) };
+  return { ok: false, reason: skinsFailure(body) };
 }
 
 /** A tee time as the signed-in golfer's list shows it. */
@@ -667,8 +726,12 @@ const teeFailure = (body: Record<string, unknown> | null): TeeTimeFailure => {
 };
 
 /** Starts a tee time on a course, with a round already played on it or (strokes null) none. */
-export async function createTeeTime(server: Server, token: string, round: { course: string; name: string; spec: CourseSpec; holes: number; strokes: number | null; toPar: number | null }, fetcher: Fetch = defaultFetch): Promise<{ ok: true; pin: string } | { ok: false; reason: TeeTimeFailure }> {
-  const body = await call(server, "teejam_game_create", { p_token: token, p_course: round.course, p_name: round.name.slice(0, 60), p_spec: round.spec, p_holes: round.holes, p_strokes: round.strokes, p_to_par: round.toPar }, fetcher);
+export async function createTeeTime(server: Server, token: string, round: { course: string; name: string; spec: CourseSpec; holes: number; strokes: number | null; toPar: number | null; skins?: number }, fetcher: Fetch = defaultFetch): Promise<{ ok: true; pin: string } | { ok: false; reason: TeeTimeFailure }> {
+  const skins = round.skins ?? 0;
+  const body =
+    skins > 0
+      ? await call(server, "teejam_game_create_skins", { p_token: token, p_course: round.course, p_name: round.name.slice(0, 60), p_spec: round.spec, p_holes: round.holes, p_skins: skins }, fetcher)
+      : await call(server, "teejam_game_create", { p_token: token, p_course: round.course, p_name: round.name.slice(0, 60), p_spec: round.spec, p_holes: round.holes, p_strokes: round.strokes, p_to_par: round.toPar }, fetcher);
   if (body && body["ok"] === true && typeof body["pin"] === "string") return { ok: true, pin: body["pin"] };
   return { ok: false, reason: teeFailure(body) };
 }
@@ -691,6 +754,8 @@ export async function openTeeTime(server: Server, token: string, pin: string, fe
       daysLeft: count(body["days_left"]),
       played: body["played"] === true,
       board: teeRows(body["board"]),
+      skins: skinsOf(body["skins"]),
+      carded: body["carded"] === true,
     },
   };
 }

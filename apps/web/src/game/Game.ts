@@ -1,4 +1,4 @@
-import { SERVER, createTeeTime, myTeeTimes, openTeeTime, scoreTeeTime, type TeeTime, type TeeTimeSummary, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyFinish, dailyStart, driveBoard, driveFinish, puttBoard, puttClaim, puttFinish, puttStart, wagerBack, wagerBoard, wagerStake, type WagerBoard, type WagerGame, type DailyBoard, type DriveBoard, type PuttBoard, online, ping, type OnlineGolfer, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
+import { SERVER, createTeeTime, myTeeTimes, openTeeTime, scoreTeeTime, skinsCard, skinsClose, type Skins, type TeeTime, type TeeTimeSummary, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyFinish, dailyStart, driveBoard, driveFinish, puttBoard, puttClaim, puttFinish, puttStart, wagerBack, wagerBoard, wagerStake, type WagerBoard, type WagerGame, type DailyBoard, type DriveBoard, type PuttBoard, online, ping, type OnlineGolfer, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -66,7 +66,7 @@ export type Phase = "loading" | "title" | "initials" | "pin" | "rival" | "card" 
 
 declare const __BUILD__: string;
 
-export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete" | "daily" | "dailyBoard" | "puttBet" | "puttBetAmount" | "dayStake" | "setupSex" | "setupHand" | "setupBody" | "setupRep" | "teeStart" | "teeLength" | "teeTime";
+export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete" | "daily" | "dailyBoard" | "puttBet" | "puttBetAmount" | "dayStake" | "setupSex" | "setupHand" | "setupBody" | "setupRep" | "teeStart" | "teeLength" | "teeSkins" | "teeTime";
 export interface MenuItem {
   label: string;
   /** On a panel menu: drawn as a small button under the panels instead of a panel (options). */
@@ -113,6 +113,10 @@ export interface MenuState {
   image?: string;
 }
 export type Tone = "good" | "bad" | "fire" | "ice" | "big" | "neutral";
+/** The skins antes a tee time can be played for (rep a hole). */
+const SKINS_ANTES = [10, 25, 50, 100];
+/** Rep for fixing a pitch mark on the green. */
+const PITCH_MARK_REP = 50;
 /** The challenges' names on the wager screens. */
 const WAGER_NAMES: Record<WagerGame, string> = { pin: "CLOSEST TO THE PIN", drive: "LONGEST DRIVE", putt: "LONG PUTT" };
 /** Set once a golfer has been through the first-time setup on this device. */
@@ -375,7 +379,9 @@ export class Game {
   /** The tee time being played: its round goes on its board. */
   private teeActive: TeeTime | null = null;
   /** A tee time being started: its course is being built, then it gets its code. */
-  private teeCreate: { loops: number[] } | null = null;
+  private teeCreate: { loops: number[]; skins: number } | null = null;
+  /** The holes picked for a new tee time, while its game (stroke play or skins) is chosen. */
+  private teeLoops: number[] = [0];
   private teeBiome: BiomeId | undefined = undefined;
   // The weekly closest to the pin.
   private pinBoardNow: PinBoard | null = null;
@@ -1140,20 +1146,41 @@ export class Game {
         index: at,
         items: [{ label: "3 HOLES", detail: "QUICK · ABOUT 5 MINUTES" }, { label: "6 HOLES", detail: "ABOUT 10 MINUTES" }, { label: "9 HOLES", detail: "THE FULL COURSE" }, { label: "BACK" }],
       };
+    } else if (id === "teeSkins") {
+      const holes = this.teeLoops.length * 3;
+      menu = {
+        id,
+        title: "STROKE PLAY OR SKINS?",
+        subtitle: "SKINS: EVERYONE ANTES REP ON EVERY HOLE · THE LOWEST SCORE ALONE TAKES THE HOLE · A TIE CARRIES IT TO THE NEXT",
+        index: at,
+        items: [
+          { label: "STROKE PLAY", detail: "LOWEST ROUND TOPS THE BOARD · NO REP ON IT" },
+          ...SKINS_ANTES.map((ante) => ({ label: `SKINS · ${ante} REP A HOLE`, chip: "SKINS", tone: "gold" as const, detail: `${(ante * holes).toLocaleString()} REP TO PLAY ${holes} HOLES · YOUR FIRST ROUND IS YOUR CARD` })),
+          { label: "BACK" },
+        ],
+      };
     } else if (id === "teeTime") {
       const sign = (n: number): string => (n === 0 ? "E" : n > 0 ? `+${n}` : String(n));
       const tee = this.teeTime;
       const mine = tee?.from === this.initials;
       const leader = tee?.board[0];
+      const skins = tee?.skins ?? null;
       menu = {
         id,
         title: tee ? `TEE TIME ${tee.pin}` : "TEE TIME",
-        subtitle: tee ? `${tee.name.toUpperCase()} · ${tee.holes} HOLES · ${mine ? "SEND THIS CODE TO FRIENDS" : `${tee.from}'S TEE TIME`} · ${tee.daysLeft} ${tee.daysLeft === 1 ? "DAY" : "DAYS"} LEFT` : "",
+        subtitle: tee ? `${tee.name.toUpperCase()} · ${tee.holes} HOLES${skins ? ` · SKINS ${skins.ante} REP A HOLE` : ""} · ${mine ? "SEND THIS CODE TO FRIENDS" : `${tee.from}'S TEE TIME`} · ${tee.daysLeft} ${tee.daysLeft === 1 ? "DAY" : "DAYS"} LEFT` : "",
         index: at,
         items: [
-          { label: "TEE OFF", tone: "gold", detail: tee?.played ? "PLAY AGAIN · YOUR BEST ROUND COUNTS" : leader ? `BEAT ${leader.tag} · ${sign(leader.toPar)}` : "BE FIRST ON THE BOARD" },
+          {
+            label: "TEE OFF",
+            tone: "gold",
+            detail:
+              skins && !skins.settled && !tee?.carded ? `ANTE ${(skins.ante * (tee?.holes ?? 0)).toLocaleString()} REP · THIS ROUND IS YOUR SKINS CARD`
+              : tee?.played ? "PLAY AGAIN · YOUR BEST ROUND COUNTS" : leader ? `BEAT ${leader.tag} · ${sign(leader.toPar)}` : "BE FIRST ON THE BOARD",
+          },
           { label: "SHARE THE CODE", chip: "SEND", tone: "gold", detail: `TEXT ${tee?.pin ?? ""} TO FRIENDS · THEY TAP JOIN A TEE TIME` },
-          ...(tee?.board ?? []).map((row, n) => ({ label: row.tag, who: row.tag, photo: row.photo, chip: String(n + 1), tone: row.tag === this.initials ? ("good" as const) : ("plain" as const), detail: `${row.strokes} STROKES`, score: sign(row.toPar) })),
+          ...(skins ? this.skinsItems(skins, mine) : []),
+          ...(tee?.board ?? []).filter((row) => !skins?.players.some((p) => p.tag === row.tag)).map((row, n) => ({ label: row.tag, who: row.tag, photo: row.photo, chip: String(n + 1), tone: row.tag === this.initials ? ("good" as const) : ("plain" as const), detail: `${row.strokes} STROKES`, score: sign(row.toPar) })),
           { label: "BACK" },
         ],
       };
@@ -1381,7 +1408,14 @@ export class Game {
       case "teeLength":
         if (last) this.menuBack();
         else {
-          this.teeCreate = { loops: i === 0 ? [0] : i === 1 ? [0, 1] : [0, 1, 2] };
+          this.teeLoops = i === 0 ? [0] : i === 1 ? [0, 1] : [0, 1, 2];
+          this.openMenu("teeSkins");
+        }
+        break;
+      case "teeSkins":
+        if (last) this.menuBack();
+        else {
+          this.teeCreate = { loops: this.teeLoops, skins: i === 0 ? 0 : (SKINS_ANTES[i - 1] ?? 0) };
           this.beginGeneration(newSeed(), this.teeBiome);
         }
         break;
@@ -1390,6 +1424,7 @@ export class Game {
         if (last || !tee) this.menuBack();
         else if (i === 0) this.playTeeTime(tee);
         else if (i === 1) this.shareTeeTime(tee);
+        else if (this.menu?.items[i]?.label === "PAY OUT THE SKINS") this.payOutSkins(tee);
         break;
       }
       case "vault": {
@@ -1642,6 +1677,7 @@ export class Game {
     else if (id === "duels" || id === "board") this.openMenu("compete", id === "duels" ? 0 : 1);
     else if (id === "teeStart" || id === "teeTime") this.openDuels();
     else if (id === "teeLength") this.openMenu("teeStart");
+    else if (id === "teeSkins") this.openMenu("teeLength");
   }
 
   /** From the start screen: in to the clubhouse, by way of the initials when they are not known yet. */
@@ -1850,6 +1886,7 @@ export class Game {
     }
     const tee = this.teeActive;
     if (tee) {
+      const card = this.scores.map((score) => Math.max(1, Math.min(15, score ?? 15)));
       const target = this.teeLeader();
       if (target) this.duelResult = strokes < target.strokes ? "won" : strokes > target.strokes ? "lost" : "tied";
       const server = this.server;
@@ -1860,6 +1897,7 @@ export class Game {
           tee.board = result.board;
           tee.played = true;
           this.teeTimes = null;
+          this.handInSkins(tee, card);
           this.say(result.place === 1 ? (result.of > 1 ? `YOU LEAD TEE TIME ${tee.pin}!` : `FIRST ON TEE TIME ${tee.pin}`) : `${ordinal(result.place)} OF ${result.of} AT TEE TIME ${tee.pin}`, result.place === 1 ? "good" : "neutral", false);
           this.publish();
         });
@@ -2213,13 +2251,12 @@ export class Game {
       this.audio.blip();
       return;
     }
-    this.spendRep(amount);
     void wagerBack(server, session.token, this.betGame, tag, amount).then((done) => {
       if (done === true) {
+        this.spendRep(amount);
         this.say(`${amount.toLocaleString()} REP ON ${tag}`, "good", false);
         this.audio.fanfare(1);
       } else {
-        this.spendRep(-amount);
         this.say(done === "closed" ? "BETS ARE CLOSED FOR THIS WEEK" : done === "no-rep" ? "NOT ENOUGH REP ON THE SERVER YET" : done === "not-on-board" ? `${tag} ISN'T ON THE BOARD` : done === "setup" ? "BETS AREN'T ON THE SERVER YET" : "COULDN'T PLACE THE BET", "bad", false);
       }
       this.backToBoard();
@@ -2271,7 +2308,7 @@ export class Game {
     else this.openDaily(this.betGame);
   }
 
-  /** Stakes rep on today's attempt (taken off now; given back if the server says no). */
+  /** Stakes rep on today's attempt (taken off once the server takes it). */
   private placeStake(amount: number): void {
     const server = this.server;
     const session = this.session;
@@ -2280,13 +2317,12 @@ export class Game {
       this.audio.blip();
       return;
     }
-    this.spendRep(amount);
     void wagerStake(server, session.token, game, amount).then((done) => {
       if (typeof done === "object") {
+        this.spendRep(amount);
         this.say(`${amount.toLocaleString()} REP ON TODAY'S ${WAGER_NAMES[game]} · POT ${done.pot.toLocaleString()} REP`, "good", false);
         this.audio.fanfare(1);
       } else {
-        this.spendRep(-amount);
         this.say(done === "no-rep" ? "NOT ENOUGH REP ON THE SERVER YET" : done === "setup" ? "DAILY POTS AREN'T ON THE SERVER YET" : "COULDN'T STAKE THAT", "bad", false);
       }
       this.backToBoard();
@@ -2658,7 +2694,7 @@ export class Game {
   }
 
   /** The course for a new tee time is built: it gets its code, and its screen opens. */
-  private startTeeTime(course: GeneratedCourse, loops: number[]): void {
+  private startTeeTime(course: GeneratedCourse, loops: number[], skins = 0): void {
     const server = this.server;
     const session = this.session;
     if (!server || !session) return this.openMenu("course");
@@ -2666,14 +2702,14 @@ export class Game {
     const key = `g${GENERATOR_VERSION}:${course.biome}:${course.seed}:${loops.join("")}`.slice(0, 80);
     const holes = loops.length * 3;
     this.say("GETTING YOUR CODE", "neutral", false);
-    void createTeeTime(server, session.token, { course: key, name: course.name, spec, holes, strokes: null, toPar: null }).then((result) => {
+    void createTeeTime(server, session.token, { course: key, name: course.name, spec, holes, strokes: null, toPar: null, skins }).then((result) => {
       if (!result.ok) {
-        this.say(result.reason === "setup" ? "THE SERVER NEEDS ITS UPDATE (0010)" : result.reason === "too-many" ? "THAT'S A LOT OF TEE TIMES · TRY LATER" : "CAN'T REACH THE SERVER · TRY AGAIN", "bad", false);
+        this.say(result.reason === "setup" ? (skins > 0 ? "SKINS NEED THE SERVER'S UPDATE (0014)" : "THE SERVER NEEDS ITS UPDATE (0010)") : result.reason === "too-many" ? "THAT'S A LOT OF TEE TIMES · TRY LATER" : "CAN'T REACH THE SERVER · TRY AGAIN", "bad", false);
         this.openMenu("course");
         this.publish();
         return;
       }
-      this.teeTime = { pin: result.pin, from: this.initials, course: key, name: course.name, spec, holes, daysLeft: 7, played: false, board: [] };
+      this.teeTime = { pin: result.pin, from: this.initials, course: key, name: course.name, spec, holes, daysLeft: 7, played: false, board: [], skins: skins > 0 ? { ante: skins, cards: 0, settled: false, holes: [], players: [] } : null, carded: false };
       this.teeTimes = null;
       this.openMenu("teeTime");
       this.publish();
@@ -2683,6 +2719,8 @@ export class Game {
   /** Plays a tee time: its course, its holes, its wind and luck. */
   private playTeeTime(tee: TeeTime): void {
     const spec = tee.spec;
+    const ante = tee.skins && !tee.skins.settled && !tee.carded ? tee.skins.ante * tee.holes : 0;
+    if (ante > this.rep) this.say(`SKINS ANTE IS ${ante.toLocaleString()} REP · THIS ROUND PLAYS FOR THE BOARD ONLY`, "bad", false);
     this.teeActive = tee;
     if (spec.kind === "demo") return this.startDemoRound(null, tee);
     if (spec.version !== GENERATOR_VERSION) return this.say("THAT COURSE IS FROM AN OLDER VERSION OF THE GAME", "bad", false);
@@ -2690,6 +2728,67 @@ export class Game {
       return this.startRound(spec.loops.flatMap((loop) => [0, 1, 2].map((hole) => ({ loop, hole }))), null, tee);
     }
     this.beginGeneration(spec.seed, spec.biome as BiomeId);
+  }
+
+  /** A skins tee time's rows: each golfer's skins and net rep, the holes, and (for its starter) paying out. */
+  private skinsItems(skins: Skins, mine: boolean): MenuItem[] {
+    const signed = (n: number): string => (n > 0 ? `+${n.toLocaleString()}` : n.toLocaleString());
+    const taken = (tag: string): number => skins.holes.filter((h) => h.tag === tag).length;
+    const holes = skins.holes.map((h) => `${h.hole} ${h.tag ?? "CARRY"}`).join(" · ");
+    return [
+      ...(skins.cards > 0
+        ? [{ label: skins.settled ? "SKINS PAID" : "SKINS SO FAR", chip: "SKINS", tone: "gold" as const, detail: `${holes}${skins.settled ? "" : " · CHANGES AS MORE CARDS COME IN"}` }]
+        : [{ label: "SKINS", chip: "SKINS", tone: "gold" as const, detail: `NO CARDS IN YET · ${skins.ante} REP A HOLE · TIES CARRY OVER` }]),
+      ...skins.players.map((p) => ({
+        label: p.tag,
+        who: p.tag,
+        photo: p.photo,
+        chip: `${taken(p.tag)} SKIN${taken(p.tag) === 1 ? "" : "S"}`,
+        tone: p.tag === this.initials ? ("good" as const) : ("plain" as const),
+        detail: `${p.card.reduce((a, b) => a + b, 0)} STROKES · WON ${p.won.toLocaleString()} OF ${p.ante.toLocaleString()} IN`,
+        score: `${signed(p.net)} REP`,
+      })),
+      ...(mine && !skins.settled && skins.cards >= 2 ? [{ label: "PAY OUT THE SKINS", tone: "gold" as const, detail: "SETTLE NOW · OTHERWISE THEY PAY WHEN THE TEE TIME RUNS OUT" }] : []),
+    ];
+  }
+
+  /** A finished round on a skins tee time: the golfer's first one there is their card, and the ante goes in. */
+  private handInSkins(tee: TeeTime, card: number[]): void {
+    const server = this.server;
+    const session = this.session;
+    const skins = tee.skins;
+    if (!server || !session || !skins || skins.settled || tee.carded || card.length !== tee.holes) return;
+    const ante = skins.ante * tee.holes;
+    if (this.rep < ante) return;
+    void skinsCard(server, session.token, tee.pin, card).then((result) => {
+      if (!result.ok) {
+        if (result.reason === "no-rep") this.say(`NOT ENOUGH REP FOR THE ${ante.toLocaleString()} SKINS ANTE`, "bad", false);
+        else if (result.reason === "settled") this.say("THESE SKINS ARE ALREADY PAID OUT", "neutral", false);
+        return;
+      }
+      this.spendRep(ante);
+      tee.carded = true;
+      tee.skins = result.skins;
+      const me = result.skins?.players.find((p) => p.tag === this.initials);
+      const taken = result.skins?.holes.filter((h) => h.tag === this.initials).length ?? 0;
+      this.say(me ? `SKINS CARD IN · ${taken} SKIN${taken === 1 ? "" : "S"} SO FAR · ${me.net >= 0 ? "+" : ""}${me.net.toLocaleString()} REP` : "SKINS CARD IN", taken > 0 ? "good" : "neutral", false);
+      this.publish();
+    });
+  }
+
+  /** The starter settles a skins tee time now. */
+  private payOutSkins(tee: TeeTime): void {
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session) return;
+    void skinsClose(server, session.token, tee.pin).then((result) => {
+      if (!result.ok) return this.say(result.reason === "setup" ? "SKINS NEED THE SERVER'S UPDATE (0014)" : "COULDN'T PAY OUT THE SKINS", "bad", false);
+      tee.skins = result.skins;
+      this.say("SKINS PAID · WINNINGS ARRIVE AT EACH GOLFER'S NEXT SIGN-IN", "good", false);
+      this.claimPutt();
+      if (this.menu?.id === "teeTime") this.openMenu("teeTime", this.menu.index);
+      this.publish();
+    });
   }
 
   /** Hands the code over: the phone's share sheet where there is one, otherwise the clipboard. */
@@ -2896,7 +2995,7 @@ export class Game {
     const create = this.teeCreate;
     if (create) {
       this.teeCreate = null;
-      return this.startTeeTime(course, create.loops);
+      return this.startTeeTime(course, create.loops, create.skins);
     }
     // A tee time's course: straight to its holes.
     const tee = this.teeActive;
@@ -2996,6 +3095,7 @@ export class Game {
       : MARK_LINES[lifetime % MARK_LINES.length]!;
     this.say(line, "good", false);
     this.audio.select();
+    this.award(PITCH_MARK_REP, "PITCH MARK FIXED");
     this.dirty = true;
   }
 

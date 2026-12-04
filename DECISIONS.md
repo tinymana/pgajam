@@ -571,3 +571,23 @@ Across 31 generated courses every first loop still gets its clubhouse, hut and s
 - **Rep leaves the client when staked or bet** (as with Long Putt); if the server refuses, it is given back straight away.
 - **Server:** migration `0013_daily_pots.sql` (`teejam_wager_stake`, `teejam_wager_back`, `teejam_wager_board`; settlement runs inside the claim). Without it the rows don't show and nothing else changes.
 - **Not changed:** scoring, the challenges' own rules, the Long Putt weekly pot.
+
+## D-73 — Skins mode for tee times (4 Dec 2026)
+
+**Asked for by:** creative director ("same on multiplayer holes have side bet skins or a skins mode"). He picked "Skins mode".
+
+- **Set when starting a tee time:** stroke play (unchanged) or skins at 10/25/50/100 rep a hole. It can't be changed afterwards.
+- **The card:** tee times are played in each golfer's own time, so the skins card is each golfer's **first** round there. Later rounds still count for the stroke board (best round), but not for skins, so nobody can replay a hole's skin away. The card must add up to at least the round on the board.
+- **The ante** (ante × holes) comes off when the card is accepted. The server checks the golfer holds it. If they can't cover it, the round plays for the board only, and they're told at the tee.
+- **Each hole** is worth ante × the number of cards. The lowest score alone wins it; ties carry over. Whatever is carried past the last hole is split among those tied for lowest on it (the odd rep to the first card in). So everything anted is paid back out: the house takes nothing and adds nothing.
+- **The table is live and provisional.** A later card can change who holds a hole until it's paid out.
+- **Paid out** when the tee time expires (7 days), or when its starter settles it (once two cards are in). Payouts go through `teejam_putt_payouts` and are collected at sign-in. After settling, no more cards are taken.
+- **Server:** migration `0014_skins.sql`. It adds `skins` and `skins_settled` to games, `card` and `card_at` to scores, and the functions `teejam_game_create_skins`, `teejam_skins_card`, `teejam_skins_close` and `teejam_skins_table`/`_settle`. It also extends `teejam_game_open` and the claim.
+
+## D-74 — Pitch marks pay 50 rep (4 Dec 2026)
+
+**Asked for by:** creative director ("when you fix your divots you earn tiny rep amount +50").
+
+- **+50 rep for each pitch mark fixed**, through the normal award (so not in the challenges). There is at most one mark per shot landing on the green, so it can't be farmed beyond a few a hole, and it sits well inside the server's rep-growth cap (0006, D-44).
+- **Rep for stakes and bets** is now taken when the server accepts it, not before. A refund after a sync would have been clipped by the server's "spendable rep can't grow faster than earned rep" rule.
+

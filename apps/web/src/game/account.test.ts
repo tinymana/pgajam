@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, dailyStart, dailyFinish, dailyBoard, driveBoard, driveFinish, puttBet, puttBoard, puttClaim, puttFinish, puttStart, wagerBack, wagerBoard, wagerStake, online, ping, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, dailyStart, dailyFinish, dailyBoard, driveBoard, driveFinish, puttBet, puttBoard, puttClaim, puttFinish, puttStart, wagerBack, wagerBoard, wagerStake, createTeeTime, openTeeTime, skinsCard, skinsClose, online, ping, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
 
 const SERVER = { url: "https://example.test", key: "public-key" };
 const answer = (body: unknown, ok = true) => {
@@ -245,6 +245,30 @@ describe("daily pots and weekly bets on every challenge", () => {
     expect(board).toEqual({ pot: 500, mine: 300, stakers: 2, leader: { tag: "AAA", best: 301 }, backing: [{ tag: "AAA", amount: 100 }], bets: [{ tag: "AAA", amount: 100 }], betsOpen: true });
     const missing = async () => ({ ok: false, status: 404, json: async () => ({}) });
     expect(await wagerBoard(SERVER, "t-1", "pin", missing)).toBe("setup");
+  });
+});
+
+describe("skins tee times", () => {
+  it("starts a skins tee time, reads its table and hands in a card", async () => {
+    const made = answer({ ok: true, pin: "0427" });
+    const spec = { kind: "demo" as const, round: "r" };
+    expect(await createTeeTime(SERVER, "t-1", { course: "c", name: "Test", spec, holes: 3, strokes: null, toPar: null, skins: 25 }, made.fetcher)).toEqual({ ok: true, pin: "0427" });
+    expect(made.calls[0]!.url).toContain("teejam_game_create_skins");
+    expect(made.calls[0]!.body).toEqual({ p_token: "t-1", p_course: "c", p_name: "Test", p_spec: spec, p_holes: 3, p_skins: 25 });
+    const plain = answer({ ok: true, pin: "0428" });
+    await createTeeTime(SERVER, "t-1", { course: "c", name: "Test", spec, holes: 3, strokes: null, toPar: null }, plain.fetcher);
+    expect(plain.calls[0]!.url).toMatch(/teejam_game_create$/);
+    const table = { ante: 10, cards: 2, settled: false, holes: [{ hole: 1, tag: null, worth: 20 }, { hole: 2, tag: "AAA", worth: 40 }], players: [{ tag: "AAA", photo: null, card: [4, 3], ante: 20, won: 40, net: 20 }] };
+    const opened = await openTeeTime(SERVER, "t-1", "0427", answer({ ok: true, pin: "0427", from: "AAA", course: "c", name: "Test", spec, holes: 2, days_left: 7, played: true, carded: true, skins: table, board: [] }).fetcher);
+    expect(opened.ok && opened.tee.skins).toEqual(table);
+    expect(opened.ok && opened.tee.carded).toBe(true);
+    const stroke = await openTeeTime(SERVER, "t-1", "0428", answer({ ok: true, pin: "0428", from: "AAA", course: "c", name: "Test", spec, holes: 2, days_left: 7, played: false, board: [] }).fetcher);
+    expect(stroke.ok && stroke.tee.skins).toBeNull();
+    const carded = answer({ ok: true, skins: table });
+    expect(await skinsCard(SERVER, "t-1", "0427", [4, 3], carded.fetcher)).toEqual({ ok: true, skins: table });
+    expect(carded.calls[0]!.body).toEqual({ p_token: "t-1", p_pin: "0427", p_card: [4, 3] });
+    expect(await skinsCard(SERVER, "t-1", "0427", [4, 3], answer({ ok: false, reason: "already" }).fetcher)).toEqual({ ok: false, reason: "already" });
+    expect(await skinsClose(SERVER, "t-1", "0427", answer({ ok: false, reason: "not-yours" }).fetcher)).toEqual({ ok: false, reason: "not-yours" });
   });
 });
 

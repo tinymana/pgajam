@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Skins mode for tee times.** Starting a tee time now asks: stroke play, or skins at 10, 25, 50 or 100 rep a hole.
+  - **How it plays:** each golfer's first round there is their skins card, and they ante the rep for every hole. Each hole is worth the ante times the number of golfers in. The lowest score on a hole, alone, takes it; a tie carries it on to the next hole. Anything still carried after the last hole is split among those tied on it.
+  - **The table:** the tee time's screen shows who took each hole and every golfer's skins and net rep, live as cards come in.
+  - **Paying out:** skins pay when the tee time runs out after a week, or sooner if its starter taps PAY OUT THE SKINS. Winnings arrive at each golfer's next sign-in.
+- **Fixing a pitch mark earns 50 rep.** (Not in the daily challenges.)
+- **Rep for a bet or stake now comes off once the server takes it**, so a refused bet never costs anything.
 - **Daily pots and weekly bets on every challenge.** Closest to the Pin, Longest Drive and Long Putt each get two rep games, from their board:
   - **Today's pot:** stake rep on today's attempt (50 to 1,000). At the end of the day, whoever staked and has the best try of the day takes the whole pot. If nobody who staked made the board, the stakes are given back.
   - **Back a golfer:** bet on who wins the week, the same as Long Putt's side bets. Backers of the winner get their stake back plus a share of the losing bets.
