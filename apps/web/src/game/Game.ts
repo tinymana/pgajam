@@ -1,4 +1,4 @@
-import { SERVER, createTeeTime, myTeeTimes, openTeeTime, scoreTeeTime, type TeeTime, type TeeTimeSummary, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyFinish, dailyStart, driveBoard, driveFinish, puttBet, puttBoard, puttClaim, puttFinish, puttStart, type DailyBoard, type DriveBoard, type PuttBoard, online, ping, type OnlineGolfer, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
+import { SERVER, createTeeTime, myTeeTimes, openTeeTime, scoreTeeTime, type TeeTime, type TeeTimeSummary, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyFinish, dailyStart, driveBoard, driveFinish, puttBoard, puttClaim, puttFinish, puttStart, wagerBack, wagerBoard, wagerStake, type WagerBoard, type WagerGame, type DailyBoard, type DriveBoard, type PuttBoard, online, ping, type OnlineGolfer, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -66,7 +66,7 @@ export type Phase = "loading" | "title" | "initials" | "pin" | "rival" | "card" 
 
 declare const __BUILD__: string;
 
-export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete" | "daily" | "dailyBoard" | "puttBet" | "puttBetAmount" | "setupSex" | "setupHand" | "setupBody" | "setupRep" | "teeStart" | "teeLength" | "teeTime";
+export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete" | "daily" | "dailyBoard" | "puttBet" | "puttBetAmount" | "dayStake" | "setupSex" | "setupHand" | "setupBody" | "setupRep" | "teeStart" | "teeLength" | "teeTime";
 export interface MenuItem {
   label: string;
   /** On a panel menu: drawn as a small button under the panels instead of a panel (options). */
@@ -113,6 +113,8 @@ export interface MenuState {
   image?: string;
 }
 export type Tone = "good" | "bad" | "fire" | "ice" | "big" | "neutral";
+/** The challenges' names on the wager screens. */
+const WAGER_NAMES: Record<WagerGame, string> = { pin: "CLOSEST TO THE PIN", drive: "LONGEST DRIVE", putt: "LONG PUTT" };
 /** Set once a golfer has been through the first-time setup on this device. */
 const SETUP_KEY = "teejam:setup";
 /** The golfers' portraits, for the first-time setup's pick. */
@@ -435,6 +437,10 @@ export class Game {
   /** A brand-new golfer's first-time setup is under way (D-71): sex, hand, golfer, skill points, then how rep works. */
   private setupActive = false;
   private setupSex: "him" | "her" = "him";
+  /** Each challenge's wagers: today's pot and this week's backing (0013). */
+  private wagers: Partial<Record<WagerGame, WagerBoard>> = {};
+  /** The challenge a bet or stake is being placed on. */
+  private betGame: WagerGame = "putt";
   /** Long Putt: the golfer being backed, while the stake is chosen. */
   private betOn: string | null = null;
   /** This try's wind on the range: the week's, and how hard it gusts for this drive. */
@@ -882,7 +888,6 @@ export class Game {
     } else if (id === "dailyBoard" && this.dailyKind === "putt") {
       const held = this.puttBoardNow;
       const left = held?.left ?? 0;
-      const canBet = !!this.session && !!held?.betsOpen && (held?.rows.length ?? 0) > 0;
       menu = {
         id,
         title: "LONG PUTT · HORSE",
@@ -890,9 +895,8 @@ export class Game {
         index: at,
         items: [
           { label: "TAKE A PUTT", tone: "gold", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.dailyNotSetUp ? "NOT ON THE SERVER YET · PRACTICE" : this.dailyOffline ? "CAN'T REACH THE SERVER · PRACTICE" : !held ? "LOADING" : left <= 0 ? "NO TRIES LEFT TODAY · PRACTICE" : this.rep < PUTT_ENTRY ? `NEEDS ${PUTT_ENTRY} REP TO ENTER · PRACTICE` : `${PUTT_ENTRY} REP INTO THE POT · ${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` },
-          ...(canBet ? [{ label: "BACK A GOLFER", detail: "BET REP ON WHO WINS · BACKERS OF THE WINNER SPLIT THE LOSING BETS" }] : []),
+          ...this.wagerItems("putt", (held?.rows.length ?? 0) > 0),
           ...(held?.rows ?? []).map((row, n) => ({ label: `${n + 1}. ${row.tag}${row.tag === this.session?.tag ? " ◀" : ""}`, detail: `${puttShown(row.score)}${row.backing > 0 ? ` · ${row.backing.toLocaleString()} REP RIDING` : ""}`, who: row.tag, photo: row.photo, chip: String(n + 1), tone: n === 0 && row.score > 0 ? ("gold" as const) : ("plain" as const), score: puttShown(row.score) })),
-          ...(held?.mine ?? []).map((bet) => ({ label: `YOUR BET: ${bet.tag}`, detail: `${bet.amount.toLocaleString()} REP`, chip: "BET", tone: "good" as const, score: `${bet.amount.toLocaleString()} REP` })),
           ...(held?.last ? [{ label: held.last.rolled ? "LAST WEEK: NOBODY HOLED ONE" : `LAST WEEK: ${held.last.tag}`, detail: held.last.rolled ? `${held.last.pot.toLocaleString()} REP ROLLED OVER` : `${puttShown(held.last.score)} · WON ${held.last.pot.toLocaleString()} REP`, chip: "LAST WEEK", tone: "good" as const, score: held.last.rolled ? "ROLLED" : `${held.last.pot.toLocaleString()} REP` }] : []),
           { label: "BACK" },
         ],
@@ -931,19 +935,34 @@ export class Game {
         items: [
           { label: "EARN REP ON THE COURSE", detail: "PAR 10 · BIRDIE 50 · EAGLE 150 · PERFECT SWINGS AND BIG DRIVES · A HOLE IN ONE PAYS 5,000" },
           { label: "WIN REP IN THE CHALLENGES", detail: "THE WEEK'S TOP THREE IN CLOSEST TO THE PIN AND LONGEST DRIVE WIN 1,000 / 500 / 250 · LONG PUTT'S WINNER TAKES THE WHOLE POT" },
-          { label: "BET REP", detail: "PUT 100 IN THE LONG PUTT POT AND HOLE THE LONGEST PUTT · BACK ANY GOLFER ON THE BOARD: IF THEY WIN, YOU SHARE THE LOSING BETS" },
+          { label: "BET REP", detail: "STAKE REP IN ANY CHALLENGE'S DAILY POT: BEST TRY OF THE DAY TAKES IT · BACK A GOLFER FOR THE WEEK: IF THEY WIN, YOU SHARE THE LOSING BETS" },
           { label: "SPEND REP", detail: "GEAR IN THE PRO SHOP · SKILL LEVELS: MAXING YOUR GOLFER TAKES A LOT OF REP, SO PLAY OFTEN" },
           { label: "LET'S PLAY", tone: "gold" },
         ],
       };
     } else if (id === "puttBet") {
-      const rows = (this.puttBoardNow?.rows ?? []).filter((row) => row.tag !== "???");
+      const game = this.betGame;
+      const rows =
+        game === "pin" ? (this.pinBoardNow?.rows ?? []).map((row) => ({ tag: row.tag, photo: row.photo, shown: feetInches(row.cm) }))
+        : game === "drive" ? (this.dailyBoards.drive?.rows ?? []).map((row) => ({ tag: row.tag, photo: row.photo, shown: row.score >= DRIVE_ACE ? "ACE" : `${row.score} YDS` }))
+        : (this.puttBoardNow?.rows ?? []).map((row) => ({ tag: row.tag, photo: row.photo, shown: puttShown(row.score) }));
+      const riding = (tag: string): number => this.wagers[game]?.backing.find((b) => b.tag === tag)?.amount ?? 0;
       menu = {
         id,
-        title: "BACK A GOLFER",
+        title: `BACK A GOLFER · ${WAGER_NAMES[game]}`,
         subtitle: "IF THEY WIN THE WEEK, YOU GET YOUR STAKE BACK AND A SHARE OF EVERY LOSING BET · BETS CLOSE A DAY BEFORE THE WEEK ENDS",
         index: at,
-        items: [...rows.map((row) => ({ label: row.tag, detail: `${puttShown(row.score)}${row.backing > 0 ? ` · ${row.backing.toLocaleString()} REP ON THEM` : ""}`, who: row.tag, photo: row.photo })), { label: "BACK" }],
+        items: [...rows.map((row) => ({ label: row.tag, detail: `${row.shown}${riding(row.tag) > 0 ? ` · ${riding(row.tag).toLocaleString()} REP ON THEM` : ""}`, who: row.tag, photo: row.photo })), { label: "BACK" }],
+      };
+    } else if (id === "dayStake") {
+      const stakes = [50, 100, 250, 500, 1000].filter((n) => n <= this.rep);
+      const w = this.wagers[this.betGame];
+      menu = {
+        id,
+        title: `TODAY'S POT · ${WAGER_NAMES[this.betGame]}`,
+        subtitle: `STAKE REP ON TODAY'S ATTEMPT · THE BEST OF THE DAY AMONG EVERYONE WHO STAKED TAKES THE POT${w ? ` · POT ${w.pot.toLocaleString()} REP` : ""} · YOU HAVE ${this.rep.toLocaleString()}`,
+        index: at,
+        items: [...stakes.map((n) => ({ label: `STAKE ${n.toLocaleString()} REP`, tone: "gold" as const })), ...(stakes.length ? [] : [{ label: "NOT ENOUGH REP", detail: "EARN REP ON THE COURSE" }]), { label: "BACK" }],
       };
     } else if (id === "puttBetAmount") {
       const stakes = [100, 250, 500, 1000, 2500].filter((n) => n <= this.rep);
@@ -969,6 +988,7 @@ export class Game {
         index: at,
         items: [
           { label: "TAKE THE SHOT", tone: "gold", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.dailyNotSetUp ? "NOT ON THE SERVER YET · PRACTICE" : this.dailyOffline ? "CAN'T REACH THE SERVER · PRACTICE" : !held ? "LOADING" : left > 0 ? `${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "NO TRIES LEFT TODAY · PRACTICE" },
+          ...this.wagerItems("drive", (held?.rows.length ?? 0) > 0),
           ...(record ? [{ label: `WORLD RECORD: ${record.tag}`, detail: `${shown(record.score)} · ${range.name}`, who: record.tag, chip: "WR", tone: "gold" as const, score: shown(record.score) }] : []),
           ...(held?.rows ?? []).map((row, n) => ({ label: `${n + 1}. ${row.tag}${row.tag === this.session?.tag ? " ◀" : ""}`, detail: shown(row.score), who: row.tag, photo: row.photo, chip: String(n + 1), tone: n === 0 ? ("gold" as const) : ("plain" as const), score: shown(row.score) })),
           ...(held?.last ?? []).map((row) => ({ label: `LAST WEEK: ${row.tag}`, detail: `PLACE ${row.place} · WON ${row.rep.toLocaleString()} REP`, who: row.tag, chip: "LAST WEEK", tone: "good" as const, score: `${row.rep.toLocaleString()} REP` })),
@@ -997,6 +1017,7 @@ export class Game {
         index: at,
         items: [
           { label: "TAKE THE SHOT", tone: "gold", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.pinOfflineNow ? "CAN'T REACH THE SERVER · PRACTICE" : held === null ? "LOADING" : left > 0 ? `${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "NO TRIES LEFT TODAY · PRACTICE" },
+          ...this.wagerItems("pin", (held?.rows.length ?? 0) > 0),
           ...(held?.rows ?? []).map((row, n) => ({ label: `${n + 1}. ${row.tag}${row.tag === this.session?.tag ? " ◀" : ""}`, detail: feetInches(row.cm), who: row.tag, photo: row.photo, chip: String(n + 1), tone: n === 0 ? ("gold" as const) : ("plain" as const), score: feetInches(row.cm) })),
           ...(held?.last ? [{ label: `LAST WEEK: ${held.last.tag}`, detail: `${feetInches(held.last.cm)} · FIRST PLACE`, who: held.last.tag, chip: "LAST WEEK", tone: "good" as const, score: feetInches(held.last.cm) }] : []),
           { label: "BACK" },
@@ -1268,7 +1289,7 @@ export class Game {
       case "dailyBoard":
         if (last) this.menuBack();
         else if (i === 0) this.takeDaily();
-        else if (i === 1 && this.dailyKind === "putt" && this.menu?.items[1]?.label === "BACK A GOLFER") this.openMenu("puttBet");
+        else this.wagerPick(this.dailyKind, this.menu?.items[i]?.label ?? "");
         break;
       case "setupSex":
         this.setupSex = i === 0 ? "him" : "her";
@@ -1307,6 +1328,10 @@ export class Game {
           this.openMenu("puttBetAmount");
         }
         break;
+      case "dayStake":
+        if (last) this.menuBack();
+        else this.placeStake(Number((this.menu?.items[i]?.label ?? "").replace(/[^0-9]/g, "")));
+        break;
       case "puttBetAmount":
         if (last) this.menuBack();
         else this.placeBet(Number((this.menu?.items[i]?.label ?? "").replace(/[^0-9]/g, "")));
@@ -1318,6 +1343,7 @@ export class Game {
       case "pin":
         if (last) this.menuBack();
         else if (i === 0) this.takePinShot();
+        else this.wagerPick("pin", this.menu?.items[i]?.label ?? "");
         break;
       case "board":
         if (last) this.menuBack();
@@ -1605,7 +1631,7 @@ export class Game {
     else if (id === "pin") this.openMenu("daily", 0);
     else if (id === "daily") this.openMenu("lobby", 4);
     else if (id === "dailyBoard") this.openMenu("daily", { putt: 1, drive: 2 }[this.dailyKind]);
-    else if (id === "puttBet") this.openMenu("dailyBoard", 1);
+    else if (id === "puttBet" || id === "dayStake") this.backToBoard();
     else if (id === "setupHand") this.openMenu("setupSex", this.setupSex === "him" ? 0 : 1);
     else if (id === "setupBody") this.openMenu("setupHand", this.leftHanded ? 1 : 0);
     else if (id === "setupSex" || id === "setupRep") return;
@@ -1981,6 +2007,7 @@ export class Game {
   private openPin(at = 0): void {
     this.pinActive = false;
     this.openMenu("pin", at);
+    this.fetchWagers("pin");
     const server = this.server;
     if (!server) return;
     const session = this.session;
@@ -2187,15 +2214,82 @@ export class Game {
       return;
     }
     this.spendRep(amount);
-    void puttBet(server, session.token, tag, amount).then((done) => {
+    void wagerBack(server, session.token, this.betGame, tag, amount).then((done) => {
       if (done === true) {
         this.say(`${amount.toLocaleString()} REP ON ${tag}`, "good", false);
         this.audio.fanfare(1);
       } else {
         this.spendRep(-amount);
-        this.say(done === "closed" ? "BETS ARE CLOSED FOR THIS WEEK" : done === "no-rep" ? "NOT ENOUGH REP ON THE SERVER YET" : done === "not-on-board" ? `${tag} ISN'T ON THE BOARD` : "COULDN'T PLACE THE BET", "bad", false);
+        this.say(done === "closed" ? "BETS ARE CLOSED FOR THIS WEEK" : done === "no-rep" ? "NOT ENOUGH REP ON THE SERVER YET" : done === "not-on-board" ? `${tag} ISN'T ON THE BOARD` : done === "setup" ? "BETS AREN'T ON THE SERVER YET" : "COULDN'T PLACE THE BET", "bad", false);
       }
-      this.openDaily("putt");
+      this.backToBoard();
+    });
+  }
+
+  /** The rows a challenge's board gets for its wagers: today's pot, backing a golfer, and the golfer's own bets. Signed in only. */
+  private wagerItems(game: WagerGame, anyone: boolean): MenuItem[] {
+    if (!this.session || !this.server) return [];
+    const w = this.wagers[game];
+    if (!w) return [];
+    const best = (n: number): string => (game === "pin" ? feetInches(n) : game === "drive" ? (n >= DRIVE_ACE ? "ACE" : `${n} YDS`) : puttShown(n));
+    return [
+      {
+        label: `TODAY'S POT: ${w.pot.toLocaleString()} REP`,
+        chip: "POT",
+        tone: "gold",
+        detail: w.pot > 0 ? `${w.stakers} IN${w.leader ? ` · LEADING: ${w.leader.tag} ${best(w.leader.best)}` : ""}${w.mine > 0 ? ` · YOU'RE IN FOR ${w.mine.toLocaleString()}` : ""}` : "STAKE REP ON TODAY'S ATTEMPT · BEST OF THE DAY TAKES THE POT",
+      },
+      ...(w.betsOpen && anyone ? [{ label: "BACK A GOLFER", chip: "BET", detail: "BET ON THIS WEEK'S WINNER · BACKERS OF THE WINNER SPLIT THE LOSING BETS" }] : []),
+      ...w.bets.map((bet) => ({ label: `YOUR BET: ${bet.tag}`, detail: `${bet.amount.toLocaleString()} REP`, chip: "BET", tone: "good" as const, score: `${bet.amount.toLocaleString()} REP` })),
+    ];
+  }
+
+  /** A wager row picked on a challenge's board. */
+  private wagerPick(game: WagerGame, label: string): void {
+    this.betGame = game;
+    if (label.startsWith("TODAY'S POT")) this.openMenu("dayStake");
+    else if (label === "BACK A GOLFER") this.openMenu("puttBet");
+  }
+
+  /** Reads a challenge's wagers, and redraws its board when they arrive. */
+  private fetchWagers(game: WagerGame): void {
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session) return;
+    void wagerBoard(server, session.token, game).then((held) => {
+      if (!held || held === "setup") return;
+      this.wagers[game] = held;
+      const board = game === "pin" ? "pin" : "dailyBoard";
+      if (this.menu?.id === board && (game === "pin" || this.dailyKind === game)) this.openMenu(board, this.menu.index);
+      this.publish();
+    });
+  }
+
+  /** Back to the board of the challenge being bet on. */
+  private backToBoard(): void {
+    if (this.betGame === "pin") this.openPin();
+    else this.openDaily(this.betGame);
+  }
+
+  /** Stakes rep on today's attempt (taken off now; given back if the server says no). */
+  private placeStake(amount: number): void {
+    const server = this.server;
+    const session = this.session;
+    const game = this.betGame;
+    if (!server || !session || !(amount > 0) || this.rep < amount) {
+      this.audio.blip();
+      return;
+    }
+    this.spendRep(amount);
+    void wagerStake(server, session.token, game, amount).then((done) => {
+      if (typeof done === "object") {
+        this.say(`${amount.toLocaleString()} REP ON TODAY'S ${WAGER_NAMES[game]} · POT ${done.pot.toLocaleString()} REP`, "good", false);
+        this.audio.fanfare(1);
+      } else {
+        this.spendRep(-amount);
+        this.say(done === "no-rep" ? "NOT ENOUGH REP ON THE SERVER YET" : done === "setup" ? "DAILY POTS AREN'T ON THE SERVER YET" : "COULDN'T STAKE THAT", "bad", false);
+      }
+      this.backToBoard();
     });
   }
 
@@ -2219,6 +2313,7 @@ export class Game {
     this.challenge = null;
     this.dailyKind = kind;
     this.openMenu("dailyBoard", at);
+    this.fetchWagers(kind);
     const server = this.server;
     if (!server) return;
     const session = this.session;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, dailyStart, dailyFinish, dailyBoard, driveBoard, driveFinish, puttBet, puttBoard, puttClaim, puttFinish, puttStart, online, ping, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, dailyStart, dailyFinish, dailyBoard, driveBoard, driveFinish, puttBet, puttBoard, puttClaim, puttFinish, puttStart, wagerBack, wagerBoard, wagerStake, online, ping, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
 
 const SERVER = { url: "https://example.test", key: "public-key" };
 const answer = (body: unknown, ok = true) => {
@@ -229,6 +229,22 @@ describe("long putt: HORSE with a pot and bets", () => {
     const missing = async () => ({ ok: false, status: 404, json: async () => ({}) });
     expect(await puttBoard(SERVER, "t-1", missing)).toBe("setup");
     expect(await puttStart(SERVER, "t-1", missing)).toBe("setup");
+  });
+});
+
+describe("daily pots and weekly bets on every challenge", () => {
+  it("stakes, backs and reads a challenge's wagers", async () => {
+    const staked = answer({ ok: true, pot: 500 });
+    expect(await wagerStake(SERVER, "t-1", "drive", 300, staked.fetcher)).toEqual({ pot: 500 });
+    expect(staked.calls[0]!.body).toEqual({ p_token: "t-1", p_game: "drive", p_amount: 300 });
+    expect(await wagerStake(SERVER, "t-1", "pin", 300, answer({ ok: false, reason: "no-rep" }).fetcher)).toBe("no-rep");
+    const backed = answer({ ok: true });
+    expect(await wagerBack(SERVER, "t-1", "pin", "AAA", 100, backed.fetcher)).toBe(true);
+    expect(backed.calls[0]!.body).toEqual({ p_token: "t-1", p_game: "pin", p_tag: "AAA", p_amount: 100 });
+    const board = await wagerBoard(SERVER, "t-1", "drive", answer({ ok: true, pot: 500, mine: 300, stakers: 2, leader: { tag: "AAA", best: 301 }, backing: [{ tag: "AAA", amount: 100 }], bets: [{ tag: "AAA", amount: 100 }], betsOpen: true }).fetcher);
+    expect(board).toEqual({ pot: 500, mine: 300, stakers: 2, leader: { tag: "AAA", best: 301 }, backing: [{ tag: "AAA", amount: 100 }], bets: [{ tag: "AAA", amount: 100 }], betsOpen: true });
+    const missing = async () => ({ ok: false, status: 404, json: async () => ({}) });
+    expect(await wagerBoard(SERVER, "t-1", "pin", missing)).toBe("setup");
   });
 });
 

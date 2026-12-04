@@ -561,3 +561,13 @@ Across 31 generated courses every first loop still gets its clubhouse, hut and s
 
   Then on to the clubhouse. Escape steps back through 2–3; it does nothing on 1 and 5.
 - A device that has finished setup remembers it (`teejam:setup`).
+
+## D-72 — A daily pot and weekly backing on every challenge (4 Dec 2026)
+
+**Asked for by:** creative director ("same rep side betting on all challenge … a daily thing meaning you're betting on your attempt for that day not the weekly but can also bet the weekly too"). He picked "Daily pot".
+
+- **Daily pot** (per challenge, per UTC day): each golfer stakes rep on their own attempt that day (50/100/250/500/1,000, up to what they hold). When the day is over, the pot goes to the staker with the best counted attempt that day (pin: nearest; drive: longest; putt: longest holed). If no staker scored, every stake is refunded. Payouts go through `teejam_putt_payouts` and are collected at sign-in like the Long Putt pot.
+- **Weekly backing**: the Long Putt side-bet rules (D-70), now also on Closest to the Pin and Longest Drive. Bets close a day before the week ends. Backers of the winner split the losing bets in proportion; if nobody backed the winner, the bets go to the winner.
+- **Rep leaves the client when staked or bet** (as with Long Putt); if the server refuses, it is given back straight away.
+- **Server:** migration `0013_daily_pots.sql` (`teejam_wager_stake`, `teejam_wager_back`, `teejam_wager_board`; settlement runs inside the claim). Without it the rows don't show and nothing else changes.
+- **Not changed:** scoring, the challenges' own rules, the Long Putt weekly pot.

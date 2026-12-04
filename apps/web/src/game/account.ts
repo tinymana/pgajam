@@ -407,6 +407,61 @@ export async function puttClaim(server: Server, token: string, fetcher: Fetch = 
   return { rep: count(body["rep"]), lines: lines.map((row) => ({ why: String(row["why"] ?? "").slice(0, 60), rep: count(row["rep"]) })) };
 }
 
+// --- Daily pots and weekly backing bets on every challenge (0013_daily_pots.sql) ---
+
+export type WagerGame = "pin" | "drive" | "putt";
+
+/** A challenge's wagers: today's pot, and this week's backing. */
+export interface WagerBoard {
+  /** Today's pot: rep staked on today's attempts. */
+  pot: number;
+  /** What the signed-in golfer has staked today. */
+  mine: number;
+  stakers: number;
+  /** The best of today among those who staked (centimetres from the hole for Closest to the Pin). */
+  leader: { tag: string; best: number } | null;
+  /** How much rides on each golfer this week. */
+  backing: { tag: string; amount: number }[];
+  /** The signed-in golfer's bets this week. */
+  bets: { tag: string; amount: number }[];
+  betsOpen: boolean;
+}
+
+/** Stakes rep on today's attempt at a challenge. The pot after it, or the reason it was refused. */
+export async function wagerStake(server: Server, token: string, game: WagerGame, amount: number, fetcher: Fetch = defaultFetch): Promise<{ pot: number } | string> {
+  const body = await call(server, "teejam_wager_stake", { p_token: token, p_game: game, p_amount: Math.round(amount) }, fetcher);
+  if (body?.[NOT_SET_UP] === true) return "setup";
+  if (body?.["ok"] === true) return { pot: count(body["pot"]) };
+  return typeof body?.["reason"] === "string" ? body["reason"] : "offline";
+}
+
+/** Backs a golfer to win this week's challenge. True, or the reason it was refused. */
+export async function wagerBack(server: Server, token: string, game: WagerGame, tag: string, amount: number, fetcher: Fetch = defaultFetch): Promise<true | string> {
+  const body = await call(server, "teejam_wager_back", { p_token: token, p_game: game, p_tag: tag, p_amount: Math.round(amount) }, fetcher);
+  if (body?.[NOT_SET_UP] === true) return game === "putt" ? puttBet(server, token, tag, amount, fetcher) : "setup";
+  if (body?.["ok"] === true) return true;
+  return typeof body?.["reason"] === "string" ? body["reason"] : "offline";
+}
+
+/** A challenge's wagers. Null when it cannot be had; "setup" when the server lacks 0013. */
+export async function wagerBoard(server: Server, token: string | null, game: WagerGame, fetcher: Fetch = defaultFetch): Promise<WagerBoard | "setup" | null> {
+  const body = await call(server, "teejam_wager_board", { p_token: token, p_game: game }, fetcher);
+  if (body?.[NOT_SET_UP] === true) return "setup";
+  if (!body || body["ok"] !== true) return null;
+  const records = (list: unknown): Record<string, unknown>[] => (Array.isArray(list) ? list.filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null) : []);
+  const leader = typeof body["leader"] === "object" && body["leader"] !== null ? (body["leader"] as Record<string, unknown>) : null;
+  const amounts = (list: unknown) => records(list).map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), amount: count(row["amount"]) }));
+  return {
+    pot: count(body["pot"]),
+    mine: count(body["mine"]),
+    stakers: count(body["stakers"]),
+    leader: leader ? { tag: String(leader["tag"] ?? "???").slice(0, 12), best: count(leader["best"]) } : null,
+    backing: amounts(body["backing"]),
+    bets: amounts(body["bets"]),
+    betsOpen: body["betsOpen"] === true,
+  };
+}
+
 // --- Challenges: one golfer dares another to beat their round on the same course and holes ---
 
 /** How to build a challenge's course again. */

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Daily pots and weekly bets on every challenge.** Closest to the Pin, Longest Drive and Long Putt each get two rep games, from their board:
+  - **Today's pot:** stake rep on today's attempt (50 to 1,000). At the end of the day, whoever staked and has the best try of the day takes the whole pot. If nobody who staked made the board, the stakes are given back.
+  - **Back a golfer:** bet on who wins the week, the same as Long Putt's side bets. Backers of the winner get their stake back plus a share of the losing bets.
+  Winnings are paid when you next sign in.
+- **Phone check for the new screens:** the device tests now walk the first-time setup and the Long Putt spot pick by touch on a phone, with screenshots.
 - **First-time setup.** A brand-new golfer, after choosing initials and a PIN, is walked through five steps: male or female, which hand they swing with, which golfer (portraits), spending their 3 free skill points, and a page on how rep works (earn it, win it, bet it, spend it).
 - **Long Putt is now HORSE on a giant green.** A new green every week, about 260 by 230 feet with a tilt and a tier:
   - **Play:** pick any spot (arrows or drag, Enter or tap to lock it in), then putt. Hole it and its length is your score, to a tenth of a foot; to take the lead you have to hole a longer one. The leader's spot is marked in gold.
