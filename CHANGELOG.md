@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Long Putt is now HORSE on a giant green.** A new green every week, about 260 by 230 feet with a tilt and a tier:
+  - **Play:** pick any spot (arrows or drag, Enter or tap to lock it in), then putt. Hole it and its length is your score, to a tenth of a foot; to take the lead you have to hole a longer one. The leader's spot is marked in gold.
+  - **The pot:** each counted putt puts 100 rep in, and the house adds 1,000 a week. The longest holed putt takes the whole pot. If nobody holes one, it **rolls over** to next week.
+  - **Side bets:** back any golfer on the board with rep, until a day before the week ends. If they win, their backers get their stakes back plus a share of every losing bet. If nobody backed the winner, those bets go to the winner.
 - **Levelling up takes three times the rep.** A skill now costs 123,000 rep from 1 to 10 (it was 41,000), so maxing all six is about 738,000. Maxing your golfer means being very active. Levels already bought are kept; shop prices are unchanged.
 - **Driving ranges for Longest Drive.** Twelve ranges, a new one each week, each with its own name (The Launch Pad, The Ski Jump, Devil's Drop, The Wind Tunnel…):
   - **The layout:** a tight fairway framed by bunkers, then a giant hill. Clear the crest and the long slope beyond runs the ball on. Down that slope is an obstacle course of pot bunkers, mounds that kick the ball aside, and on some ranges a pond.

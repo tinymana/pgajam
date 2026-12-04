@@ -342,6 +342,71 @@ export async function driveBoard(server: Server, token: string | null, arena: nu
   };
 }
 
+// --- Long Putt: HORSE on a giant green, with a pot and side bets (0012_putt_horse.sql) ---
+
+/** This week's Long Putt. Scores are tenths of a foot holed (0 a miss). */
+export interface PuttBoard {
+  rows: { tag: string; score: number; photo: string | null; spot: DriveSpot | null; backing: number }[];
+  left: number;
+  /** What the winner will take: the house's 1,000, every entry, and anything rolled over. */
+  pot: number;
+  /** How much of the pot rolled over from last week (nobody holed a putt). */
+  rolled: number;
+  betsOpen: boolean;
+  /** The signed-in golfer's bets this week. */
+  mine: { tag: string; amount: number }[];
+  /** Last week: who won and what, or that it rolled over. */
+  last: { tag: string | null; score: number; pot: number; rolled: boolean } | null;
+}
+
+/** Starts a counted Long Putt (its 100 rep entry goes in the pot). Null when it cannot be had; "setup" without 0012. */
+export async function puttStart(server: Server, token: string, fetcher: Fetch = defaultFetch): Promise<{ id: number; left: number; pot: number } | "setup" | null> {
+  const body = await call(server, "teejam_putt_start", { p_token: token }, fetcher);
+  if (body?.[NOT_SET_UP] === true) return "setup";
+  const id = body?.["id"];
+  return body?.["ok"] === true && typeof id === "number" ? { id, left: count(body["left"]), pot: count(body["pot"]) } : null;
+}
+
+/** Records a finished Long Putt: tenths of a foot if holed, 0 if not, and where it was putted from. */
+export async function puttFinish(server: Server, token: string, id: number, score: number, spot: DriveSpot, fetcher: Fetch = defaultFetch): Promise<boolean> {
+  const body = await call(server, "teejam_putt_finish", { p_token: token, p_id: id, p_score: Math.max(0, Math.round(score)), p_x: spot.x, p_z: spot.z }, fetcher);
+  return body !== null && body["ok"] === true;
+}
+
+/** Backs a golfer on this week's board. The reason when it is refused: "closed", "no-rep", "not-on-board", or "offline". */
+export async function puttBet(server: Server, token: string, tag: string, amount: number, fetcher: Fetch = defaultFetch): Promise<true | string> {
+  const body = await call(server, "teejam_putt_bet", { p_token: token, p_tag: tag, p_amount: Math.round(amount) }, fetcher);
+  if (body?.["ok"] === true) return true;
+  return typeof body?.["reason"] === "string" ? body["reason"] : "offline";
+}
+
+/** This week's Long Putt board. Null when it cannot be had; "setup" when the server lacks 0012. */
+export async function puttBoard(server: Server, token: string | null, fetcher: Fetch = defaultFetch): Promise<PuttBoard | "setup" | null> {
+  const body = await call(server, "teejam_putt_board", { p_token: token }, fetcher);
+  if (body?.[NOT_SET_UP] === true) return "setup";
+  const rows = body?.["rows"];
+  if (!body || body["ok"] !== true || !Array.isArray(rows)) return null;
+  const records = (list: unknown): Record<string, unknown>[] => (Array.isArray(list) ? list.filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null) : []);
+  const last = typeof body["last"] === "object" && body["last"] !== null ? (body["last"] as Record<string, unknown>) : null;
+  return {
+    rows: records(rows).map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), score: count(row["score"]), photo: pictureOf(row["photo"]), spot: spotOf(row), backing: count(row["backing"]) })),
+    left: count(body["left"]),
+    pot: count(body["pot"]),
+    rolled: count(body["rolled"]),
+    betsOpen: body["betsOpen"] === true,
+    mine: records(body["mine"]).map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), amount: count(row["amount"]) })),
+    last: last ? { tag: typeof last["tag"] === "string" ? last["tag"].slice(0, 12) : null, score: count(last["score"]), pot: count(last["pot"]), rolled: last["rolled"] === true } : null,
+  };
+}
+
+/** Collects Long Putt winnings (pot, bets won, bets refunded): the rep, and why. */
+export async function puttClaim(server: Server, token: string, fetcher: Fetch = defaultFetch): Promise<{ rep: number; lines: { why: string; rep: number }[] }> {
+  const body = await call(server, "teejam_putt_claim", { p_token: token }, fetcher);
+  if (!body || body["ok"] !== true) return { rep: 0, lines: [] };
+  const lines = Array.isArray(body["lines"]) ? body["lines"].filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null) : [];
+  return { rep: count(body["rep"]), lines: lines.map((row) => ({ why: String(row["why"] ?? "").slice(0, 60), rep: count(row["rep"]) })) };
+}
+
 // --- Challenges: one golfer dares another to beat their round on the same course and holes ---
 
 /** How to build a challenge's course again. */

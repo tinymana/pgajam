@@ -529,3 +529,20 @@ Across 31 generated courses every first loop still gets its clubhouse, hut and s
 
 - LEVEL_PRICE ×3: 3,000 / 4,500 / 6,000 / 9,000 / 12,000 / 15,000 / 19,500 / 24,000 / 30,000 for levels 2–10. That is 123,000 rep per skill and about 738,000 for all six (less the three free points). A nine-hole round earns a few hundred rep, and the weekly prizes 1,000 / 500 / 250.
 - Levels already bought are kept, and so is a refund taken on the card (it returns what was paid). Shop prices and every way of earning rep are unchanged. The hole-in-one prize stays 5,000.
+
+## D-70 — Long Putt becomes HORSE on a giant weekly green, with a rolling pot and backing bets (4 Dec 2026)
+
+**Asked for by:** creative director: "longest putt … insane large greens with makable putts … like a game of HORSE each week the person can choose where to try and the others need to beat it … winner every week gets the game purse but maybe players can side bet rep". He chose: pick any spot; an entry pot plus backing bets.
+
+- **The green** (packages/engine/src/courses/putting.ts): one hole a week (`putting-green-<week>`), parkland/links/desert in turn. The green ellipse is 40–46 × 34–40 m, tilted 0.6–1.4% one way, with a tier of 0.3–0.55 m. The cup is within a quarter of the radii of the middle; bunkers sit round the edge. There is green at least 120 ft from the cup. Makable: from 60–90 ft, a sweep of aims and powers holes about 1 in 300 strokes (test/putting.test.ts).
+- **Spot pick:** the putt begins 40 ft out, on the side facing the hole's way in (or the nearest green spot). Up/down (W/S) move it out and in by a foot (shift: 5), left/right (A/D) round the cup by 2 ft of arc (10 with shift). A drag moves it a foot per 12 pixels; Enter, space or a tap locks it in. It never leaves the green, and never comes nearer than 10 ft. Until it is locked in, aiming and swinging are off.
+- **Score:** tenths of a foot from the spot to the cup, if holed (`puttScore`); a miss scores 0. The longest holed putt wins, the first to hole it on a tie.
+- **Server (supabase/migrations/0012_putt_horse.sql; to be run).** HORSE tries are `teejam_daily` rows of kind `putt` with `arena = -1` and their spot.
+  - **Entries:** `teejam_putt_start` takes the try (five a day) and records a 100 rep entry in `teejam_putt_pot`.
+  - **The pot:** 1,000 from the house, plus entries, plus last week's pot if it rolled over.
+  - **Bets:** `teejam_putt_bet` backs a golfer who has putted this week, until day 6 of 7, with at least 10 rep and no more than the bettor's saved rep.
+  - **Settling:** `teejam_putt_settle` (run by the board and the claim) settles finished weeks oldest first. The winner gets the pot. Backers of the winner get their stake back plus the losing bets, in proportion to their stakes; if nobody backed the winner, the losing bets go to the winner. On a week with no holed putt, the pot rolls over and every bet is refunded.
+  - **Claiming:** `teejam_putt_claim` pays into rep, and the game adds the same on sign-in, as the weekly prizes do.
+  - **No double prize:** the first HORSE try of a week marks that week's `putt` as settled for 0008's fixed top-three prize, so it isn't also paid.
+- **Rep spent** (entries, bets) comes off in the game, as a shop purchase does, and is saved with the golfer's rep. A refused bet is given back at once.
+- Removed: the old Long Putt (one fixed 35–65 ft putt on Mana Springs' par 3; nearest the cup wins).

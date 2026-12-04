@@ -1,4 +1,4 @@
-import { SERVER, createTeeTime, myTeeTimes, openTeeTime, scoreTeeTime, type TeeTime, type TeeTimeSummary, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyBoard, dailyFinish, dailyStart, driveBoard, driveFinish, type DailyBoard, type DriveBoard, online, ping, type OnlineGolfer, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
+import { SERVER, createTeeTime, myTeeTimes, openTeeTime, scoreTeeTime, type TeeTime, type TeeTimeSummary, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyFinish, dailyStart, driveBoard, driveFinish, puttBet, puttBoard, puttClaim, puttFinish, puttStart, type DailyBoard, type DriveBoard, type PuttBoard, online, ping, type OnlineGolfer, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -14,6 +14,7 @@ import {
   demoCourse,
   rangeLayout,
   rangeTerrain,
+  puttingTerrain,
   distance,
   fullCarry,
   generateCourseSteps,
@@ -55,7 +56,7 @@ import { SKY_SUN, SceneView } from "./SceneView";
 import { Store } from "./store";
 import { ClickMeter, SwingTracker, type SwingOutcome, isPerfect, readSwing } from "./swing";
 import { loadVault, saveVault, type VaultEntry } from "./vault";
-import { DAILY_HOLE, DAILY_NAMES, DRIVE_ACE, driveScore, gustOf, puttBearing, puttCm, puttFeet, puttScore, rangeOf, weeklyWind, type DailyKind } from "./dailies";
+import { DAILY_HOLE, DAILY_NAMES, DRIVE_ACE, PUTT_ENTRY, PUTT_MIN_FEET, driveScore, gustOf, puttScore, puttShown, rangeOf, weeklyWind, type DailyKind } from "./dailies";
 import { SKILLS, SKILL_LABELS, airSpinScale, buildOf, freeLeft, lieRelief, nextPrice, pointsSpent, powerCarry, shapeSwing, shapingScale, skillNote, storedBuild, type Build } from "./skills";
 
 import { SLOTS, ballColor, ballTile, buy, cupLight, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
@@ -65,7 +66,7 @@ export type Phase = "loading" | "title" | "initials" | "pin" | "rival" | "card" 
 
 declare const __BUILD__: string;
 
-export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete" | "daily" | "dailyBoard" | "teeStart" | "teeLength" | "teeTime";
+export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete" | "daily" | "dailyBoard" | "puttBet" | "puttBetAmount" | "teeStart" | "teeLength" | "teeTime";
 export interface MenuItem {
   label: string;
   /** On a panel menu: drawn as a small button under the panels instead of a panel (options). */
@@ -421,6 +422,14 @@ export class Game {
   private dailyBoards: Partial<Record<DailyKind, DailyBoard>> = {};
   /** This week's Longest Drive board with where each drive stopped, and the range's world record. */
   private driveBoardNow: DriveBoard | null = null;
+  /** This week's Long Putt: the pot, the board with where each was putted from, and the golfer's bets. */
+  private puttBoardNow: PuttBoard | null = null;
+  /** Long Putt: picking the spot before the putt (arrows or drag move the ball round the cup). */
+  private spotPick = false;
+  private spotDrag: { x: number; y: number } | null = null;
+  private spotMoved = false;
+  /** Long Putt: the golfer being backed, while the stake is chosen. */
+  private betOn: string | null = null;
   /** This try's wind on the range: the week's, and how hard it gusts for this drive. */
   private driveWind: { base: number; mph: number } | null = null;
   private dailyOffline = false;
@@ -629,6 +638,7 @@ export class Game {
     this.syncPhoto();
     this.syncProfile();
     this.claimPin();
+    this.claimPutt();
     this.checkDares();
   }
 
@@ -769,17 +779,17 @@ export class Game {
     let menu: MenuState;
     const dares = (this.duels ?? []).filter((row) => row.open && !row.sent).length;
     const skillPoints = freeLeft(this.build);
-    const dailyLeft = this.session ? (this.pinBoardNow?.left ?? 0) + (this.dailyBoards.putt?.left ?? 0) + (this.dailyBoards.drive?.left ?? 0) : 0;
+    const dailyLeft = this.session ? (this.pinBoardNow?.left ?? 0) + (this.puttBoardNow?.left ?? 0) + (this.dailyBoards.drive?.left ?? 0) : 0;
     // Signed in, the clubhouse checks how many of today's pin tries are left (once a minute at most).
     if (id === "lobby" && this.server && this.session && this.clock - this.pinCheckedAt > 60) {
       this.pinCheckedAt = this.clock;
       const session = this.session;
       const server = this.server;
-      void Promise.all([pinBoard(server, session.token), dailyBoard(server, session.token, "putt"), driveBoard(server, session.token, rangeOf(weekOf(Date.now()))), online(server, session.token)]).then(([pin, putt, drive, here]) => {
+      void Promise.all([pinBoard(server, session.token), puttBoard(server, session.token), driveBoard(server, session.token, rangeOf(weekOf(Date.now()))), online(server, session.token)]).then(([pin, putt, drive, here]) => {
         if (this.session !== session) return;
         if (here !== null) this.onlineNow = here === "setup" ? [] : here;
         if (pin) this.pinBoardNow = pin;
-        if (putt && putt !== "setup") this.dailyBoards.putt = putt;
+        if (putt && putt !== "setup") this.puttBoardNow = putt;
         if (drive && drive !== "setup") {
           this.dailyBoards.drive = drive;
           this.driveBoardNow = drive;
@@ -814,7 +824,7 @@ export class Game {
           {
             label: "DAILY CHALLENGES",
             art: "daily",
-            detail: dailyLeft > 0 ? `${dailyLeft} ${dailyLeft === 1 ? "TRY" : "TRIES"} LEFT TODAY · WEEKLY REP` : "PIN · PUTT · LONGEST DRIVE · WEEKLY REP",
+            detail: dailyLeft > 0 ? `${dailyLeft} ${dailyLeft === 1 ? "TRY" : "TRIES"} LEFT TODAY · WEEKLY REP` : "PIN · PUTT · LONGEST DRIVE · POTS AND BETS",
             about: "Closest to the Pin, Long Putt and Longest Drive. Five tries a day at each; the week's top three win rep.",
             ...(dailyLeft > 0 ? { badge: dailyLeft } : {}),
           },
@@ -857,29 +867,62 @@ export class Game {
         index: at,
         items: [
           { label: "CLOSEST TO THE PIN", art: "ctp", detail: `${left(this.pinBoardNow?.left)}${pin.yards} YDS · ONE SHOT`, about: "One approach shot, the same for everyone. Nearest ball of the week wins.", ...(this.session && (this.pinBoardNow?.left ?? 0) > 0 ? { badge: this.pinBoardNow!.left } : {}) },
-          { label: "LONG PUTT", art: "putt", detail: `${left(this.dailyBoards.putt?.left)}ONE PUTT · ${puttFeet(weekOf(Date.now()))} FT`, about: "One long putt across the green, the same for everyone all week. Nearest the cup wins; holed beats everything.", ...(this.session && (this.dailyBoards.putt?.left ?? 0) > 0 ? { badge: this.dailyBoards.putt!.left } : {}) },
+          { label: "LONG PUTT", art: "putt", detail: `${left(this.puttBoardNow?.left)}HORSE · POT ${(this.puttBoardNow?.pot ?? 1000).toLocaleString()} REP${this.puttBoardNow?.rows[0] && this.puttBoardNow.rows[0].score > 0 ? ` · TO BEAT ${this.puttBoardNow.rows[0].tag} ${puttShown(this.puttBoardNow.rows[0].score)}` : ""}`, about: "A giant green and a game of HORSE. Pick any spot, hole the longest putt of the week and take the whole pot. 100 rep to enter; back a golfer with rep and share the losers' bets if they win.", ...(this.session && (this.puttBoardNow?.left ?? 0) > 0 ? { badge: this.puttBoardNow!.left } : {}) },
           { label: "LONGEST DRIVE", art: "drive", detail: `${left(this.dailyBoards.drive?.left)}${rangeLayout(rangeOf(weekOf(Date.now()))).name}${this.driveBoardNow?.record ? ` · WR ${this.driveBoardNow.record.score >= DRIVE_ACE ? "ACE" : `${this.driveBoardNow.record.score} YDS`}` : ""}`, about: "This week's driving range: a tight fairway, a giant hill to clear, an obstacle course down the far side, and wild wind. Stop it on the fairway and every yard counts. Miss everything and there's a cup at the bottom for an ace.", ...(this.session && (this.dailyBoards.drive?.left ?? 0) > 0 ? { badge: this.dailyBoards.drive!.left } : {}) },
           { label: "BACK" },
         ],
+      };
+    } else if (id === "dailyBoard" && this.dailyKind === "putt") {
+      const held = this.puttBoardNow;
+      const left = held?.left ?? 0;
+      const canBet = !!this.session && !!held?.betsOpen && (held?.rows.length ?? 0) > 0;
+      menu = {
+        id,
+        title: "LONG PUTT · HORSE",
+        subtitle: `PICK ANY SPOT · HOLE THE LONGEST PUTT · WINNER TAKES THE POT: ${(held?.pot ?? 1000).toLocaleString()} REP${held?.rolled ? ` (${held.rolled.toLocaleString()} ROLLED OVER)` : ""}`,
+        index: at,
+        items: [
+          { label: "TAKE A PUTT", tone: "gold", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.dailyNotSetUp ? "NOT ON THE SERVER YET · PRACTICE" : this.dailyOffline ? "CAN'T REACH THE SERVER · PRACTICE" : !held ? "LOADING" : left <= 0 ? "NO TRIES LEFT TODAY · PRACTICE" : this.rep < PUTT_ENTRY ? `NEEDS ${PUTT_ENTRY} REP TO ENTER · PRACTICE` : `${PUTT_ENTRY} REP INTO THE POT · ${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` },
+          ...(canBet ? [{ label: "BACK A GOLFER", detail: "BET REP ON WHO WINS · BACKERS OF THE WINNER SPLIT THE LOSING BETS" }] : []),
+          ...(held?.rows ?? []).map((row, n) => ({ label: `${n + 1}. ${row.tag}${row.tag === this.session?.tag ? " ◀" : ""}`, detail: `${puttShown(row.score)}${row.backing > 0 ? ` · ${row.backing.toLocaleString()} REP RIDING` : ""}`, who: row.tag, photo: row.photo, chip: String(n + 1), tone: n === 0 && row.score > 0 ? ("gold" as const) : ("plain" as const), score: puttShown(row.score) })),
+          ...(held?.mine ?? []).map((bet) => ({ label: `YOUR BET: ${bet.tag}`, detail: `${bet.amount.toLocaleString()} REP`, chip: "BET", tone: "good" as const, score: `${bet.amount.toLocaleString()} REP` })),
+          ...(held?.last ? [{ label: held.last.rolled ? "LAST WEEK: NOBODY HOLED ONE" : `LAST WEEK: ${held.last.tag}`, detail: held.last.rolled ? `${held.last.pot.toLocaleString()} REP ROLLED OVER` : `${puttShown(held.last.score)} · WON ${held.last.pot.toLocaleString()} REP`, chip: "LAST WEEK", tone: "good" as const, score: held.last.rolled ? "ROLLED" : `${held.last.pot.toLocaleString()} REP` }] : []),
+          { label: "BACK" },
+        ],
+      };
+    } else if (id === "puttBet") {
+      const rows = (this.puttBoardNow?.rows ?? []).filter((row) => row.tag !== "???");
+      menu = {
+        id,
+        title: "BACK A GOLFER",
+        subtitle: "IF THEY WIN THE WEEK, YOU GET YOUR STAKE BACK AND A SHARE OF EVERY LOSING BET · BETS CLOSE A DAY BEFORE THE WEEK ENDS",
+        index: at,
+        items: [...rows.map((row) => ({ label: row.tag, detail: `${puttShown(row.score)}${row.backing > 0 ? ` · ${row.backing.toLocaleString()} REP ON THEM` : ""}`, who: row.tag, photo: row.photo })), { label: "BACK" }],
+      };
+    } else if (id === "puttBetAmount") {
+      const stakes = [100, 250, 500, 1000, 2500].filter((n) => n <= this.rep);
+      menu = {
+        id,
+        title: `BACK ${this.betOn ?? ""}`,
+        subtitle: `HOW MUCH REP? YOU HAVE ${this.rep.toLocaleString()}`,
+        index: at,
+        items: [...stakes.map((n) => ({ label: `${n.toLocaleString()} REP`, tone: "gold" as const })), ...(stakes.length ? [] : [{ label: "NOT ENOUGH REP", detail: "EARN REP ON THE COURSE" }]), { label: "BACK" }],
       };
     } else if (id === "dailyBoard") {
       const kind = this.dailyKind;
       const held = this.dailyBoards[kind];
       const left = held?.left ?? 0;
       const wind = weeklyWind(kind, weekOf(Date.now()));
-      const shown = (score: number): string => (kind === "putt" ? (puttCm(score) === 0 ? "HOLED" : feetInches(puttCm(score))) : score >= DRIVE_ACE ? "ACE" : `${score} YDS`);
+      const shown = (score: number): string => (score >= DRIVE_ACE ? "ACE" : `${score} YDS`);
       const range = rangeLayout(rangeOf(weekOf(Date.now())));
       const record = kind === "drive" ? this.driveBoardNow?.record : null;
       menu = {
         id,
         title: kind === "drive" ? `${DAILY_NAMES[kind]} · ${range.name}` : DAILY_NAMES[kind],
-        subtitle:
-          kind === "putt"
-            ? `ONE PUTT FROM ${puttFeet(weekOf(Date.now()))} FT · NEAREST THE CUP WINS · TOP THREE THIS WEEK WIN REP`
-            : `ONE DRIVE · EVERY YARD COUNTS ON THE FAIRWAY · WIND ${wind.mph} MPH AND GUSTING · RANGE ${rangeOf(weekOf(Date.now())) + 1} OF 12`,
+        subtitle: `ONE DRIVE · EVERY YARD COUNTS ON THE FAIRWAY · WIND ${wind.mph} MPH AND GUSTING · RANGE ${rangeOf(weekOf(Date.now())) + 1} OF 12`,
         index: at,
         items: [
-          { label: kind === "putt" ? "TAKE THE PUTT" : "TAKE THE SHOT", tone: "gold", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.dailyNotSetUp ? "NOT ON THE SERVER YET · PRACTICE" : this.dailyOffline ? "CAN'T REACH THE SERVER · PRACTICE" : !held ? "LOADING" : left > 0 ? `${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "NO TRIES LEFT TODAY · PRACTICE" },
+          { label: "TAKE THE SHOT", tone: "gold", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.dailyNotSetUp ? "NOT ON THE SERVER YET · PRACTICE" : this.dailyOffline ? "CAN'T REACH THE SERVER · PRACTICE" : !held ? "LOADING" : left > 0 ? `${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "NO TRIES LEFT TODAY · PRACTICE" },
           ...(record ? [{ label: `WORLD RECORD: ${record.tag}`, detail: `${shown(record.score)} · ${range.name}`, who: record.tag, chip: "WR", tone: "gold" as const, score: shown(record.score) }] : []),
           ...(held?.rows ?? []).map((row, n) => ({ label: `${n + 1}. ${row.tag}${row.tag === this.session?.tag ? " ◀" : ""}`, detail: shown(row.score), who: row.tag, photo: row.photo, chip: String(n + 1), tone: n === 0 ? ("gold" as const) : ("plain" as const), score: shown(row.score) })),
           ...(held?.last ?? []).map((row) => ({ label: `LAST WEEK: ${row.tag}`, detail: `PLACE ${row.place} · WON ${row.rep.toLocaleString()} REP`, who: row.tag, chip: "LAST WEEK", tone: "good" as const, score: `${row.rep.toLocaleString()} REP` })),
@@ -1179,6 +1222,18 @@ export class Game {
       case "dailyBoard":
         if (last) this.menuBack();
         else if (i === 0) this.takeDaily();
+        else if (i === 1 && this.dailyKind === "putt" && this.menu?.items[1]?.label === "BACK A GOLFER") this.openMenu("puttBet");
+        break;
+      case "puttBet":
+        if (last) this.menuBack();
+        else {
+          this.betOn = this.menu?.items[i]?.label ?? null;
+          this.openMenu("puttBetAmount");
+        }
+        break;
+      case "puttBetAmount":
+        if (last) this.menuBack();
+        else this.placeBet(Number((this.menu?.items[i]?.label ?? "").replace(/[^0-9]/g, "")));
         break;
       case "pause":
         if (i === 0) this.resumeShot();
@@ -1473,7 +1528,9 @@ export class Game {
     else if (id === "options") this.openMenu("lobby", 5);
     else if (id === "pin") this.openMenu("daily", 0);
     else if (id === "daily") this.openMenu("lobby", 4);
-    else if (id === "dailyBoard") this.openMenu("daily", { targets: 1, putt: 2, drive: 3 }[this.dailyKind]);
+    else if (id === "dailyBoard") this.openMenu("daily", { putt: 1, drive: 2 }[this.dailyKind]);
+    else if (id === "puttBet") this.openMenu("dailyBoard", 1);
+    else if (id === "puttBetAmount") this.openMenu("puttBet");
     else if (id === "play") this.openMenu("lobby");
     else if (id === "compete") this.openMenu("lobby", 1);
     else if (id === "biome" || id === "vault" || id === "course") this.openMenu("play", id === "vault" ? 2 : 1);
@@ -1818,12 +1875,12 @@ export class Game {
   private pinResultHud(): { title: string; note: string; line: string } {
     const c = this.challenge;
     if (c) {
-      const held = this.dailyBoards[c.kind];
+      const held = c.kind === "putt" ? this.puttBoardNow : this.dailyBoards[c.kind];
       const mine = held?.rows.find((row) => row.tag === this.session?.tag);
       const score = c.score ?? 0;
-      const shown = (n: number): string => (c.kind === "putt" ? (puttCm(n) === 0 ? "HOLED" : feetInches(puttCm(n))) : n >= DRIVE_ACE ? "ACE" : `${n} YDS`);
+      const shown = (n: number): string => (c.kind === "putt" ? puttShown(n) : n >= DRIVE_ACE ? "ACE" : `${n} YDS`);
       return {
-        title: (c.kind === "putt" && puttCm(score) === 0) || (c.kind === "drive" && score >= DRIVE_ACE) ? "IN THE HOLE!" : shown(score),
+        title: c.kind === "drive" && score >= DRIVE_ACE ? "IN THE HOLE!" : c.kind === "putt" && score > 0 ? `HOLED! ${shown(score)}` : shown(score),
         note: c.note,
         line: c.counts ? `${mine ? `YOUR BEST THIS WEEK: ${shown(Math.max(mine.score, score))} · ` : ""}${held?.left ?? 0} ${(held?.left ?? 0) === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "PRACTICE · IT DIDN'T COUNT",
       };
@@ -1961,19 +2018,111 @@ export class Game {
   }
 
   /** Where the week's long putt starts: the week's distance from the cup, brought in until it is on the green. */
-  private puttStart(): { x: number; z: number } {
-    const week = weekOf(Date.now());
-    const hole = this.terrain.course.holes[DAILY_HOLE.putt] ?? this.hole;
-    const angle = puttBearing(week);
-    for (let feet = puttFeet(week); feet > 6; feet -= 2) {
-      for (let turn = 0; turn < 12; turn++) {
-        const a = angle + turn * (Math.PI / 6);
-        const r = feet * 0.3048;
-        const at = { x: hole.pin.x + Math.cos(a) * r, z: hole.pin.z + Math.sin(a) * r };
-        if (this.terrain.surface(at.x, at.z) === SURFACE.GREEN) return at;
+  /** Long Putt: where the ball sits while the spot is picked, as feet and a bearing from the cup. */
+  private spotFeet = 40;
+  private spotAngle = 0;
+
+  /** The spot so many feet from the week's cup on this bearing, or null if it is not on the green. */
+  private spotAt(feet: number, angle: number): { x: number; z: number } | null {
+    const pin = this.hole.pin;
+    const at = { x: pin.x + Math.cos(angle) * feet * 0.3048, z: pin.z + Math.sin(angle) * feet * 0.3048 };
+    return this.terrain.surface(at.x, at.z) === SURFACE.GREEN ? at : null;
+  }
+
+  /** Starts the spot pick: 40 feet out, on the side of the green facing the way in, or the nearest that is on it. */
+  private firstSpot(): { x: number; z: number } {
+    const pin = this.hole.pin;
+    const tee = this.hole.tee;
+    const way = Math.atan2(tee.z - pin.z, tee.x - pin.x);
+    for (let feet = 40; feet >= PUTT_MIN_FEET; feet -= 2) {
+      for (let turn = 0; turn < 24; turn++) {
+        const angle = way + (turn % 2 ? 1 : -1) * Math.ceil(turn / 2) * (Math.PI / 12);
+        const at = this.spotAt(feet, angle);
+        if (at) {
+          this.spotFeet = feet;
+          this.spotAngle = angle;
+          return at;
+        }
       }
     }
-    return { x: hole.pin.x + 3, z: hole.pin.z };
+    this.spotFeet = PUTT_MIN_FEET;
+    this.spotAngle = way;
+    return { x: pin.x + Math.cos(way) * PUTT_MIN_FEET * 0.3048, z: pin.z + Math.sin(way) * PUTT_MIN_FEET * 0.3048 };
+  }
+
+  /** Moves the ball while the spot is picked: further out or in (feet), and round the cup (feet of arc). Stays on the green. */
+  private moveSpot(outFeet: number, roundFeet: number): void {
+    const feet = Math.max(PUTT_MIN_FEET, Math.min(250, this.spotFeet + outFeet));
+    const angle = this.spotAngle + roundFeet / Math.max(feet, 1);
+    const at = this.spotAt(feet, angle);
+    if (!at) {
+      this.audio.blip();
+      return;
+    }
+    this.spotFeet = feet;
+    this.spotAngle = angle;
+    this.holeState = { ...this.holeState, ball: at };
+    this.placeAtAddress();
+    this.aimDeg = bearingCdeg(this.ball, this.goal) / 100;
+    this.previewDirty = true;
+    this.addressCamera(false);
+    this.spotTicker();
+    this.dirty = true;
+  }
+
+  private spotTicker(): void {
+    const leader = this.puttBoardNow?.rows[0];
+    const toBeat = leader && leader.score > 0 ? ` · TO BEAT: ${leader.tag} ${puttShown(leader.score)}` : "";
+    this.ticker = `PICK YOUR SPOT: ${this.spotFeet.toFixed(1)} FT${toBeat} · ARROWS OR DRAG · ENTER TO PUTT`;
+  }
+
+  /** Locks the spot in: from here it is an ordinary putt. */
+  private confirmSpot(): void {
+    if (!this.spotPick) return;
+    this.spotPick = false;
+    this.spotDrag = null;
+    const c = this.challenge;
+    if (c) c.spot = { ...this.ball };
+    this.ticker = `${this.spotFeet.toFixed(1)} FT · HOLE IT`;
+    this.audio.blip();
+    this.dirty = true;
+    this.publish();
+  }
+
+  /** Marks where this week's holed putts were struck from: the leader in gold, the golfer's own green. */
+  private showPuttMarkers(): void {
+    const rows = (this.puttBoardNow?.rows ?? []).filter((row) => row.spot && row.score > 0);
+    this.view.setDriveMarkers(rows.map((row, n) => ({ ...row.spot!, label: `${n === 0 ? "LEADER " : ""}${row.tag} ${puttShown(row.score)}`, kind: n === 0 ? ("record" as const) : row.tag === this.session?.tag ? ("mine" as const) : ("other" as const) })));
+  }
+
+  /** Backs a golfer on this week's Long Putt with rep (taken off now, as a purchase is; given back if the server says no). */
+  private placeBet(amount: number): void {
+    const server = this.server;
+    const session = this.session;
+    const tag = this.betOn;
+    if (!server || !session || !tag || !(amount > 0) || this.rep < amount) {
+      this.audio.blip();
+      return;
+    }
+    this.spendRep(amount);
+    void puttBet(server, session.token, tag, amount).then((done) => {
+      if (done === true) {
+        this.say(`${amount.toLocaleString()} REP ON ${tag}`, "good", false);
+        this.audio.fanfare(1);
+      } else {
+        this.spendRep(-amount);
+        this.say(done === "closed" ? "BETS ARE CLOSED FOR THIS WEEK" : done === "no-rep" ? "NOT ENOUGH REP ON THE SERVER YET" : done === "not-on-board" ? `${tag} ISN'T ON THE BOARD` : "COULDN'T PLACE THE BET", "bad", false);
+      }
+      this.openDaily("putt");
+    });
+  }
+
+  /** Takes rep off (or, negative, gives it back): kept on this device and saved to the server. */
+  private spendRep(amount: number): void {
+    this.rep = Math.max(0, this.rep - amount);
+    writeRep(this.rep);
+    this.sync();
+    this.dirty = true;
   }
 
   /** Where the ball is aimed (and, for the putt, measured): the challenge's aim point, the pin otherwise. */
@@ -1991,10 +2140,12 @@ export class Game {
     const server = this.server;
     if (!server) return;
     const session = this.session;
-    void (kind === "drive" ? driveBoard(server, session?.token ?? null, rangeOf(weekOf(Date.now()))) : dailyBoard(server, session?.token ?? null, kind)).then((held) => {
+    void (kind === "drive" ? driveBoard(server, session?.token ?? null, rangeOf(weekOf(Date.now()))) : puttBoard(server, session?.token ?? null)).then((held) => {
       if (held && held !== "setup") {
-        this.dailyBoards[kind] = held;
-        if (kind === "drive") this.driveBoardNow = held as DriveBoard;
+        if (kind === "drive") {
+          this.dailyBoards.drive = held as DriveBoard;
+          this.driveBoardNow = held as DriveBoard;
+        } else this.puttBoardNow = held as PuttBoard;
       }
       this.dailyOffline = held === null;
       this.dailyNotSetUp = held === "setup";
@@ -2008,6 +2159,20 @@ export class Game {
     const kind = this.dailyKind;
     const server = this.server;
     const session = this.session;
+    if (kind === "putt") {
+      // A counted putt costs its entry, into the week's pot; without the rep (or a try) it is practice.
+      if (!server || !session || (this.puttBoardNow?.left ?? 0) <= 0 || this.rep < PUTT_ENTRY) return this.beginDaily(kind, null);
+      void puttStart(server, session.token).then((started) => {
+        if (this.menu?.id !== "dailyBoard") return;
+        if (started && started !== "setup") {
+          this.spendRep(PUTT_ENTRY);
+          if (this.puttBoardNow) this.puttBoardNow = { ...this.puttBoardNow, pot: started.pot, left: started.left };
+          this.say(`${PUTT_ENTRY} REP IN THE POT · NOW ${started.pot.toLocaleString()} REP`, "neutral", false);
+        }
+        this.beginDaily(kind, started && started !== "setup" ? started.id : null);
+      });
+      return;
+    }
     if (!server || !session || (this.dailyBoards[kind]?.left ?? 0) <= 0) return this.beginDaily(kind, null);
     void dailyStart(server, session.token, kind).then((started) => {
       if (this.menu?.id !== "dailyBoard") return;
@@ -2018,8 +2183,8 @@ export class Game {
   private beginDaily(kind: DailyKind, id: number | null): void {
     const week = weekOf(Date.now());
     this.course = null;
-    // The drive is on this week's driving range; the putt on Mana Springs.
-    this.useTerrain(kind === "drive" ? rangeTerrain(rangeOf(week)) : demoCourse());
+    // The drive is on this week's driving range; the putt on this week's giant green.
+    this.useTerrain(kind === "drive" ? rangeTerrain(rangeOf(week)) : puttingTerrain(week));
     this.duel = null;
     this.duelResult = null;
     this.menu = null;
@@ -2069,10 +2234,11 @@ export class Game {
     const c = this.challenge;
     if (!c) return;
     const hole = this.hole;
-    const start = c.kind === "putt" ? this.puttStart() : hole.tee;
+    const start = c.kind === "putt" ? this.firstSpot() : hole.tee;
     this.holeState = { ...startHole(hole), ball: start };
     this.view.setDetailFocus([start, ...this.challengeTargets(c.kind)]);
     if (c.kind === "drive") this.showDriveMarkers();
+    else this.showPuttMarkers();
     this.greenHitThisHole = false;
     this.holeRep = 0;
     this.ticker = null;
@@ -2085,6 +2251,10 @@ export class Game {
     this.previewDirty = true;
     this.addressCamera(true);
     this.phase = "aim";
+    // The putt starts with the spot pick.
+    this.spotPick = c.kind === "putt";
+    this.spotDrag = null;
+    if (this.spotPick) this.spotTicker();
     this.dirty = true;
     this.publish();
   }
@@ -2095,14 +2265,17 @@ export class Game {
     if (!c) return;
     const goal = this.goal;
     const lost = result.outcome === "water" || result.outcome === "ob";
-    const from = lost ? Infinity : Math.hypot(result.final.x - goal.x, result.final.z - goal.z) / units.YARD;
     this.calloutQueue.length = 0;
     this.callout = null;
     let points: number;
     if (c.kind === "putt") {
-      const cm = result.outcome === "holed" ? 0 : lost ? Infinity : Math.round(from * units.YARD * 100);
-      points = Number.isFinite(cm) ? puttScore(cm) : 0;
-      c.note = result.outcome === "holed" ? "IN THE HOLE!" : points > 0 ? "FROM THE CUP" : "OFF THE GREEN";
+      // Measured from the spot it was putted from (set when the spot was locked in).
+      const from = c.spot ?? goal;
+      const feet = Math.hypot(from.x - goal.x, from.z - goal.z) / 0.3048;
+      const holed = result.outcome === "holed";
+      points = puttScore(feet, holed);
+      const leader = this.puttBoardNow?.rows[0];
+      c.note = !holed ? (leader && leader.score > 0 ? `MISSED · ${leader.tag}'S ${puttShown(leader.score)} STILL LEADS` : "MISSED · NOBODY'S HOLED ONE YET") : !leader || leader.score <= 0 || points > leader.score ? "NEW LEADER!" : `HOLED! ${leader.tag} STILL LEADS WITH ${puttShown(leader.score)}`;
     } else {
       const yards = Math.round(result.stats.total / units.YARD);
       const surface = result.final.surface;
@@ -2121,10 +2294,10 @@ export class Game {
         : "IN THE FAIRWAY";
       c.spot = { x: result.final.x, z: result.final.z };
     }
-    if ((c.kind === "putt" && points >= puttScore(90)) || (c.kind === "drive" && points >= 300)) this.cheer(points >= DRIVE_ACE ? 1 : 0.8);
+    if ((c.kind === "putt" && points > 0) || (c.kind === "drive" && points >= 300)) this.cheer(points >= DRIVE_ACE || (c.kind === "putt" && points >= 400) ? 1 : 0.8);
     c.points.push(points);
     c.shot += 1;
-    this.ticker = c.kind === "putt" ? `${puttCm(points) === 0 ? "HOLED" : feetInches(puttCm(points))} · ${c.note}` : points >= DRIVE_ACE ? c.note : `${points} YDS · ${c.note}`;
+    this.ticker = c.kind === "putt" ? `${puttShown(points)} · ${c.note}` : points >= DRIVE_ACE ? c.note : `${points} YDS · ${c.note}`;
     // Every challenge is one shot now, so the try ends here.
     const score = points;
     c.score = score;
@@ -2145,10 +2318,13 @@ export class Game {
             this.publish();
           });
       } else {
-        void dailyFinish(server, session.token, c.id, score)
-          .then(() => dailyBoard(server, session.token, kind))
+        void puttFinish(server, session.token, c.id, score, c.spot ?? { x: 0, z: 0 })
+          .then(() => puttBoard(server, session.token))
           .then((held) => {
-            if (held && held !== "setup") this.dailyBoards[kind] = held;
+            if (held && held !== "setup") {
+              this.puttBoardNow = held;
+              if (this.challenge?.kind === "putt") this.showPuttMarkers();
+            }
             this.publish();
           });
       }
@@ -2164,6 +2340,24 @@ export class Game {
     if (!c) return;
     if (c.score === null) return this.challengeShot();
     this.openDaily(c.kind);
+  }
+
+  /** Collects Long Putt winnings on signing in: a pot won, bets won, or bets refunded on a week nobody holed one. */
+  private claimPutt(): void {
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session) return;
+    void puttClaim(server, session.token).then((won) => {
+      if (won.rep <= 0 || this.session !== session) return;
+      this.rep += won.rep;
+      this.repEarned += won.rep;
+      writeRep(this.rep);
+      writeRepEarned(this.repEarned);
+      this.sync();
+      for (const line of won.lines) this.say(`${line.why} · +${line.rep.toLocaleString()} REP`, "good", false);
+      this.audio.fanfare(2);
+      this.publish();
+    });
   }
 
   /** Collects closest-to-the-pin winnings on signing in. */
@@ -3476,6 +3670,20 @@ export class Game {
         else if (!event.repeat && key === "ArrowDown") this.tapAirSpin(1);
         break;
       case "aim":
+        // Long Putt: picking the spot comes first. Up and down move the ball out and in, left and
+        // right round the cup (shift for big steps); Enter or space locks it in.
+        if (this.spotPick && !this.flyover && key !== "Escape") {
+          const step = event.shiftKey ? 5 : 1;
+          if (key === "ArrowUp" || key === "w") this.moveSpot(step, 0);
+          else if (key === "ArrowDown" || key === "s") this.moveSpot(-step, 0);
+          else if (key === "ArrowLeft" || key === "a") this.moveSpot(0, -step * 2);
+          else if (key === "ArrowRight" || key === "d") this.moveSpot(0, step * 2);
+          else if ((key === "Enter" || key === " ") && !event.repeat) this.confirmSpot();
+          else if (key === "f" && !event.repeat) this.toggleFlyover();
+          event.preventDefault();
+          this.publish();
+          break;
+        }
         if (this.flyover && !(key === "a" || key === "d" || key === "ArrowLeft" || key === "ArrowRight")) {
           // Any key but the aiming ones ends the flyover and returns to the shot. Aiming and
           // shaping work during it, so the line can be set while looking down the hole.
@@ -3598,6 +3806,12 @@ export class Game {
           break;
         }
         if (this.meter.stage !== "idle") break;
+        // Long Putt's spot pick: a drag moves the ball (across: round the cup; up and down: out and in); a tap locks it in.
+        if (this.spotPick) {
+          this.spotDrag = { x: event.clientX, y: event.clientY };
+          this.spotMoved = false;
+          break;
+        }
         // The easter egg: a tap on a pitch mark fixes it (a mouse fixes one just by passing over it).
         if (event.pointerType !== "mouse" && this.fixPitchMarkAt(event)) break;
         // A finger can also turn the aim: see onPointerMove.
@@ -3618,6 +3832,20 @@ export class Game {
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
+    const spot = this.spotDrag;
+    if (this.phase === "aim" && this.spotPick && spot) {
+      // A foot for every 12 pixels.
+      const across = Math.trunc((event.clientX - spot.x) / 12);
+      const up = Math.trunc((spot.y - event.clientY) / 12);
+      if (across !== 0 || up !== 0) {
+        this.moveSpot(up, across * 2);
+        spot.x += across * 12;
+        spot.y -= up * 12;
+        this.spotMoved = true;
+        this.publish();
+      }
+      return;
+    }
     const drag = this.aimDrag;
     if (this.phase === "aim" && drag && drag.id === event.pointerId) {
       // A finger that sets off sideways, before any backswing, is turning the aim, not swinging.
@@ -3659,6 +3887,12 @@ export class Game {
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
+    if (this.spotDrag) {
+      // A tap without a drag locks the spot in.
+      if (!this.spotMoved && this.phase === "aim" && event.type === "pointerup") this.confirmSpot();
+      this.spotDrag = null;
+      return;
+    }
     if (this.aimDrag?.id === event.pointerId) this.aimDrag = null;
     if (this.swingAt?.id === event.pointerId) this.swingAt = null;
     const swipe = this.lockerTouch;
@@ -4172,7 +4406,7 @@ export class Game {
       contest: this.pinActive
         ? `CLOSEST TO THE PIN · ONE SHOT${this.pinCounts ? "" : " · PRACTICE"}`
         : this.challenge
-          ? `${DAILY_NAMES[this.challenge.kind]}${this.challenge.kind === "putt" ? " · ONE PUTT" : " · ONE DRIVE"}${this.challenge.counts ? "" : " · PRACTICE"}`
+          ? `${DAILY_NAMES[this.challenge.kind]}${this.challenge.kind === "putt" ? (this.spotPick ? " · PICK YOUR SPOT" : ` · ${this.spotFeet.toFixed(1)} FT`) : " · ONE DRIVE"}${this.challenge.counts ? "" : " · PRACTICE"}`
           : null,
       duel: this.duel ? { rival: this.duel.from, rivalStrokes: this.duel.fromStrokes, rivalToPar: this.duel.fromToPar, result: this.duelResult } : this.teeLeader() ? { rival: this.teeLeader()!.tag, rivalStrokes: this.teeLeader()!.strokes, rivalToPar: this.teeLeader()!.toPar, result: this.duelResult } : null,
       nickname: this.who.nickname,

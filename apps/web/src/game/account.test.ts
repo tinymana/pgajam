@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, dailyStart, dailyFinish, dailyBoard, driveBoard, driveFinish, online, ping, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, dailyStart, dailyFinish, dailyBoard, driveBoard, driveFinish, puttBet, puttBoard, puttClaim, puttFinish, puttStart, online, ping, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
 
 const SERVER = { url: "https://example.test", key: "public-key" };
 const answer = (body: unknown, ok = true) => {
@@ -208,6 +208,27 @@ describe("longest drive on the driving ranges", () => {
     expect(await driveBoard(SERVER, "t-1", 0, fetcher)).toEqual({ left: 5, rows: [{ tag: "IAN", score: 300, photo: null, spot: null }], last: [], record: null, older: true });
     expect(await driveFinish(SERVER, "t-1", 1, 280, 0, { x: 1, z: 2 }, fetcher)).toBe(true);
     expect(calls).toEqual(["teejam_drive_board", "teejam_daily_board", "teejam_drive_finish", "teejam_daily_finish"]);
+  });
+});
+
+describe("long putt: HORSE with a pot and bets", () => {
+  it("starts, finishes, bets, reads the board and claims", async () => {
+    const started = answer({ ok: true, id: 7, left: 4, pot: 1100 });
+    expect(await puttStart(SERVER, "t-1", started.fetcher)).toEqual({ id: 7, left: 4, pot: 1100 });
+    expect(started.calls[0]!.body).toEqual({ p_token: "t-1" });
+    const finished = answer({ ok: true });
+    expect(await puttFinish(SERVER, "t-1", 7, 501.2, { x: 150, z: 160 }, finished.fetcher)).toBe(true);
+    expect(finished.calls[0]!.body).toEqual({ p_token: "t-1", p_id: 7, p_score: 501, p_x: 150, p_z: 160 });
+    const bet = answer({ ok: true });
+    expect(await puttBet(SERVER, "t-1", "AAA", 300, bet.fetcher)).toBe(true);
+    expect(bet.calls[0]!.body).toEqual({ p_token: "t-1", p_tag: "AAA", p_amount: 300 });
+    expect(await puttBet(SERVER, "t-1", "AAA", 300, answer({ ok: false, reason: "closed" }).fetcher)).toBe("closed");
+    const board = await puttBoard(SERVER, "t-1", answer({ ok: true, left: 4, pot: 2100, rolled: 1100, betsOpen: true, rows: [{ tag: "AAA", score: 501, photo: null, x: 150, z: 160, backing: 300 }], mine: [{ tag: "AAA", amount: 300 }], last: { tag: null, score: null, pot: 1100, rolled: true } }).fetcher);
+    expect(board).toEqual({ left: 4, pot: 2100, rolled: 1100, betsOpen: true, rows: [{ tag: "AAA", score: 501, photo: null, spot: { x: 150, z: 160 }, backing: 300 }], mine: [{ tag: "AAA", amount: 300 }], last: { tag: null, score: 0, pot: 1100, rolled: true } });
+    expect(await puttClaim(SERVER, "t-1", answer({ ok: true, rep: 1700, lines: [{ why: "LONG PUTT POT", rep: 1200 }, { why: "BET WON", rep: 500 }] }).fetcher)).toEqual({ rep: 1700, lines: [{ why: "LONG PUTT POT", rep: 1200 }, { why: "BET WON", rep: 500 }] });
+    const missing = async () => ({ ok: false, status: 404, json: async () => ({}) });
+    expect(await puttBoard(SERVER, "t-1", missing)).toBe("setup");
+    expect(await puttStart(SERVER, "t-1", missing)).toBe("setup");
   });
 });
 

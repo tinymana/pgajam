@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAILY_NAMES, DRIVE_ACE, driveScore, gustOf, puttCm, puttFeet, puttScore, rangeOf, weeklyWind } from "./dailies";
+import { DAILY_NAMES, DRIVE_ACE, driveScore, gustOf, puttScore, puttShown, rangeOf, weeklyWind } from "./dailies";
 
 describe("daily challenges", () => {
   it("is down to the longest drive and the long putt (target practice is gone)", () => {
@@ -36,15 +36,12 @@ describe("daily challenges", () => {
     expect(weeklyWind("drive", 10)).not.toEqual(weeklyWind("drive", 11));
   });
 
-  it("long putt: nearest the cup scores highest, holed best of all", () => {
-    expect(puttScore(0)).toBe(3000);
-    expect(puttScore(45.6)).toBe(2954);
-    expect(puttScore(5000)).toBe(0);
-    expect(puttCm(puttScore(120))).toBe(120);
-    for (let week = 0; week < 20; week++) {
-      expect(puttFeet(week)).toBeGreaterThanOrEqual(35);
-      expect(puttFeet(week)).toBeLessThan(65);
-    }
+  it("long putt: a holed putt scores its length in tenths of a foot, a miss nothing", () => {
+    expect(puttScore(50.14, true)).toBe(501);
+    expect(puttScore(50.16, true)).toBe(502);
+    expect(puttScore(80, false)).toBe(0);
+    expect(puttShown(501)).toBe("50.1 FT");
+    expect(puttShown(0)).toBe("MISSED");
     expect(weeklyWind("putt", 4).mph).toBe(0);
   });
 });

@@ -511,11 +511,20 @@ test("daily challenges: long putt and longest drive, as practice", async ({ page
   // Long putt: one putt across the green, nearest the cup wins.
   await page.keyboard.press("d");
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.title === "LONG PUTT");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.title === "LONG PUTT · HORSE");
+  await shot(page, "05f9-putt-board", 600);
   await page.keyboard.press("Enter");
   await waitPhase(page, ["aim"]);
   expect((await state(page)).isPutter).toBe(true);
-  await shot(page, "05g-putt-green", 2500);
+  // HORSE: pick the spot first. Up moves the ball further out (shift: five feet a press).
+  expect((await state(page)).contest).toContain("PICK YOUR SPOT");
+  await shot(page, "05g0-putt-spot-start", 2500);
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("ArrowRight");
+  await shot(page, "05g1-putt-spot-moved", 1200);
+  await page.keyboard.press("Enter");
+  expect((await state(page)).contest).not.toContain("PICK YOUR SPOT");
+  await shot(page, "05g-putt-green", 1500);
   expect(await page.evaluate(() => window.__arcadeGolf!.autoShot())).toBe(true);
   await page.waitForTimeout(400);
   await page.evaluate(() => window.__arcadeGolf!.settle());
