@@ -1229,7 +1229,8 @@ export class GolferRig {
 
   /**
    * Turns a hand about its forearm so the fist runs along the shaft, thumb toward the club head, as
-   * in a real grip. The forearm takes half the turn, so the wrist does not wring.
+   * in a real grip (the forearm takes half the turn, so the wrist does not wring), then bends the
+   * wrist so the fist's grip line lies along the shaft.
    */
   private holdShaft(side: "Left" | "Right"): void {
     const hand = INDEX[`${side}Hand`]!;
@@ -1244,6 +1245,11 @@ export class GolferRig {
     const angle = Math.atan2(this.v4.crossVectors(now, want).dot(axis), now.dot(want));
     this.rot[hand]!.premultiply(this.q1.setFromAxisAngle(axis, angle));
     this.rot[forearm]!.premultiply(this.q1.setFromAxisAngle(axis, angle / 2));
+    // Then the wrist cocks (or bows) the rest of the way, so the shaft runs through the fist along
+    // its grip line, not just across it. The grip line slants across the fingers, so this is a
+    // modest bend at address (about 20°).
+    now.copy(this.fistOf(side).thumb).applyQuaternion(this.rot[hand]!).normalize();
+    this.rot[hand]!.premultiply(this.q1.setFromUnitVectors(now, this.v3.copy(this.clubDir).normalize()));
   }
 
   private solve(pose: Pose): void {

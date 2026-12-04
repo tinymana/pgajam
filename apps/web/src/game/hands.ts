@@ -1,11 +1,15 @@
 /**
  * Closed hands. The studio's golfers have no finger joints: each hand is one bone, modelled open.
  * So the fingers are closed once, in the mesh itself, as it loads: every finger point past the
- * knuckles is bent round in an arc toward the palm, as if wrapped round a grip, and the spread
- * fingers are drawn a little together. The thumb is left as it is, to lie along the shaft.
+ * knuckles is wrapped round a grip lying just off the palm, and the spread fingers are drawn a
+ * little together. The thumb is left as it is, to lie along the shaft.
  *
- * The rig then turns each hand so its fist runs along the shaft (thumb pointing down it, as in a
- * real grip) and puts the shaft through the middle of the fist (see `Fist`).
+ * As in a real grip, the shaft runs across the fingers on a slant (from the little finger's root
+ * toward the index finger's middle), so the knuckle line the fingers curl from is slanted too: the
+ * index finger starts its curl further from the wrist than the little finger.
+ *
+ * The rig then turns each hand so its fist runs along the shaft (thumb side toward the head, as in
+ * a real grip) and puts the shaft through the middle of the fist (see `Fist`).
  */
 import * as THREE from "three/webgpu";
 
@@ -13,9 +17,18 @@ import * as THREE from "three/webgpu";
 export interface Fist {
   /** From the wrist joint to the middle of the fist, where the shaft runs. */
   centre: THREE.Vector3;
-  /** Along the knuckles toward the thumb: the way the shaft runs through the fist (toward the club head). */
+  /** The way the shaft runs through the fist toward the club head: toward the thumb side, slanting away from the wrist. */
   thumb: THREE.Vector3;
 }
+
+/** How far the knuckle line (and so the shaft) slants: metres further from the wrist per metre toward the thumb. */
+const SLANT = 0.7;
+/** The grip the fingers wrap, as a share of the hand's length (the studio's hands are big: about 1.75 cm for a 19.5 cm hand). */
+const GRIP = 0.09;
+/** How far round the fingers wrap, for their length: a little more than rolling them round the grip would give, so the tips come back over it. */
+const WRAP = 1.4;
+/** The furthest a fingertip turns, radians (about 240°). */
+const CURL = 4.2;
 
 /** A hand's directions at rest: along it (wrist to fingertips), across it toward the thumb, and toward the palm. */
 function handFrame(forearm: THREE.Vector3, wrist: THREE.Vector3, left: boolean): { along: THREE.Vector3; thumb: THREE.Vector3; palm: THREE.Vector3 } {
@@ -29,7 +42,13 @@ function handFrame(forearm: THREE.Vector3, wrist: THREE.Vector3, left: boolean):
 /** Fallback for before a body's mesh has loaded: a typical hand. */
 export function defaultFist(forearm: THREE.Vector3, wrist: THREE.Vector3, left: boolean): Fist {
   const f = handFrame(forearm, wrist, left);
-  return { centre: f.along.clone().multiplyScalar(0.105).addScaledVector(f.palm, 0.034), thumb: f.thumb };
+  return { centre: f.along.clone().multiplyScalar(0.095).addScaledVector(f.palm, 0.035), thumb: f.thumb.clone().addScaledVector(f.along, SLANT).normalize() };
+}
+
+function percentile(values: number[], share: number): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))]!;
 }
 
 /**
@@ -82,34 +101,43 @@ export function closeFists(geometry: THREE.BufferGeometry, joints: THREE.Vector3
     const palm = new THREE.Vector3().crossVectors(along, thumb).multiplyScalar(side === "Left" ? 1 : -1);
     let across = 0;
     for (const i of points) across = Math.max(across, p.fromBufferAttribute(position, i).sub(wrist).dot(thumb));
-    // Knuckles a little under halfway along; the fist curls round a grip about a seventh of the hand's length in radius.
+    // Knuckles a little under halfway along (on the line across the middle finger); the thumb is the
+    // part of the hand furthest to the thumb side, and is left straight.
     const knuckles = 0.47 * length;
-    const radius = 0.15 * length;
     const fingers = length - knuckles;
-    // The thumb is the part of the hand furthest to the thumb side; it is left straight.
     const thumbEdge = 0.6 * across;
-    const bend: { i: number; s: number; w: number; q: number }[] = [];
+    const finger: { i: number; s: number; w: number; q: number }[] = [];
     for (const i of points) {
       p.fromBufferAttribute(position, i).sub(wrist);
-      const s = p.dot(along) - knuckles;
       const w = p.dot(thumb);
-      if (s <= 0 || w >= thumbEdge) continue;
-      bend.push({ i, s, w, q: p.dot(palm) });
+      if (w >= thumbEdge) continue;
+      finger.push({ i, s: p.dot(along), w, q: p.dot(palm) });
     }
-    // Draw the spread fingers toward their middle as they curl.
-    const ws = bend.map((b) => b.w).sort((a, b) => a - b);
-    const middle = ws.length ? ws[Math.floor(ws.length / 2)]! : 0;
-    for (const { i, s, w, q } of bend) {
-      const angle = Math.min(s / radius, 3.3);
-      const r = radius - q;
+    const past = finger.filter((f) => f.s > knuckles);
+    const middle = percentile(past.map((f) => f.w), 0.5);
+    // The hands are thick (about 5 cm): the grip lies on the palm side of the fingers, its middle a
+    // grip's radius out from their palm surface, and each finger rolls round it at its own depth.
+    const surface = percentile(past.map((f) => f.q), 0.95);
+    const core = percentile(past.map((f) => f.q), 0.5);
+    const centre = surface + GRIP * length;
+    const roll = centre - core;
+    for (const { i, s: at, w, q } of finger) {
+      const start = knuckles + (w - middle) * SLANT;
+      const s = at - start;
+      if (s <= 0) continue;
+      const angle = Math.min((WRAP * s) / roll, CURL);
+      const r = centre - q;
       const t = Math.min(1, s / fingers);
       p.copy(wrist)
-        .addScaledVector(along, knuckles + r * Math.sin(angle))
-        .addScaledVector(palm, radius - r * Math.cos(angle))
+        .addScaledVector(along, start + r * Math.sin(angle))
+        .addScaledVector(palm, centre - r * Math.cos(angle))
         .addScaledVector(thumb, middle + (w - middle) * (1 - 0.3 * t));
       position.setXYZ(i, p.x, p.y, p.z);
     }
-    fists.push({ centre: along.clone().multiplyScalar(knuckles).addScaledVector(palm, radius), thumb: thumb.clone() });
+    fists.push({
+      centre: along.clone().multiplyScalar(knuckles).addScaledVector(palm, centre).addScaledVector(thumb, middle),
+      thumb: thumb.clone().addScaledVector(along, SLANT).normalize(),
+    });
   }
   position.needsUpdate = true;
   geometry.computeVertexNormals();

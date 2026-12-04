@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Hands wrap the grip.** The fists closed round a spot only 2.5 cm out from the middle of the hand, but the golfers' hands are about 5 cm thick, so the shaft ran through the palm and the fingers folded into a lump beside it. The fingers now wrap a grip lying just off the palm, on a slant across them as in a real grip, and the wrist cocks so the shaft runs through the fist rather than along the hand.
 - **Shinier clubs.** The clubs now catch the sun: the chrome and the driver's finish have highlights instead of flat colour. (The Celestial set Ian sent was tried as everyone's clubs and put back, at his call: up close its heads were too blocky. The tools to convert a Meshy set stay, for a more detailed set later.)
 - **Golfers stand taller.** The mocap golfer's rounded back and dropped head read as hunched on our big-headed golfers. Part of the curl is now taken out of the spine and neck (the bend at the hips is kept), so the chest and head sit up; the hands still find the club.
 - **Putt-victory reaction.** Hole a long putt (over 9 m) and the camera turns to the golfer: he crouches over the line, then throws his arms up. It's from the Putt_Victory clip Ian sent.
