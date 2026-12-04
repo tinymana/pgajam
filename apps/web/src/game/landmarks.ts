@@ -207,7 +207,7 @@ export function placeLandmarks(terrain: Terrain): Landmark[] {
       }
     }
     if (!best) return;
-    placed.push({ kind, x: best.x, z: best.z, y, yaw: facing(best.x, best.z, centre.x, centre.z), size, clear: 0, motion });
+    placed.push({ kind, x: best.x, z: best.z, y, yaw: facing(best.x, best.z, centre.x, centre.z), size, clear: 0, ...(motion ? { motion } : {}) });
   };
 
   const biome = course.biome;
