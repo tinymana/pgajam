@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fix: the golfer portraits in setup can be tapped or clicked.** Before, a tap went straight through them to the course behind, so on a phone a new golfer couldn't get past step 3. The phone test caught it. The welcome callout no longer sits over the setup's first title either.
 - **Skins mode for tee times.** Starting a tee time now asks: stroke play, or skins at 10, 25, 50 or 100 rep a hole.
   - **How it plays:** each golfer's first round there is their skins card, and they ante the rep for every hole. Each hole is worth the ante times the number of golfers in. The lowest score on a hole, alone, takes it; a tie carries it on to the next hole. Anything still carried after the last hole is split among those tied on it.
   - **The table:** the tee time's screen shows who took each hole and every golfer's skins and net rep, live as cards come in.

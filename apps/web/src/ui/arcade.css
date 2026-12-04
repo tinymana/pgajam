@@ -999,6 +999,8 @@ body.hold-burst .perfect-burst * { animation-delay: -0.3s !important; animation-
   color: #fff;
   font: inherit;
   cursor: pointer;
+  /* The overlay ignores the pointer; its buttons opt back in (without this a tap fell through to the course). */
+  pointer-events: auto;
   transition: transform 0.12s, border-color 0.12s;
 }
 .portrait img {

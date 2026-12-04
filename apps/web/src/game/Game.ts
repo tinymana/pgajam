@@ -1818,10 +1818,8 @@ export class Game {
         return;
       }
       this.adopt(result.tag, result.token, { rep: result.rep, repEarned: result.repEarned, locker: result.locker }, result.created);
-      if (result.created) {
-        this.say(`WELCOME, ${result.tag} · THAT PIN IS YOURS NOW`, "good", false);
-        return this.startSetup();
-      }
+      // The setup's first screen says welcome (a callout too would sit on top of its title on a phone).
+      if (result.created) return this.startSetup();
       this.toCard();
     });
   }
