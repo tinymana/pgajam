@@ -290,6 +290,58 @@ export async function dailyBoard(server: Server, token: string | null, kind: Dai
   };
 }
 
+// --- Longest Drive on the driving ranges (0011_driving_ranges.sql) ---
+
+/** Where a drive stopped on its range, metres. */
+export interface DriveSpot {
+  x: number;
+  z: number;
+}
+
+/** This week's Longest Drive board: each golfer's best with where it stopped, and the range's all-time record. */
+export interface DriveBoard extends DailyBoard {
+  rows: (DailyBoard["rows"][number] & { spot: DriveSpot | null })[];
+  /** The longest drive ever hit on this range (any week), or null if none yet. */
+  record: { tag: string; score: number; spot: DriveSpot | null } | null;
+  /** True while the server lacks the driving ranges' update: no spots or records, tries still count. */
+  older: boolean;
+}
+
+const spotOf = (row: Record<string, unknown>): DriveSpot | null => {
+  const x = row["x"];
+  const z = row["z"];
+  return typeof x === "number" && typeof z === "number" && Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null;
+};
+
+/** Records a finished Longest Drive with its range and where it stopped (on an older server, just the score). */
+export async function driveFinish(server: Server, token: string, id: number, score: number, arena: number, spot: DriveSpot, fetcher: Fetch = defaultFetch): Promise<boolean> {
+  const body = await call(server, "teejam_drive_finish", { p_token: token, p_id: id, p_score: Math.max(0, Math.round(score)), p_arena: arena, p_x: spot.x, p_z: spot.z }, fetcher);
+  if (body?.[NOT_SET_UP] === true) return dailyFinish(server, token, id, score, fetcher);
+  return body !== null && body["ok"] === true;
+}
+
+/** This week's Longest Drive board on a range. Null when it cannot be had; "setup" when the server has no daily challenges at all. */
+export async function driveBoard(server: Server, token: string | null, arena: number, fetcher: Fetch = defaultFetch): Promise<DriveBoard | "setup" | null> {
+  const body = await call(server, "teejam_drive_board", { p_token: token, p_arena: arena }, fetcher);
+  if (body?.[NOT_SET_UP] === true) {
+    // The server has not had 0011 yet: the plain board, without spots or a record.
+    const plain = await dailyBoard(server, token, "drive", fetcher);
+    if (!plain || plain === "setup") return plain;
+    return { ...plain, rows: plain.rows.map((row) => ({ ...row, spot: null })), record: null, older: true };
+  }
+  const rows = body?.["rows"];
+  if (!body || body["ok"] !== true || !Array.isArray(rows)) return null;
+  const records = (list: unknown): Record<string, unknown>[] => (Array.isArray(list) ? list.filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null) : []);
+  const record = typeof body["record"] === "object" && body["record"] !== null ? (body["record"] as Record<string, unknown>) : null;
+  return {
+    rows: records(rows).map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), score: count(row["score"]), photo: pictureOf(row["photo"]), spot: spotOf(row) })),
+    left: count(body["left"]),
+    last: records(body["last"]).map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), place: count(row["place"]), rep: count(row["rep"]) })),
+    record: record ? { tag: String(record["tag"] ?? "???").slice(0, 12), score: count(record["score"]), spot: spotOf(record) } : null,
+    older: false,
+  };
+}
+
 // --- Challenges: one golfer dares another to beat their round on the same course and holes ---
 
 /** How to build a challenge's course again. */

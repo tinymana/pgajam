@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Driving ranges for Longest Drive.** Twelve ranges, a new one each week, each with its own name (The Launch Pad, The Ski Jump, Devil's Drop, The Wind Tunnel…):
+  - **The layout:** a tight fairway framed by bunkers, then a giant hill. Clear the crest and the long slope beyond runs the ball on. Down that slope is an obstacle course of pot bunkers, mounds that kick the ball aside, and on some ranges a pond.
+  - **The ace:** the cup sits in the valley 306–330 yards out. Miss everything with a near-perfect drive and you can hole it. An ace tops the board.
+  - **Wild wind:** 12–20 mph (the Wind Tunnel 24), gusting harder or softer on every try.
+  - **Markers:** this week's best drives stand on the range where they stopped, with names and yards; yours is in green.
+  - **World records:** each range keeps its all-time longest drive, marked in gold and held over every time the range comes back round.
 - **Target Practice is gone**, and **Bullseye Drive is now Longest Drive**: one drive, no target, just distance. Stop it on the fairway and every yard counts; off the fairway it scores nothing. The daily challenges are now Closest to the Pin, Long Putt and Longest Drive.
 - **A real grip.** Following Ian's reference photo, each hand now sits on the shaft the way a real golfer's does. The lead hand's back faces the target and the trail hand's palm faces it, over the lead thumb, with the hands stacked down the shaft. Only a finger's width of grip shows above the top hand (it was about 6 cm).
 - **Club heads the right way round.** The new clubs' heads pointed back at the golfer with their faces turned away, and weren't laid flat. The game couldn't work out which side of the shaft their toe was on. Now the toe points away from the golfer, the face looks at the target, and the sole sits flat on the ground.

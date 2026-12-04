@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, dailyStart, dailyFinish, dailyBoard, online, ping, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
+import { answerChallenge, board, feetInches, pinBoard, pinClaim, pinFinish, pinStart, changePin, profile, resume, saveProfile, challenges, cleanTag, outcome, sendChallenge, load, myPhoto, postScore, roundStart, dailyStart, dailyFinish, dailyBoard, driveBoard, driveFinish, online, ping, setPhoto, reconcile, save, signIn, validPin, validTag, type Save } from "./account";
 
 const SERVER = { url: "https://example.test", key: "public-key" };
 const answer = (body: unknown, ok = true) => {
@@ -183,6 +183,31 @@ describe("accounts", () => {
     const missing = async () => ({ ok: false, status: 404, json: async () => ({ code: "PGRST202" }) });
     expect(await dailyBoard(SERVER, "t-1", "drive", missing)).toBe("setup");
     expect(await dailyBoard(SERVER, "t-1", "drive", answer({}, false).fetcher)).toBeNull();
+  });
+});
+
+describe("longest drive on the driving ranges", () => {
+  it("records where a drive stopped, and reads the board with spots and the range's record", async () => {
+    const finished = answer({ ok: true });
+    expect(await driveFinish(SERVER, "t-1", 12, 301.6, 4, { x: 150.5, z: 210.25 }, finished.fetcher)).toBe(true);
+    expect(finished.calls[0]!.body).toEqual({ p_token: "t-1", p_id: 12, p_score: 302, p_arena: 4, p_x: 150.5, p_z: 210.25 });
+    const read = answer({ ok: true, left: 2, rows: [{ tag: "IAN", score: 312, photo: null, x: 148, z: 200 }, { tag: "OLD", score: 290, photo: null, x: null, z: null }], record: { tag: "WR", score: 344, x: 151, z: 170, week: 2950 }, last: [] });
+    const board = await driveBoard(SERVER, "t-1", 4, read.fetcher);
+    expect(read.calls[0]!.body).toEqual({ p_token: "t-1", p_arena: 4 });
+    expect(board).toEqual({ left: 2, rows: [{ tag: "IAN", score: 312, photo: null, spot: { x: 148, z: 200 } }, { tag: "OLD", score: 290, photo: null, spot: null }], record: { tag: "WR", score: 344, spot: { x: 151, z: 170 } }, last: [], older: false });
+  });
+
+  it("falls back to the plain daily board and finish on a server without the update", async () => {
+    // The new functions 404; the old ones answer.
+    const calls: string[] = [];
+    const fetcher = async (url: string) => {
+      calls.push(url.slice(url.lastIndexOf("/") + 1));
+      if (url.endsWith("teejam_drive_board") || url.endsWith("teejam_drive_finish")) return { ok: false, status: 404, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => ({ ok: true, left: 5, rows: [{ tag: "IAN", score: 300, photo: null }], last: [] }) };
+    };
+    expect(await driveBoard(SERVER, "t-1", 0, fetcher)).toEqual({ left: 5, rows: [{ tag: "IAN", score: 300, photo: null, spot: null }], last: [], record: null, older: true });
+    expect(await driveFinish(SERVER, "t-1", 1, 280, 0, { x: 1, z: 2 }, fetcher)).toBe(true);
+    expect(calls).toEqual(["teejam_drive_board", "teejam_daily_board", "teejam_drive_finish", "teejam_daily_finish"]);
   });
 });
 

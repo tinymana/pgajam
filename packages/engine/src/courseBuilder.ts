@@ -1,4 +1,5 @@
 import { SURFACE, Terrain, distance, pondNorm, segmentDistance, type CourseData, type HoleData, type Point2, type Pond, type Tree } from "./course";
+import { PI, cos as dcos } from "./dmath";
 import { Rng } from "./rng";
 
 /**
@@ -55,6 +56,58 @@ export interface CourseSpec {
   readonly wasteBeyond?: number;
   /** Testing aid: make every in-bounds cell this surface. */
   readonly uniformSurface?: number;
+  /**
+   * Shaped land added to the broad relief: hills and mounds (the driving ranges' big hills, D-68).
+   * Each is a smooth bell, `height` metres at its middle, falling to nothing at `rx` across and at
+   * `rzPlus` / `rzMinus` along z on either side, so a hill can rise steeply and fall away long.
+   * Courses without them are unchanged.
+   */
+  readonly landforms?: readonly Landform[];
+}
+
+export interface Landform {
+  readonly x: number;
+  readonly z: number;
+  readonly rx: number;
+  /** Reach on the side of larger z, and of smaller z. */
+  readonly rzPlus: number;
+  readonly rzMinus: number;
+  /** Metres at the middle; negative for a hollow. */
+  readonly height: number;
+  /**
+   * "ramp": a ridge across the land (rx is its half-length, flat along most of it). It rises as a
+   * smooth bell from rzPlus away on the larger-z side, then runs down a long, even slope over
+   * rzMinus on the other side to `drop` metres below the land, and stays down there. A ball that
+   * lands on the slope keeps running. Otherwise a bell.
+   */
+  readonly shape?: "bell" | "ramp";
+  readonly drop?: number;
+}
+
+/** The ramp's fall over its slope, 0 at the crest to 1 at the foot: even, with rounded ends (15% each). */
+function rampFall(t: number): number {
+  const a = 0.15;
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  if (t < a) return (t * t) / (2 * a * (1 - a));
+  if (t > 1 - a) return 1 - ((1 - t) * (1 - t)) / (2 * a * (1 - a));
+  return (t - a / 2) / (1 - a);
+}
+
+/** A landform's height at (x, z): a cosine bell smooth to its edge, or a ramp (see Landform). */
+export function landformHeight(form: Landform, x: number, z: number): number {
+  if (form.shape === "ramp") {
+    const across = 1 - smoothstep(0.75, 1, Math.abs(x - form.x) / form.rx);
+    if (across <= 0) return 0;
+    const s = z - form.z;
+    if (s >= 0) return s >= form.rzPlus ? 0 : across * form.height * (0.5 + 0.5 * dcos((PI * s) / form.rzPlus));
+    const drop = form.drop ?? 0;
+    return across * (form.height - (form.height + drop) * rampFall(-s / form.rzMinus));
+  }
+  const dx = (x - form.x) / form.rx;
+  const dz = (z - form.z) / (z >= form.z ? form.rzPlus : form.rzMinus);
+  const r = Math.sqrt(dx * dx + dz * dz);
+  return r >= 1 ? 0 : form.height * (0.5 + 0.5 * dcos(PI * r));
 }
 
 const HEIGHT_CELL = 2;
@@ -134,10 +187,13 @@ export function buildCourse(spec: CourseSpec): CourseData {
   const mid = makeNoise(root.stream("mid"), 16, 16);
   const fine = makeNoise(root.stream("fine"), 60, 60);
 
+  const landforms = spec.landforms ?? [];
   const smoothBase = (x: number, z: number): number => {
     const u = (x - spec.originX) / spec.width;
     const v = (z - spec.originZ) / spec.depth;
-    return (broad(u, v) - 0.5) * spec.reliefBroad + (mid(u, v) - 0.5) * spec.reliefBroad * 0.3;
+    let h = (broad(u, v) - 0.5) * spec.reliefBroad + (mid(u, v) - 0.5) * spec.reliefBroad * 0.3;
+    for (const form of landforms) h += landformHeight(form, x, z);
+    return h;
   };
   const bumps = (x: number, z: number): number => {
     const u = (x - spec.originX) / spec.width;

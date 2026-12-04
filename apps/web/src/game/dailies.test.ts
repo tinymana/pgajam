@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAILY_NAMES, driveScore, puttCm, puttFeet, puttScore, weeklyWind } from "./dailies";
+import { DAILY_NAMES, DRIVE_ACE, driveScore, gustOf, puttCm, puttFeet, puttScore, rangeOf, weeklyWind } from "./dailies";
 
 describe("daily challenges", () => {
   it("is down to the longest drive and the long putt (target practice is gone)", () => {
@@ -12,6 +12,22 @@ describe("daily challenges", () => {
     expect(driveScore(325.6, true)).toBe(326);
     expect(driveScore(340, false)).toBe(0);
     expect(driveScore(-3, true)).toBe(0);
+    // Nothing but an ace scores the ace.
+    expect(driveScore(5000, true)).toBe(DRIVE_ACE - 1);
+  });
+
+  it("is played on this week's range, in a range's wind that gusts from try to try", () => {
+    expect(rangeOf(2969)).toBe(2969 % 12);
+    expect(rangeOf(2970)).not.toBe(rangeOf(2969));
+    for (let week = 2960; week < 2972; week++) {
+      expect(weeklyWind("drive", week).mph).toBeGreaterThanOrEqual(9);
+      expect(weeklyWind("drive", week).mph).toBeLessThanOrEqual(30);
+    }
+    expect(gustOf("a")).toBe(gustOf("a"));
+    for (const seed of ["a", "b", "c", "d"]) {
+      expect(gustOf(seed)).toBeGreaterThanOrEqual(0.75);
+      expect(gustOf(seed)).toBeLessThanOrEqual(1.4);
+    }
   });
 
   it("the wind is the same all week for everyone, and differs by challenge and week", () => {

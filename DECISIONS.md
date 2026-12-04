@@ -504,3 +504,21 @@ Across 31 generated courses every first loop still gets its clubhouse, hut and s
 - **Target Practice** (nine balls at bullseyes 75, 125 and 175 yards out) is taken out: the menu entry, its board, its rules (dailies.ts), its art and the ground-painted bullseyes. The server's `targets` kind stays in its tables, unused.
 - **Longest Drive** replaces Bullseye Drive on the same hole (Mana Springs 3) and the same server kind (`drive`), so tries and boards carry on. No target is painted. The drive is aimed straight down the hole (a point 290 yards out, unseen). Score = yards the ball went (rounded) if it stops on the fairway, else 0, as in a real long-drive contest. This week's existing `drive` scores were yards plus a ring bonus of at most 50. They stay on this week's board, which resets on Monday.
 - Callouts: "IN THE FAIRWAY", "BOMBED IT!" (300+), "MONSTER DRIVE!" (330+), or "<yards> YDS BUT OFF THE FAIRWAY · NO SCORE". The crowd cheers drives of 300+ and putts within 90 cm. It used to cheer any putt scoring 50 or more of 3,000, which was nearly every putt.
+
+## D-68 — Twelve driving ranges for Longest Drive, with markers, world records, gusts and aces (4 Dec 2026)
+
+**Asked for by:** creative director: markers of where others hit; high wind; bunkers giving a tight space; a giant hill that adds roll, with obstacles on it "almost like an obstacle course"; "12 of these … they rotate each week"; a world record "held over each session"; and "if you miss all the hazards you can hole in one". He chose one record per range, and golf hazards (not new bouncing-prop physics) for the obstacles.
+
+- **Engine (packages/engine/src/courses/ranges.ts).** Twelve ranges built from their number alone (`driving-range-<n>`), parkland/links/desert in turn, 320 × 520 m. Each is one par 4:
+  - a tight fairway (24–33 m) with bunkers framing it from 110 m to the crest;
+  - a ridge across the range, its crest 130–175 m out and 14–22 m above the tee. A new `ramp` landform (an optional `landforms` list on CourseSpec; existing courses are unchanged and their golden hashes still match) gives a bell-shaped front, then an even slope of about 25% down to the valley;
+  - pot bunkers (2–4) and mounds (3–6) down the slope, and on half the ranges a pond beside the green;
+  - the green in the valley 280–302 m (306–330 yards) out.
+
+  Week → range is `week % 12`.
+- **Roll physics unchanged.** On fairway the ball slows at 0.2 g plus drag; even a 25% slope doesn't speed it up, it only takes most of the slowing away. A perfect still-air drive goes 272–302 yards on the ranges against 264 on Mana Springs. A sweep of 825 drives per range (aim ±3°, power 90–100%, tailwinds 0–6 m/s) found 3–6% reaching the green and one ace in 9,900: possible, legendary. About a third end in sand.
+- **Scoring.** Yards if the ball stops on fairway, fringe or green; 0 elsewhere. A holed drive scores DRIVE_ACE = 700 (the server's cap; any drive is capped at 699) and shows as "ACE".
+- **Wind.** The range's own wind (12–20 mph; the Wind Tunnel 24), ×0.8–1.25 for the week, then each try gusts ×0.75–1.4 (seeded by the try). Up to about 42 mph on the Wind Tunnel.
+- **Server (supabase/migrations/0011_driving_ranges.sql; to be run).** `teejam_daily` gains `arena`, `spot_x` and `spot_z`. `teejam_drive_finish` records score, range and spot. `teejam_drive_board` returns this week's best per golfer with spots, the range's world record (best `drive` score on that `arena`, any week), last week's prizes, and tries left. Until 0011 is run, the game falls back to the plain board and finish: tries count, but there are no markers and no records.
+- **Markers.** A light column where each of this week's top ten drives stopped, with a fixed-size tag (tag and yards): the record gold, the golfer's own green, the rest white.
+- **Landmarks** (D-64) come with the range: each range's id has no loop, so it gets the first tee's clubhouse and starter's hut.

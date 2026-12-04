@@ -529,11 +529,18 @@ test("daily challenges: long putt and longest drive, as practice", async ({ page
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "daily");
   await page.keyboard.press("d");
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.title === "LONGEST DRIVE");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.title?.startsWith("LONGEST DRIVE · ") === true);
+  await shot(page, "05d-drive-board", 600);
   await page.keyboard.press("Enter");
   await waitPhase(page, ["aim"]);
   expect((await state(page)).clubName).toBe("Driver");
+  // This week's driving range, with a made-up board marked on it: the world record and three others.
+  expect(await page.evaluate(() => window.__arcadeGolf!.sampleDriveBoard([318, 296, 284, 271]))).toBe(4);
   await shot(page, "05e-drive-tee", 2500);
+  await page.keyboard.press("f");
+  await shot(page, "05e1-drive-range-flyover", 2600);
+  await page.keyboard.press("f");
+  await waitPhase(page, ["aim"]);
   expect(await page.evaluate(() => window.__arcadeGolf!.autoShot())).toBe(true);
   await page.waitForTimeout(400);
   await page.evaluate(() => window.__arcadeGolf!.settle());

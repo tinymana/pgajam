@@ -217,6 +217,7 @@ export class SceneView {
    * rebuilt for it, in that course's biome.
    */
   setCourse(terrain: Terrain): void {
+    this.driveMarkers = null;
     disposeTree(this.courseGroup);
     this.scene.remove(this.courseGroup);
     this.courseGroup = new THREE.Group();
@@ -1424,6 +1425,73 @@ export class SceneView {
       material.needsUpdate = true;
     };
     image.src = patternAtlasUrl;
+  }
+
+  private driveMarkers: THREE.Group | null = null;
+
+  /**
+   * Longest Drive's markers: where this week's best drives stopped, and the range's world record.
+   * Each is a thin column of light from the spot with a name tag on top, which keeps one size on
+   * screen however far off it is. The record is gold, the golfer's own best green, the rest white.
+   * Null takes them away (they go with the course, too).
+   */
+  setDriveMarkers(markers: { x: number; z: number; label: string; kind: "record" | "mine" | "other" }[] | null): void {
+    if (this.driveMarkers) {
+      disposeTree(this.driveMarkers);
+      this.driveMarkers.removeFromParent();
+      this.driveMarkers = null;
+    }
+    if (!markers?.length) return;
+    const group = new THREE.Group();
+    const colors = { record: "#ffcf1f", mine: "#5dff7a", other: "#ffffff" };
+    markers.forEach((marker, i) => {
+      const color = colors[marker.kind];
+      const ground = this.terrain.height(marker.x, marker.z);
+      const tall = marker.kind === "record" ? 26 : 16;
+      const column = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.22, tall, 8, 1, true),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: marker.kind === "record" ? 0.75 : 0.5, blending: THREE.AdditiveBlending, depthWrite: false }),
+      );
+      column.position.set(marker.x, ground + tall / 2, marker.z);
+      group.add(column);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(1.2, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false }));
+      disc.position.set(marker.x, ground + 0.06, marker.z);
+      group.add(disc);
+      // The tag: dark plate, coloured edge, the name and yards in big type.
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 112;
+      const context = canvas.getContext("2d");
+      if (context) {
+        context.fillStyle = "rgba(10, 14, 30, 0.82)";
+        context.beginPath();
+        context.roundRect(4, 4, 504, 104, 22);
+        context.fill();
+        context.lineWidth = 7;
+        context.strokeStyle = color;
+        context.stroke();
+        context.fillStyle = color;
+        context.font = "900 60px 'Arial Black', Impact, sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(marker.label, 256, 60, 470);
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true, fog: false }));
+      // Fixed on screen; nearer ones drawn over farther ones, the record over all.
+      tag.scale.set(marker.kind === "record" ? 0.2 : 0.15, marker.kind === "record" ? 0.044 : 0.033, 1);
+      tag.position.set(marker.x, ground + tall + 1.5, marker.z);
+      tag.renderOrder = 20 + (marker.kind === "record" ? 50 : marker.kind === "mine" ? 40 : 30 - i);
+      group.add(tag);
+    });
+    this.driveMarkers = group;
+    this.courseGroup.add(group);
+  }
+
+  /** For tests: how many drive markers are up. */
+  driveMarkerCount(): number {
+    return this.driveMarkers ? this.driveMarkers.children.filter((child) => (child as THREE.Sprite).isSprite).length : 0;
   }
 
   /** How solid the aim line is drawn, 0–1 (the putting line is fainter with less Vision). */

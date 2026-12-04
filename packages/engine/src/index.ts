@@ -22,8 +22,9 @@ export {
   type SurfaceId,
   type Tree,
 } from "./course";
-export { buildCourse, buildFlatCourse, edgeDistances, type CourseSpec, type EdgeDistances, type HoleSpec, type GreenSpec } from "./courseBuilder";
+export { buildCourse, buildFlatCourse, edgeDistances, landformHeight, type CourseSpec, type EdgeDistances, type HoleSpec, type GreenSpec, type Landform } from "./courseBuilder";
 export { demoCourse, DEMO_COURSE_SPEC } from "./courses/demo";
+export { RANGE_COUNT, RANGE_NAMES, rangeLayout, rangeOfWeek, rangeTerrain, type RangeLayout } from "./courses/ranges";
 export {
   simulateShot,
   fullCarry,

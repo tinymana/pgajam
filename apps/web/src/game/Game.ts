@@ -1,4 +1,4 @@
-import { SERVER, createTeeTime, myTeeTimes, openTeeTime, scoreTeeTime, type TeeTime, type TeeTimeSummary, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyBoard, dailyFinish, dailyStart, type DailyBoard, online, ping, type OnlineGolfer, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
+import { SERVER, createTeeTime, myTeeTimes, openTeeTime, scoreTeeTime, type TeeTime, type TeeTimeSummary, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyBoard, dailyFinish, dailyStart, driveBoard, driveFinish, type DailyBoard, type DriveBoard, online, ping, type OnlineGolfer, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -12,6 +12,8 @@ import {
   buildLoop,
   courseYards,
   demoCourse,
+  rangeLayout,
+  rangeTerrain,
   distance,
   fullCarry,
   generateCourseSteps,
@@ -53,7 +55,7 @@ import { SKY_SUN, SceneView } from "./SceneView";
 import { Store } from "./store";
 import { ClickMeter, SwingTracker, type SwingOutcome, isPerfect, readSwing } from "./swing";
 import { loadVault, saveVault, type VaultEntry } from "./vault";
-import { DAILY_HOLE, DAILY_NAMES, DRIVE_AIM_YARDS, driveScore, puttBearing, puttCm, puttFeet, puttScore, weeklyWind, type DailyKind } from "./dailies";
+import { DAILY_HOLE, DAILY_NAMES, DRIVE_ACE, driveScore, gustOf, puttBearing, puttCm, puttFeet, puttScore, rangeOf, weeklyWind, type DailyKind } from "./dailies";
 import { SKILLS, SKILL_LABELS, airSpinScale, buildOf, freeLeft, lieRelief, nextPrice, pointsSpent, powerCarry, shapeSwing, shapingScale, skillNote, storedBuild, type Build } from "./skills";
 
 import { SLOTS, ballColor, ballTile, buy, cupLight, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
@@ -414,9 +416,13 @@ export class Game {
   private pingedAs: string | null = null;
   /** Where the closest-to-the-pin screen was opened from, for its BACK. */
   /** The daily challenge being played: its tries so far, and whether it counts. */
-  private challenge: { kind: DailyKind; counts: boolean; id: number | null; shot: number; points: number[]; score: number | null; note: string } | null = null;
+  private challenge: { kind: DailyKind; counts: boolean; id: number | null; shot: number; points: number[]; score: number | null; note: string; spot?: { x: number; z: number } } | null = null;
   /** The daily challenges' boards as last read, and which one is open. */
   private dailyBoards: Partial<Record<DailyKind, DailyBoard>> = {};
+  /** This week's Longest Drive board with where each drive stopped, and the range's world record. */
+  private driveBoardNow: DriveBoard | null = null;
+  /** This try's wind on the range: the week's, and how hard it gusts for this drive. */
+  private driveWind: { base: number; mph: number } | null = null;
   private dailyOffline = false;
   /** The server answers but has no daily challenges yet: its 0008 update has not been run. */
   private dailyNotSetUp = false;
@@ -769,12 +775,15 @@ export class Game {
       this.pinCheckedAt = this.clock;
       const session = this.session;
       const server = this.server;
-      void Promise.all([pinBoard(server, session.token), dailyBoard(server, session.token, "putt"), dailyBoard(server, session.token, "drive"), online(server, session.token)]).then(([pin, putt, drive, here]) => {
+      void Promise.all([pinBoard(server, session.token), dailyBoard(server, session.token, "putt"), driveBoard(server, session.token, rangeOf(weekOf(Date.now()))), online(server, session.token)]).then(([pin, putt, drive, here]) => {
         if (this.session !== session) return;
         if (here !== null) this.onlineNow = here === "setup" ? [] : here;
         if (pin) this.pinBoardNow = pin;
         if (putt && putt !== "setup") this.dailyBoards.putt = putt;
-        if (drive && drive !== "setup") this.dailyBoards.drive = drive;
+        if (drive && drive !== "setup") {
+          this.dailyBoards.drive = drive;
+          this.driveBoardNow = drive;
+        }
         if (this.menu?.id === "lobby" && this.phase === "menu") this.openMenu("lobby", this.menu.index);
       });
     }
@@ -849,7 +858,7 @@ export class Game {
         items: [
           { label: "CLOSEST TO THE PIN", art: "ctp", detail: `${left(this.pinBoardNow?.left)}${pin.yards} YDS · ONE SHOT`, about: "One approach shot, the same for everyone. Nearest ball of the week wins.", ...(this.session && (this.pinBoardNow?.left ?? 0) > 0 ? { badge: this.pinBoardNow!.left } : {}) },
           { label: "LONG PUTT", art: "putt", detail: `${left(this.dailyBoards.putt?.left)}ONE PUTT · ${puttFeet(weekOf(Date.now()))} FT`, about: "One long putt across the green, the same for everyone all week. Nearest the cup wins; holed beats everything.", ...(this.session && (this.dailyBoards.putt?.left ?? 0) > 0 ? { badge: this.dailyBoards.putt!.left } : {}) },
-          { label: "LONGEST DRIVE", art: "drive", detail: `${left(this.dailyBoards.drive?.left)}ONE DRIVE · NO TARGET · JUST DISTANCE`, about: "One drive, as far as you can hit it. Stop it on the fairway and every yard counts; off the fairway scores nothing.", ...(this.session && (this.dailyBoards.drive?.left ?? 0) > 0 ? { badge: this.dailyBoards.drive!.left } : {}) },
+          { label: "LONGEST DRIVE", art: "drive", detail: `${left(this.dailyBoards.drive?.left)}${rangeLayout(rangeOf(weekOf(Date.now()))).name}${this.driveBoardNow?.record ? ` · WR ${this.driveBoardNow.record.score >= DRIVE_ACE ? "ACE" : `${this.driveBoardNow.record.score} YDS`}` : ""}`, about: "This week's driving range: a tight fairway, a giant hill to clear, an obstacle course down the far side, and wild wind. Stop it on the fairway and every yard counts. Miss everything and there's a cup at the bottom for an ace.", ...(this.session && (this.dailyBoards.drive?.left ?? 0) > 0 ? { badge: this.dailyBoards.drive!.left } : {}) },
           { label: "BACK" },
         ],
       };
@@ -858,17 +867,20 @@ export class Game {
       const held = this.dailyBoards[kind];
       const left = held?.left ?? 0;
       const wind = weeklyWind(kind, weekOf(Date.now()));
-      const shown = (score: number): string => (kind === "putt" ? (puttCm(score) === 0 ? "HOLED" : feetInches(puttCm(score))) : `${score} YDS`);
+      const shown = (score: number): string => (kind === "putt" ? (puttCm(score) === 0 ? "HOLED" : feetInches(puttCm(score))) : score >= DRIVE_ACE ? "ACE" : `${score} YDS`);
+      const range = rangeLayout(rangeOf(weekOf(Date.now())));
+      const record = kind === "drive" ? this.driveBoardNow?.record : null;
       menu = {
         id,
-        title: DAILY_NAMES[kind],
+        title: kind === "drive" ? `${DAILY_NAMES[kind]} · ${range.name}` : DAILY_NAMES[kind],
         subtitle:
           kind === "putt"
             ? `ONE PUTT FROM ${puttFeet(weekOf(Date.now()))} FT · NEAREST THE CUP WINS · TOP THREE THIS WEEK WIN REP`
-            : `ONE DRIVE · EVERY YARD COUNTS ON THE FAIRWAY · WIND ${wind.mph} MPH · TOP THREE THIS WEEK WIN REP`,
+            : `ONE DRIVE · EVERY YARD COUNTS ON THE FAIRWAY · WIND ${wind.mph} MPH AND GUSTING · RANGE ${rangeOf(weekOf(Date.now())) + 1} OF 12`,
         index: at,
         items: [
           { label: kind === "putt" ? "TAKE THE PUTT" : "TAKE THE SHOT", tone: "gold", detail: !this.server ? "PRACTICE" : !this.session ? "PRACTICE · SIGN IN WITH A PIN TO COUNT" : this.dailyNotSetUp ? "NOT ON THE SERVER YET · PRACTICE" : this.dailyOffline ? "CAN'T REACH THE SERVER · PRACTICE" : !held ? "LOADING" : left > 0 ? `${left} ${left === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "NO TRIES LEFT TODAY · PRACTICE" },
+          ...(record ? [{ label: `WORLD RECORD: ${record.tag}`, detail: `${shown(record.score)} · ${range.name}`, who: record.tag, chip: "WR", tone: "gold" as const, score: shown(record.score) }] : []),
           ...(held?.rows ?? []).map((row, n) => ({ label: `${n + 1}. ${row.tag}${row.tag === this.session?.tag ? " ◀" : ""}`, detail: shown(row.score), who: row.tag, photo: row.photo, chip: String(n + 1), tone: n === 0 ? ("gold" as const) : ("plain" as const), score: shown(row.score) })),
           ...(held?.last ?? []).map((row) => ({ label: `LAST WEEK: ${row.tag}`, detail: `PLACE ${row.place} · WON ${row.rep.toLocaleString()} REP`, who: row.tag, chip: "LAST WEEK", tone: "good" as const, score: `${row.rep.toLocaleString()} REP` })),
           { label: "BACK" },
@@ -1809,9 +1821,9 @@ export class Game {
       const held = this.dailyBoards[c.kind];
       const mine = held?.rows.find((row) => row.tag === this.session?.tag);
       const score = c.score ?? 0;
-      const shown = (n: number): string => (c.kind === "putt" ? (puttCm(n) === 0 ? "HOLED" : feetInches(puttCm(n))) : `${n} YDS`);
+      const shown = (n: number): string => (c.kind === "putt" ? (puttCm(n) === 0 ? "HOLED" : feetInches(puttCm(n))) : n >= DRIVE_ACE ? "ACE" : `${n} YDS`);
       return {
-        title: c.kind === "putt" && puttCm(score) === 0 ? "IN THE HOLE!" : shown(score),
+        title: (c.kind === "putt" && puttCm(score) === 0) || (c.kind === "drive" && score >= DRIVE_ACE) ? "IN THE HOLE!" : shown(score),
         note: c.note,
         line: c.counts ? `${mine ? `YOUR BEST THIS WEEK: ${shown(Math.max(mine.score, score))} · ` : ""}${held?.left ?? 0} ${(held?.left ?? 0) === 1 ? "TRY" : "TRIES"} LEFT TODAY` : "PRACTICE · IT DIDN'T COUNT",
       };
@@ -1942,11 +1954,10 @@ export class Game {
 
   // --- The daily challenges: Longest Drive and Long Putt (dailies.ts) ---
 
-  /** What a challenge is aimed at: the cup for the putt; for the drive, a point down the fairway that only sets the aim (nothing is painted there). */
+  /** What a challenge is aimed at: the cup, for both (the range's cup is at the bottom of the valley, for an ace). */
   private challengeTargets(kind: DailyKind): { x: number; z: number }[] {
     const hole = this.terrain.course.holes[DAILY_HOLE[kind]] ?? this.hole;
-    if (kind === "putt") return [hole.pin];
-    return [targetAlong(hole, hole.tee, DRIVE_AIM_YARDS * units.YARD)];
+    return [hole.pin];
   }
 
   /** Where the week's long putt starts: the week's distance from the cup, brought in until it is on the green. */
@@ -1980,8 +1991,11 @@ export class Game {
     const server = this.server;
     if (!server) return;
     const session = this.session;
-    void dailyBoard(server, session?.token ?? null, kind).then((held) => {
-      if (held && held !== "setup") this.dailyBoards[kind] = held;
+    void (kind === "drive" ? driveBoard(server, session?.token ?? null, rangeOf(weekOf(Date.now()))) : dailyBoard(server, session?.token ?? null, kind)).then((held) => {
+      if (held && held !== "setup") {
+        this.dailyBoards[kind] = held;
+        if (kind === "drive") this.driveBoardNow = held as DriveBoard;
+      }
       this.dailyOffline = held === null;
       this.dailyNotSetUp = held === "setup";
       if (this.menu?.id === "dailyBoard" && this.dailyKind === kind) this.openMenu("dailyBoard", this.menu.index);
@@ -2004,7 +2018,8 @@ export class Game {
   private beginDaily(kind: DailyKind, id: number | null): void {
     const week = weekOf(Date.now());
     this.course = null;
-    this.useTerrain(demoCourse());
+    // The drive is on this week's driving range; the putt on Mana Springs.
+    this.useTerrain(kind === "drive" ? rangeTerrain(rangeOf(week)) : demoCourse());
     this.duel = null;
     this.duelResult = null;
     this.menu = null;
@@ -2019,16 +2034,34 @@ export class Game {
     this.roundPars = [this.hole.par];
     this.scores = [null];
     this.roundPutts = 0;
-    // The same wind for everyone, all week.
+    // The same wind for everyone, all week; on the range it gusts, harder or softer for each try.
     const wind = weeklyWind(kind, week);
-    this.windMph = wind.mph;
+    this.driveWind = kind === "drive" ? { base: wind.mph, mph: Math.round(wind.mph * gustOf(this.roundSeed)) } : null;
+    this.windMph = this.driveWind?.mph ?? wind.mph;
     this.windBearing = wind.bearing;
     const biome = BIOMES[this.terrain.course.biome as BiomeId] ?? BIOMES.parkland;
     const speed = this.windMph * units.MPH;
     this.env = { airDensity: biome.airDensity, windX: speed * Math.sin(this.windBearing * DEG), windZ: -speed * Math.cos(this.windBearing * DEG) };
     this.challenge = { kind, counts: id !== null, id, shot: 0, points: [], score: null, note: "" };
     this.say(id !== null ? DAILY_NAMES[kind] : `${DAILY_NAMES[kind]} · PRACTICE`, "neutral", false);
+    if (this.driveWind) {
+      const { base, mph } = this.driveWind;
+      this.say(mph > base + 1 ? `GUST! ${mph} MPH (${base} MPH THIS WEEK)` : mph < base - 1 ? `IT'S DROPPED: ${mph} MPH (${base} MPH THIS WEEK)` : `WIND ${mph} MPH`, mph >= 25 ? "big" : "neutral", false);
+    }
     this.challengeShot();
+  }
+
+  /** Marks where this week's best drives stopped on the range, the world record in gold and the golfer's own in green. */
+  private showDriveMarkers(): void {
+    const held = this.driveBoardNow;
+    const yards = (score: number): string => (score >= DRIVE_ACE ? "ACE" : `${score}`);
+    const markers: { x: number; z: number; label: string; kind: "record" | "mine" | "other" }[] = [];
+    if (held?.record?.spot) markers.push({ ...held.record.spot, label: `WR ${held.record.tag} ${yards(held.record.score)}`, kind: "record" });
+    for (const row of held?.rows ?? []) {
+      if (!row.spot || row.score <= 0) continue;
+      markers.push({ ...row.spot, label: `${row.tag} ${yards(row.score)}`, kind: row.tag === this.session?.tag ? "mine" : "other" });
+    }
+    this.view.setDriveMarkers(markers);
   }
 
   /** Puts the ball on the tee for the challenge's next shot, club and aim set for the bullseye in play. */
@@ -2039,6 +2072,7 @@ export class Game {
     const start = c.kind === "putt" ? this.puttStart() : hole.tee;
     this.holeState = { ...startHole(hole), ball: start };
     this.view.setDetailFocus([start, ...this.challengeTargets(c.kind)]);
+    if (c.kind === "drive") this.showDriveMarkers();
     this.greenHitThisHole = false;
     this.holeRep = 0;
     this.ticker = null;
@@ -2071,13 +2105,26 @@ export class Game {
       c.note = result.outcome === "holed" ? "IN THE HOLE!" : points > 0 ? "FROM THE CUP" : "OFF THE GREEN";
     } else {
       const yards = Math.round(result.stats.total / units.YARD);
-      points = lost ? 0 : driveScore(yards, result.final.surface === SURFACE.FAIRWAY);
-      c.note = lost ? "LOST · NO SCORE" : points === 0 ? `${yards} YDS BUT OFF THE FAIRWAY · NO SCORE` : yards >= 330 ? "MONSTER DRIVE!" : yards >= 300 ? "BOMBED IT!" : "IN THE FAIRWAY";
+      const surface = result.final.surface;
+      // The green and its fringe are the end of the fairway: a drive that stops there counts too.
+      const inPlay = surface === SURFACE.FAIRWAY || surface === SURFACE.FRINGE || surface === SURFACE.GREEN;
+      const record = this.driveBoardNow?.record?.score ?? 0;
+      points = result.outcome === "holed" ? DRIVE_ACE : lost ? 0 : driveScore(yards, inPlay);
+      c.note =
+        result.outcome === "holed" ? `A ${yards}-YARD ACE! LEGENDARY!`
+        : lost ? "LOST · NO SCORE"
+        : points === 0 ? `${yards} YDS BUT OFF THE FAIRWAY · NO SCORE`
+        : record > 0 && points > record ? "NEW WORLD RECORD!"
+        : surface === SURFACE.GREEN ? "ON THE GREEN!"
+        : yards >= 330 ? "MONSTER DRIVE!"
+        : yards >= 300 ? "BOMBED IT!"
+        : "IN THE FAIRWAY";
+      c.spot = { x: result.final.x, z: result.final.z };
     }
-    if ((c.kind === "putt" && points >= puttScore(90)) || (c.kind === "drive" && points >= 300)) this.cheer(0.8);
+    if ((c.kind === "putt" && points >= puttScore(90)) || (c.kind === "drive" && points >= 300)) this.cheer(points >= DRIVE_ACE ? 1 : 0.8);
     c.points.push(points);
     c.shot += 1;
-    this.ticker = c.kind === "putt" ? `${puttCm(points) === 0 ? "HOLED" : feetInches(puttCm(points))} · ${c.note}` : `${points} YDS · ${c.note}`;
+    this.ticker = c.kind === "putt" ? `${puttCm(points) === 0 ? "HOLED" : feetInches(puttCm(points))} · ${c.note}` : points >= DRIVE_ACE ? c.note : `${points} YDS · ${c.note}`;
     // Every challenge is one shot now, so the try ends here.
     const score = points;
     c.score = score;
@@ -2085,12 +2132,26 @@ export class Game {
     const session = this.session;
     const kind = c.kind;
     if (c.counts && c.id !== null && server && session) {
-      void dailyFinish(server, session.token, c.id, score)
-        .then(() => dailyBoard(server, session.token, kind))
-        .then((held) => {
-          if (held && held !== "setup") this.dailyBoards[kind] = held;
-          this.publish();
-        });
+      if (kind === "drive") {
+        const arena = rangeOf(weekOf(Date.now()));
+        void driveFinish(server, session.token, c.id, score, arena, c.spot ?? { x: 0, z: 0 })
+          .then(() => driveBoard(server, session.token, arena))
+          .then((held) => {
+            if (held && held !== "setup") {
+              this.dailyBoards.drive = held;
+              this.driveBoardNow = held;
+              if (this.challenge?.kind === "drive") this.showDriveMarkers();
+            }
+            this.publish();
+          });
+      } else {
+        void dailyFinish(server, session.token, c.id, score)
+          .then(() => dailyBoard(server, session.token, kind))
+          .then((held) => {
+            if (held && held !== "setup") this.dailyBoards[kind] = held;
+            this.publish();
+          });
+      }
     }
     this.pinReturnAt = this.clock + 12;
     this.phase = "pinDone";
@@ -4312,6 +4373,28 @@ export class Game {
     releaseCamera: (): void => {
       this.heldCamera = null;
       this.view.landmarkTime = null;
+    },
+    /**
+     * For a test picture: a made-up Longest Drive board on this range (drives stopped down the
+     * fairway at these yards, the first one the world record), marked on the range. How many markers are up.
+     */
+    sampleDriveBoard: (yards: number[]): number => {
+      const hole = this.hole;
+      const spotAt = (y: number, side: number): { x: number; z: number } => {
+        const p = targetAlong(hole, hole.tee, y * units.YARD);
+        return { x: p.x + side, z: p.z };
+      };
+      const [best = 320, ...rest] = yards;
+      const tags = ["ACE", "BOB", "CJ", "DEE", "EZ", "FOX", "GUS", "HAL"];
+      this.driveBoardNow = {
+        rows: rest.map((y, i) => ({ tag: tags[i % tags.length]!, score: y, photo: null, spot: spotAt(y, ((i % 3) - 1) * 6) })),
+        left: 5,
+        last: [],
+        record: { tag: "WRX", score: best, spot: spotAt(best, 2) },
+        older: false,
+      };
+      this.showDriveMarkers();
+      return this.view.driveMarkerCount();
     },
     /** The landmarks round this course (see landmarks.ts), by kind. */
     landmarks: (): string[] => this.view.landmarks.map((m) => m.kind),
