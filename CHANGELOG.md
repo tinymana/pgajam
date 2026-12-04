@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Landmarks round every course** (presentation only; play is unchanged). The studio's models now dress the courses:
+  - **First tee:** the clubhouse stands behind it and the starter's hut beside it.
+  - **Later tees:** rain shelters stand beside some of them.
+  - **Skyline:** each loop gets a landmark on open ground: a windmill or a castle in parkland, a lighthouse on its rock out at sea or a castle on a links.
+  - **Desert:** a smoking volcano joins the far ridges, a pterodactyl wheels overhead and a UFO hangs in the distance.
+  - **Ponds:** alligators sun themselves on the banks.
+  - **Off the links:** Nessie surfaces now and then, and sinks again.
+
+  Nothing stands where a ball can go: every building keeps 75 m from each hole's line of play (from the tee, to 45 m past the green), or stands behind its own tee. No tree grows through one.
 - **Easter egg: fix your pitch marks.** Pass the mouse over a pitch mark on the green (or tap it on a phone or tablet) and a little gold repair tool pokes in, levers the turf back and the dent closes with a glint. The announcer thanks you ("KARMA +1", "GREENKEEPER APPROVED") and keeps a count for the round. Every 25 in a lifetime earns "HONORARY GREENKEEPER".
 - **Hands wrap the grip.** The fists closed round a spot only 2.5 cm out from the middle of the hand, but the golfers' hands are about 5 cm thick, so the shaft ran through the palm and the fingers folded into a lump beside it. The fingers now wrap a grip lying just off the palm, on a slant across them as in a real grip, and the wrist cocks so the shaft runs through the fist rather than along the hand.
 - **New clubs:** the clubs from Ian's `golf-club.glb` (a sky-blue driver, white irons and a black blade putter, each with a coloured grip) replace the default set. The wedge is the iron with a yellow grip.

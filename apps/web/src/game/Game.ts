@@ -4354,6 +4354,25 @@ export class Game {
     },
     releaseCamera: (): void => {
       this.heldCamera = null;
+      this.view.landmarkTime = null;
+    },
+    /** The landmarks round this course (see landmarks.ts), by kind. */
+    landmarks: (): string[] => this.view.landmarks.map((m) => m.kind),
+    /** Holds the camera in front of the i-th landmark, framing it (the moving ones held still). Its kind, or null if there is none. */
+    viewLandmark: (i: number): string | null => {
+      this.view.landmarkTime = 12;
+      this.view.update(0, 1);
+      const m = this.view.landmarkAt(i);
+      if (!m) return null;
+      const wide = this.view.landmarks[i]!.clear;
+      const dist = m.size * 2.4 + wide * 1.6;
+      const fx = Math.sin(m.yaw);
+      const fz = Math.cos(m.yaw);
+      const ex = m.x + fx * dist;
+      const ez = m.z + fz * dist;
+      const ey = Math.max(this.terrain.height(ex, ez) + 1.7, m.y + m.size * 0.45);
+      this.heldCamera = [ex, ey, ez, m.x, m.y + m.size * 0.4, m.z];
+      return m.kind;
     },
     /** Film every shot with this camera (null goes back to the usual mix). */
     flightCam: (cam: FlightCam | null): void => {

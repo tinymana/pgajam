@@ -1,4 +1,5 @@
 import { SURFACE, edgeDistances, plantsOf, pondReach, type EdgeDistances, type Terrain } from "@pgajam/engine";
+import { placeLandmarks, type Landmark } from "./landmarks";
 import { cameraPosition, clamp, color as colorNode, dot, float, instanceIndex, length, max as maxNode, mix, normalWorld, normalize, pass, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, texture as textureNode, time, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import * as THREE from "three/webgpu";
 import golferAtlasUrl from "../assets/golfer.png";
@@ -249,7 +250,9 @@ export class SceneView {
     g.add(this.buildTerrain(look));
     this.buildWater(look, g);
     this.buildPondPlants(g);
+    this.landmarks = placeLandmarks(terrain);
     this.buildScenery(look, g);
+    this.buildLandmarks(g);
     this.buildClouds(look, g);
     this.buildCrowd(g);
     this.setDetailFocus(this.detailFocus);
@@ -1038,7 +1041,8 @@ export class SceneView {
     look.scenery.forEach((styling, v) => {
       const plant = plants[v];
       const kind = plant ? { ...styling, shape: plant.shape, height: plant.height } : styling;
-      const mine = trees.filter((_, i) => i % look.scenery.length === v);
+      // (None grows through a landmark: trees on a building's plot are left out.)
+      const mine = trees.filter((tree, i) => i % look.scenery.length === v && !this.landmarks.some((m) => m.y === null && Math.hypot(m.x - tree.x, m.z - tree.z) < m.clear + 3));
       // Studio models are loaded and textured, at up to three levels of detail; the rest are stand-ins built in code.
       const model = SCENERY_MODELS[kind.shape];
       const copies = model && kind.flat ? 2 : 1;
@@ -1107,6 +1111,100 @@ export class SceneView {
     shadows.frustumCulled = false;
     shadows.renderOrder = 1;
     group.add(shadows);
+  }
+
+  /** This course's landmarks (see landmarks.ts), and the meshes standing for them. */
+  landmarks: Landmark[] = [];
+  private landmarkMeshes: { mark: Landmark; mesh: THREE.Mesh; ground: number }[] = [];
+
+  /**
+   * The studio's buildings and creatures round the course: each a textured model, stood on its
+   * plot (sunk to the lowest ground under it, so no corner floats) with a soft shadow, or set
+   * in the air or out at sea. Presentation only (see landmarks.ts).
+   */
+  private buildLandmarks(group: THREE.Group): void {
+    this.landmarkMeshes = [];
+    const materials = new Map<string, THREE.MeshLambertMaterial>();
+    for (const mark of this.landmarks) {
+      const model = LANDMARK_MODELS[mark.kind];
+      if (!model) continue;
+      let material = materials.get(mark.kind);
+      if (!material) {
+        const texture = new THREE.TextureLoader().load(model.skin);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.flipY = false;
+        texture.anisotropy = 4;
+        material = new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide });
+        materials.set(mark.kind, material);
+      }
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      mesh.visible = false;
+      void loadPoseGeometry(model.mesh, 10000).then((geometry) => {
+        mesh.geometry = geometry;
+        mesh.visible = true;
+      });
+      let ground = mark.y ?? Infinity;
+      if (mark.y === null) {
+        // The lowest ground under its plot, less a little, so it stands in the turf on a slope.
+        for (let k = 0; k <= 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          const r = k === 8 ? 0 : mark.clear * 0.8;
+          ground = Math.min(ground, this.terrain.height(mark.x + Math.cos(a) * r, mark.z + Math.sin(a) * r));
+        }
+        ground -= 0.15;
+        const shadow = new THREE.Mesh(
+          new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({ map: softDiscTexture(), color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false }),
+        );
+        const reach = mark.clear * 1.25;
+        shadow.scale.set(reach, 1, reach * 0.85);
+        shadow.position.set(mark.x + reach * 0.2, this.terrain.height(mark.x, mark.z) + 0.08, mark.z - reach * 0.12);
+        shadow.renderOrder = 1;
+        group.add(shadow);
+      }
+      mesh.position.set(mark.x, ground, mark.z);
+      mesh.rotation.set(0, mark.yaw, 0, "YXZ");
+      mesh.scale.setScalar(mark.size);
+      group.add(mesh);
+      this.landmarkMeshes.push({ mark, mesh, ground });
+    }
+    this.moveLandmarks();
+  }
+
+  /**
+   * The creatures that move: the pterodactyl wheels round the course on a long bank, the UFO
+   * hangs and turns, and Nessie drifts along the shore, sinking out of sight and coming back.
+   */
+  private moveLandmarks(): void {
+    const t = this.landmarkTime ?? this.crowdClock;
+    for (const { mark, mesh, ground } of this.landmarkMeshes) {
+      if (mark.motion === "circle") {
+        const a = (t / 55) * Math.PI * 2;
+        const r = 170;
+        mesh.position.set(mark.x + Math.sin(a) * r, ground + Math.sin(t * 0.31) * 6, mark.z + Math.cos(a) * r);
+        // Heading along the circle (front is +z), banked into the turn.
+        mesh.rotation.set(0, a + Math.PI / 2, -0.32, "YXZ");
+      } else if (mark.motion === "hover") {
+        mesh.position.y = ground + Math.sin(t * 0.8) * 3;
+        mesh.rotation.set(0.06 * Math.sin(t * 0.5), mark.yaw + t * 0.5, 0, "YXZ");
+      } else if (mark.motion === "swim") {
+        // Up for a while, then down: a full cycle every 50 s, out of sight for about a third of it.
+        const up = Math.min(1, Math.max(0, 0.5 + Math.sin((t / 50) * Math.PI * 2) * 0.9));
+        const along = Math.sin(t * 0.02) * 50;
+        mesh.position.set(mark.x + Math.cos(mark.yaw) * along, ground - (1 - up) * mark.size * 1.1 + Math.sin(t * 0.9) * 0.25, mark.z - Math.sin(mark.yaw) * along);
+        mesh.visible = up > 0.01 && mesh.geometry.getAttribute("position") !== undefined;
+      }
+    }
+  }
+
+  /** For a test picture: holds the moving landmarks at this moment (seconds), or null to let them move. */
+  landmarkTime: number | null = null;
+
+  /** Where the i-th landmark is now, its size, and the way it faces (for a test camera), or null. */
+  landmarkAt(i: number): { x: number; y: number; z: number; size: number; yaw: number; kind: string } | null {
+    const entry = this.landmarkMeshes[i];
+    if (!entry) return null;
+    return { x: entry.mesh.position.x, y: entry.mesh.position.y, z: entry.mesh.position.z, size: entry.mark.size, yaw: entry.mark.yaw, kind: entry.mark.kind };
   }
 
   /**
@@ -1900,6 +1998,7 @@ export class SceneView {
     this.camera.lookAt(this.look);
     // Crowd: two-frame animation. Idle fans shuffle now and then; excited fans jump.
     this.crowdClock += dt;
+    if (this.landmarkMeshes.length) this.moveLandmarks();
     this.excitement = Math.max(0, this.excitement - dt * 0.45);
     // Ant trails on whichever putting grid is showing: move each bead along its piece of line.
     for (const entry of this.greenGrids) {
@@ -2300,6 +2399,13 @@ const SPECTATORS = Object.keys(CROWD_MESHES)
 /** Who gets picked for each spot in the gallery: ordinary fans appear three times, the oddities once. */
 const CASTING = SPECTATORS.flatMap((kind, i) => (ORDINARY.includes(kind.name) ? [i, i, i] : [i]));
 
+const LANDMARK_MESHES = import.meta.glob<string>("../assets/landmarks/*.bin", { eager: true, query: "?url", import: "default" });
+const LANDMARK_SKINS = import.meta.glob<string>("../assets/landmarks/*.jpg", { eager: true, import: "default" });
+/** The studio's building and creature models by kind (the file name in assets/landmarks), each one unit tall or one unit long. */
+const LANDMARK_MODELS: Record<string, { mesh: string; skin: string } | undefined> = {};
+for (const path of Object.keys(LANDMARK_MESHES)) {
+  LANDMARK_MODELS[path.slice(path.lastIndexOf("/") + 1, -4)] = { mesh: LANDMARK_MESHES[path]!, skin: LANDMARK_SKINS[path.replace(".bin", ".jpg")] ?? "" };
+}
 const BACKDROP_MESHES = import.meta.glob<string>("../assets/backdrop/*.bin", { eager: true, query: "?url", import: "default" });
 const BACKDROP_SKINS = import.meta.glob<string>("../assets/backdrop/*.jpg", { eager: true, import: "default" });
 /** Studio mountain and ridge models by name (the file name in assets/backdrop). Each is one unit across its long side. */
@@ -2548,6 +2654,8 @@ const LOOKS: Record<string, BiomeLook> = {
       { model: "sedona", width: 300, sink: 0.03 },
       { model: "redrock", width: 760, sink: 0.012 },
       { model: "plateau", width: 700, sink: 0.015 },
+      // One smoking volcano on the far skyline (the studio's model; about 240 m tall out there).
+      { model: "volcano", width: 280, sink: 0.02 },
     ],
     ground: {
       rough: { tile: "bunkerSand", tint: 0xe8b89c, metres: 6 },

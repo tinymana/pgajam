@@ -328,6 +328,14 @@ test("mystery courses generate and play in every biome", async ({ page, browserN
     await page.keyboard.press("f");
     await shot(page, `22-${biome}-flyover`, 2600);
     await page.keyboard.press("f");
+    // The studio's buildings and creatures round this first loop, each framed from in front.
+    const marks = await page.evaluate(() => window.__arcadeGolf!.landmarks());
+    expect(marks.length, `${biome} should have landmarks`).toBeGreaterThan(0);
+    for (let i = 0; i < Math.min(marks.length, 4); i++) {
+      const kind = await page.evaluate((n) => window.__arcadeGolf!.viewLandmark(n), i);
+      await shot(page, `23-${biome}-landmark-${i}-${kind}`, 2500);
+    }
+    await page.evaluate(() => window.__arcadeGolf!.releaseCamera());
     if (await page.evaluate(() => window.__arcadeGolf!.lookAtPond())) {
       await shot(page, `24-${biome}-pond`, 1500);
       await page.evaluate(() => window.__arcadeGolf!.releaseCamera());

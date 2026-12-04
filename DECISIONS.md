@@ -449,3 +449,24 @@ I chose the light over leaving the flag in: a 3.2 m shaft rising from the cup, b
 - **How:** with a mouse, passing over a mark while aiming fixes it (pointer not locked, no swing under way). A finger or pen fixes one with a tap on it, which then starts no swing. A mark counts within 16 px of its middle, or its own drawn size if larger.
 - **Look:** a gold two-pronged repair tool (drawn about twice life, like the hands) goes in at the pushed-up lip, levers back, and lifts out; the dent shrinks and fades and a gold glint ring spreads. About 1.1 s.
 - **Reward:** a callout only (no score, money or XP): the first ever, then a running count for the round, lines in turn, and "HONORARY GREENKEEPER" every 25 in a lifetime (kept in this browser's storage). Presentation only; the engine and the replay never see it.
+## D-64 — Landmarks: the studio's buildings and creatures, placed clear of play (4 Dec 2026)
+
+**Asked for by:** creative director ("make the courses now better without affecting game play"), with the models he made in Meshy on 28 Nov: clubhouse, starter shack, rain shelter, stone bridge, windmill, lighthouse, medieval castle, giant volcano, Nessie, alligator, pterodactyl and UFO.
+
+- **Presentation only** (`apps/web/src/game/landmarks.ts`). The engine, the replays and the course hashes don't change. Placement is a pure function of the course data (its holes, ponds, surfaces and id), so it is the same everywhere.
+- **Never in play.** Each hole's line of play runs tee → route → green → 45 m past the green. Every landmark keeps CLEAR = 75 m plus its own radius from every line. The exceptions are the tee-side buildings, which stand behind their own tee (never ahead of it), at least 8 m plus their radius off its line, and still 75 m from every other hole. They stand only on rough or out of bounds (and on the desert's open sand), on ground that isn't steep under their plot, inside the course with a margin. Trees on a building's plot are left out of the drawing (trees don't block the ball: CourseData.trees).
+- **What goes where:**
+  - **Loop 0:** the clubhouse (9 m tall, about 21 m across) 32–80 m behind the first tee, facing it, and the starter's hut (4.2 m) 2–14 m behind and 12–24 m to one side.
+  - **Rain shelters (4.5 m):** beside the first tee of loops 1 and 2, and beside hole 3's tee on 60% of loops.
+  - **Skyline, one per loop:**
+    - parkland: windmill (22 m) / castle (30 m) / windmill;
+    - links: lighthouse (40 m, on its rock, out at sea 90 m past the edge) / castle / lighthouse;
+    - desert: UFO (20 m across, hovering 70 m up, 260 m out) / pterodactyl (10 m span, circling 170 m round at 85 m) / UFO.
+
+    The skyline piece on open ground goes where the most tees look toward it (180–700 m off, within 35° of the hole's way), then where it is furthest from play.
+  - **Nessie (9 m):** on links, 160 m out at sea, on loop 1 and on 35% of the others. She drifts along the shore and is under for about a third of each 50 s.
+  - **Alligators (3.4 m):** on up to two pond banks per course (not links), each at the bank's spot furthest from play (at least 14 m), facing the water.
+  - **Desert skyline:** the volcano (280 m across, about 240 m tall) is the sixth backdrop model.
+- **Models:** the GLBs (3.7 million triangles each, or so) were cut with tools/simplify_model.py to 5,000–14,000 triangles, with 1024 textures (`assets/landmarks/`, 4.8 MB in all). Every model's front looks along +z.
+- **Not used yet:** the stone bridge (it needs a creek to cross, and the generator makes ponds). It will go in when water does.
+- **Tests:** placement is the same every time; across 54 loops none stands in play (buildings 75 m from other holes' lines, tee-side ones off their own line, gators 14 m); at least 80% of first loops get the clubhouse and the hut, and 80% of loops a skyline piece. CI frames each landmark of the first loop of every biome (`23-<biome>-landmark-…`).
