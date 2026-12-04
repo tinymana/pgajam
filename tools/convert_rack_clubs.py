@@ -8,6 +8,7 @@ and head at 1, the head square to the shaft (like a capital L) from its hosel on
 length written to clubs.json. The rack's clubs already hang head up, so each is
 
   - picked out of the rack by its pieces (the rack and the cups the grips stand in are left out);
+  - mirrored front to back, so that held toe away from the golfer its face looks at the target;
   - squared, about where the head meets the shaft, and its head sized (toe to heel) to an arcade
     size, keeping its shape, its top at the club's end, the shaft stretched to meet it and thickened.
 
@@ -114,6 +115,11 @@ for kind, club in clubs.items():
     faces = index.reshape(-1, 3)
     lo, hi = pieces[club["grip"]]
     sx, sz = club["x"], (lo[2] + hi[2]) / 2
+    # Mirrored front to back (and the winding turned, to keep the faces outward): in the rack every
+    # face looks along +z with its toe toward -x, and the rig, holding a club toe away from the
+    # golfer, needs a toe-at--x head to face -z for its face to look at the target.
+    p[:, 2] = 2 * sz - p[:, 2]
+    faces = faces[:, [0, 2, 1]]
 
     y0, y1 = p[:, 1].min(), p[:, 1].max()
     L = y1 - y0

@@ -1418,7 +1418,7 @@ async function loadStatic(url: string): Promise<THREE.BufferGeometry> {
  * This turns the head about the point where it meets the shaft by that angle, in place, and
  * returns which side of the shaft the toe is on (+1 or −1 along the model's x).
  */
-function setLie(geometry: THREE.BufferGeometry, headAtTop: boolean, angle: number, hoselAt: number): number {
+export function setLie(geometry: THREE.BufferGeometry, headAtTop: boolean, angle: number, hoselAt: number): number {
   const position = geometry.getAttribute("position");
   // The hosel is where the head starts (as a share of the length, from the butt).
   const hosel = headAtTop ? hoselAt : 1 - hoselAt;
@@ -1429,15 +1429,23 @@ function setLie(geometry: THREE.BufferGeometry, headAtTop: boolean, angle: numbe
   let headX = 0;
   let headZ = 0;
   let headCount = 0;
-  for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i);
-    // The shaft just short of the hosel (on the shaft's side of it).
-    if (headAtTop ? y > hosel - 0.06 && y < hosel - 0.01 : y < hosel + 0.06 && y > hosel + 0.01) {
-      shaftX += position.getX(i);
-      shaftZ += position.getZ(i);
-      shaftCount += 1;
+  // The shaft just short of the hosel (on the shaft's side of it). A shaft modelled as a plain
+  // cylinder has points only at its ends, so if none fall that close, look further down it. (With
+  // none at all the toe went unfound and the head unlaid: the rack clubs' heads pointed back at
+  // the golfer, D-61.)
+  for (const reach of [0.06, 0.4]) {
+    for (let i = 0; i < position.count; i++) {
+      const y = position.getY(i);
+      if (headAtTop ? y > hosel - reach && y < hosel - 0.003 : y < hosel + reach && y > hosel + 0.003) {
+        shaftX += position.getX(i);
+        shaftZ += position.getZ(i);
+        shaftCount += 1;
+      }
     }
-    if (inHead(y)) {
+    if (shaftCount > 0) break;
+  }
+  for (let i = 0; i < position.count; i++) {
+    if (inHead(position.getY(i))) {
       headX += position.getX(i);
       headZ += position.getZ(i);
       headCount += 1;

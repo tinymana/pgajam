@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Club heads the right way round.** The new clubs' heads pointed back at the golfer with their faces turned away, and weren't laid flat. The game couldn't work out which side of the shaft their toe was on. Now the toe points away from the golfer, the face looks at the target, and the sole sits flat on the ground.
 - **Bigger buildings:** the clubhouse, starter hut, shelters, windmill, castle and lighthouse are about half as big again, so they read at golf-course scale.
 - **No more elf shoes.** Every toe was bent up about 40° through the swing, so the shoes curled at the front. The toes now lie flat, and the soles sit flat on the ground at address. In the finish the trail heel rises and its toes flex, as a real golfer's do.
 - **Landmarks round every course** (presentation only; play is unchanged). The studio's models now dress the courses:
