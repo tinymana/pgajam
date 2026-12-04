@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Target Practice is gone**, and **Bullseye Drive is now Longest Drive**: one drive, no target, just distance. Stop it on the fairway and every yard counts; off the fairway it scores nothing. The daily challenges are now Closest to the Pin, Long Putt and Longest Drive.
 - **A real grip.** Following Ian's reference photo, each hand now sits on the shaft the way a real golfer's does. The lead hand's back faces the target and the trail hand's palm faces it, over the lead thumb, with the hands stacked down the shaft. Only a finger's width of grip shows above the top hand (it was about 6 cm).
 - **Club heads the right way round.** The new clubs' heads pointed back at the golfer with their faces turned away, and weren't laid flat. The game couldn't work out which side of the shaft their toe was on. Now the toe points away from the golfer, the face looks at the target, and the sole sits flat on the ground.
 - **Bigger buildings:** the clubhouse, starter hut, shelters, windmill, castle and lighthouse are about half as big again, so they read at golf-course scale.

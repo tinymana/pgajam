@@ -247,9 +247,9 @@ export async function pinClaim(server: Server, token: string, fetcher: Fetch = d
   return body && body["ok"] === true ? Math.min(100000, count(body["rep"])) : 0;
 }
 
-// --- Daily challenges: Target Practice and Bullseye Drive (closest to the pin is above) ---
+// --- Daily challenges: Longest Drive and Long Putt (closest to the pin is above) ---
 
-export type DailyKind = "targets" | "drive" | "putt";
+export type DailyKind = "drive" | "putt";
 
 export interface DailyBoard {
   /** This week, each golfer's best, best first. */

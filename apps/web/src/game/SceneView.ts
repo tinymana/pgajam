@@ -217,7 +217,6 @@ export class SceneView {
    * rebuilt for it, in that course's biome.
    */
   setCourse(terrain: Terrain): void {
-    this.setTargets(null);
     disposeTree(this.courseGroup);
     this.scene.remove(this.courseGroup);
     this.courseGroup = new THREE.Group();
@@ -835,80 +834,6 @@ export class SceneView {
    * from the studio's models at full detail, scenery further off from lighter copies of the same
    * models, and the far distance from the lightest. One tree is always exactly one of the three.
    */
-  private targets: THREE.Group | null = null;
-
-  /**
-   * Painted bullseyes on the ground (the daily challenges), each a set of rings from the middle
-   * out, hugging the slope. Null takes them away.
-   */
-  setTargets(targets: { x: number; z: number; rings: { radius: number; color: string }[]; lit?: boolean }[] | null): void {
-    if (this.targets) {
-      disposeTree(this.targets);
-      this.scene.remove(this.targets);
-      this.targets = null;
-    }
-    if (!targets || targets.length === 0) return;
-    const group = new THREE.Group();
-    const segments = 72;
-    for (const target of targets) {
-      let inner = 0;
-      for (const ring of target.rings) {
-        // A flat band from inner to outer radius, its points lifted to the ground beneath them.
-        const positions: number[] = [];
-        const indices: number[] = [];
-        for (let i = 0; i <= segments; i++) {
-          const a = (i / segments) * Math.PI * 2;
-          for (const r of [inner, ring.radius]) {
-            const x = target.x + Math.cos(a) * r;
-            const z = target.z + Math.sin(a) * r;
-            // Lifted as the landing ring is: the drawn ground can sit a little above the true height.
-            positions.push(x, this.terrain.height(x, z) + 0.15, z);
-          }
-          if (i < segments) {
-            const k = i * 2;
-            indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
-          }
-        }
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-        geometry.setIndex(indices);
-        const material = new THREE.MeshBasicMaterial({
-          color: new THREE.Color(ring.color),
-          transparent: true,
-          opacity: target.lit === false ? 0.35 : 0.85,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        });
-        const mesh = new THREE.Mesh(geometry, material);
-        mesh.renderOrder = 2;
-        mesh.frustumCulled = false;
-        group.add(mesh);
-        inner = ring.radius;
-      }
-      // Seen from the tee a painted target is a thin sliver, so a pillar of light marks its middle.
-      const height = 9;
-      const pillarGeometry = new THREE.CylinderGeometry(0.35, 0.2, height, 16, 6, true);
-      pillarGeometry.translate(0, height / 2, 0);
-      const pos = pillarGeometry.getAttribute("position");
-      const fade = new Float32Array(pos.count * 3);
-      for (let i = 0; i < pos.count; i++) {
-        const k = (1 - pos.getY(i) / height) ** 2;
-        fade.set([k, k, k], i * 3);
-      }
-      pillarGeometry.setAttribute("color", new THREE.BufferAttribute(fade, 3));
-      const pillar = new THREE.Mesh(
-        pillarGeometry,
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(target.rings[0]?.color ?? "#ff3b30"), vertexColors: true, transparent: true, opacity: target.lit === false ? 0.35 : 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
-      );
-      pillar.position.set(target.x, this.terrain.height(target.x, target.z), target.z);
-      pillar.renderOrder = 3;
-      pillar.frustumCulled = false;
-      group.add(pillar);
-    }
-    this.targets = group;
-    this.scene.add(group);
-  }
-
   setDetailFocus(line: { x: number; z: number }[]): void {
     this.detailFocus = line;
     const near = SceneView.detail === "low" ? -1 : 75;
@@ -1537,12 +1462,6 @@ export class SceneView {
     this.beam.frustumCulled = false;
     this.scene.add(this.beam);
     return this.beam;
-  }
-
-  /** For tests: how many painted rings are on the ground. */
-  targetRings(): number {
-    // Each target is its rings and one pillar of light.
-    return this.targets?.children.filter((child) => !(child as THREE.Mesh).material || ((child as THREE.Mesh).material as THREE.Material).blending !== THREE.AdditiveBlending).length ?? 0;
   }
 
   /** For tests: the studio models the 3D golfer has on. */

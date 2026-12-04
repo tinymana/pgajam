@@ -171,8 +171,8 @@ describe("accounts", () => {
 
   it("daily challenges: a try is started, its score recorded, and the board read", async () => {
     const started = answer({ ok: true, id: 12, left: 4 });
-    expect(await dailyStart(SERVER, "t-1", "targets", started.fetcher)).toEqual({ id: 12, left: 4 });
-    expect(started.calls[0]!.body).toEqual({ p_token: "t-1", p_kind: "targets" });
+    expect(await dailyStart(SERVER, "t-1", "drive", started.fetcher)).toEqual({ id: 12, left: 4 });
+    expect(started.calls[0]!.body).toEqual({ p_token: "t-1", p_kind: "drive" });
     expect(await dailyStart(SERVER, "t-1", "drive", answer({ ok: false, reason: "no-tries", left: 0 }).fetcher)).toBeNull();
     const finished = answer({ ok: true });
     expect(await dailyFinish(SERVER, "t-1", 12, 225.4, finished.fetcher)).toBe(true);

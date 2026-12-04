@@ -487,7 +487,7 @@ test("spending skill points on the player card", async ({ page, browserName }) =
   expect([...seen]).toEqual([3]);
 });
 
-test("daily challenges: target practice, long putt and bullseye drive, as practice", async ({ page, browserName }) => {
+test("daily challenges: long putt and longest drive, as practice", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Runs once, in Chromium");
   test.setTimeout(600_000);
   mkdirSync(SHOTS, { recursive: true });
@@ -505,40 +505,10 @@ test("daily challenges: target practice, long putt and bullseye drive, as practi
   expect((await state(page)).menu?.items[(await state(page)).menu?.index ?? 0]?.label).toBe("DAILY CHALLENGES");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "daily");
-  expect((await state(page)).menu?.items.map((item) => item.label)).toEqual(["CLOSEST TO THE PIN", "TARGET PRACTICE", "LONG PUTT", "BULLSEYE DRIVE", "BACK"]);
+  expect((await state(page)).menu?.items.map((item) => item.label)).toEqual(["CLOSEST TO THE PIN", "LONG PUTT", "LONGEST DRIVE", "BACK"]);
   await shot(page, "05a-daily-menu", 800);
 
-  // Target practice: nine balls, three at each of three bullseyes.
-  await page.keyboard.press("d");
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "dailyBoard");
-  expect((await state(page)).menu?.title).toBe("TARGET PRACTICE");
-  await page.keyboard.press("Enter");
-  await waitPhase(page, ["aim"]);
-  expect((await state(page)).contest).toContain("BALL 1 OF 9");
-  // Three targets of three rings each are painted on the ground.
-  expect(await page.evaluate(() => window.__arcadeGolf!.targetRings())).toBe(9);
-  await shot(page, "05b-targets-tee", 2500);
-  for (let ball = 1; ball <= 9; ball++) {
-    expect(await page.evaluate(() => window.__arcadeGolf!.autoShot())).toBe(true);
-    await page.waitForTimeout(400);
-    await page.evaluate(() => window.__arcadeGolf!.settle());
-    await waitPhase(page, ["pinDone"]);
-    if (ball === 1) await shot(page, "05c-targets-ball", 300);
-    if (ball < 9) {
-      expect((await state(page)).pinResult?.line).toContain(`BALL ${ball} OF 9`);
-      await page.keyboard.press("Enter");
-      await waitPhase(page, ["aim"]);
-    }
-  }
-  expect((await state(page)).pinResult?.title).toMatch(/PTS$/);
-  await shot(page, "05d-targets-final", 500);
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "dailyBoard");
-
   // Long putt: one putt across the green, nearest the cup wins.
-  await page.keyboard.press("Escape");
-  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "daily");
   await page.keyboard.press("d");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.title === "LONG PUTT");
@@ -554,12 +524,12 @@ test("daily challenges: target practice, long putt and bullseye drive, as practi
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "dailyBoard");
 
-  // Bullseye drive: one drive at the rings 290 yards out.
+  // Longest drive: one drive, no target; every yard counts if it stops on the fairway.
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "daily");
   await page.keyboard.press("d");
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.title === "BULLSEYE DRIVE");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.title === "LONGEST DRIVE");
   await page.keyboard.press("Enter");
   await waitPhase(page, ["aim"]);
   expect((await state(page)).clubName).toBe("Driver");
@@ -568,6 +538,7 @@ test("daily challenges: target practice, long putt and bullseye drive, as practi
   await page.waitForTimeout(400);
   await page.evaluate(() => window.__arcadeGolf!.settle());
   await waitPhase(page, ["pinDone"]);
+  expect((await state(page)).pinResult?.title).toMatch(/YDS$/);
   await shot(page, "05f-drive-result", 500);
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "dailyBoard");
