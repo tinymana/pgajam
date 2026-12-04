@@ -19,6 +19,8 @@ export interface Fist {
   centre: THREE.Vector3;
   /** The way the shaft runs through the fist toward the club head: toward the thumb side, slanting away from the wrist. */
   thumb: THREE.Vector3;
+  /** From the back of the hand toward the palm, square to `thumb`: the way from the hand to the shaft. */
+  palm: THREE.Vector3;
 }
 
 /** How far the knuckle line (and so the shaft) slants: metres further from the wrist per metre toward the thumb. */
@@ -42,7 +44,8 @@ function handFrame(forearm: THREE.Vector3, wrist: THREE.Vector3, left: boolean):
 /** Fallback for before a body's mesh has loaded: a typical hand. */
 export function defaultFist(forearm: THREE.Vector3, wrist: THREE.Vector3, left: boolean): Fist {
   const f = handFrame(forearm, wrist, left);
-  return { centre: f.along.clone().multiplyScalar(0.095).addScaledVector(f.palm, 0.035), thumb: f.thumb.clone().addScaledVector(f.along, SLANT).normalize() };
+  const thumb = f.thumb.clone().addScaledVector(f.along, SLANT).normalize();
+  return { centre: f.along.clone().multiplyScalar(0.095).addScaledVector(f.palm, 0.035), thumb, palm: f.palm.clone().addScaledVector(thumb, -f.palm.dot(thumb)).normalize() };
 }
 
 function percentile(values: number[], share: number): number {
@@ -134,9 +137,11 @@ export function closeFists(geometry: THREE.BufferGeometry, joints: THREE.Vector3
         .addScaledVector(thumb, middle + (w - middle) * (1 - 0.3 * t));
       position.setXYZ(i, p.x, p.y, p.z);
     }
+    const line = thumb.clone().addScaledVector(along, SLANT).normalize();
     fists.push({
       centre: along.clone().multiplyScalar(knuckles).addScaledVector(palm, centre).addScaledVector(thumb, middle),
-      thumb: thumb.clone().addScaledVector(along, SLANT).normalize(),
+      thumb: line,
+      palm: palm.clone().addScaledVector(line, -palm.dot(line)).normalize(),
     });
   }
   position.needsUpdate = true;

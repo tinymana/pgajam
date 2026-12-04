@@ -198,8 +198,8 @@ const CLUBS: Record<ClubKind, { mesh: string; skin: string; length: number; head
 };
 /** How far down the shaft from the middle of the left fist the right fist holds the club, metres. */
 const HAND_GAP = 0.085;
-/** How much of the club sticks out above the hands. */
-const BUTT = 0.1;
+/** How much of the club sticks out above the middle of the lead fist: a real grip shows a finger's width past the hand (D-66). */
+const BUTT = 0.06;
 const DEG = Math.PI / 180;
 
 const JOINTS = skeletonData.joints;
@@ -1246,29 +1246,40 @@ export class GolferRig {
   }
 
   /**
-   * Turns a hand about its forearm so the fist runs along the shaft, thumb toward the club head, as
-   * in a real grip (the forearm takes half the turn, so the wrist does not wring), then bends the
-   * wrist so the fist's grip line lies along the shaft.
+   * Sets a hand on the shaft as in a real grip (the creative director's reference photo): the
+   * fist's grip line along the shaft, thumb side toward the club head, and turned about the shaft
+   * by the club face. The lead hand's back faces where the face looks (its palm away from the
+   * target, at address); the trail hand's palm faces the same way as the club face, over the lead
+   * thumb. The forearm takes half the hand's roll about it, so the wrist does not wring.
    */
   private holdShaft(side: "Left" | "Right"): void {
     const hand = INDEX[`${side}Hand`]!;
     const forearm = INDEX[`${side}ForeArm`]!;
-    const axis = this.v1.copy(this.pos[hand]!).sub(this.pos[forearm]!).normalize();
-    const now = this.v2.copy(this.fistOf(side).thumb).applyQuaternion(this.rot[hand]!);
-    now.addScaledVector(axis, -now.dot(axis));
-    const want = this.v3.copy(this.clubDir).addScaledVector(axis, -this.clubDir.dot(axis));
-    if (now.lengthSq() < 1e-8 || want.lengthSq() < 1e-8) return;
-    now.normalize();
-    want.normalize();
-    const angle = Math.atan2(this.v4.crossVectors(now, want).dot(axis), now.dot(want));
-    this.rot[hand]!.premultiply(this.q1.setFromAxisAngle(axis, angle));
-    this.rot[forearm]!.premultiply(this.q1.setFromAxisAngle(axis, angle / 2));
-    // Then the wrist cocks (or bows) the rest of the way, so the shaft runs through the fist along
-    // its grip line, not just across it. The grip line slants across the fingers, so this is a
-    // modest bend at address (about 20°).
-    now.copy(this.fistOf(side).thumb).applyQuaternion(this.rot[hand]!).normalize();
-    this.rot[hand]!.premultiply(this.q1.setFromUnitVectors(now, this.v3.copy(this.clubDir).normalize()));
+    const fist = this.fistOf(side);
+    const shaft = this.v1.copy(this.clubDir).normalize();
+    // Where the club face looks, as placeClub turns the head: square to the shaft, toward the target at address.
+    const away = this.v2.set(0, 0, 1).addScaledVector(shaft, -shaft.z);
+    if (away.lengthSq() < 1e-6) away.set(1, 0, 0).addScaledVector(shaft, -shaft.x);
+    const face = this.v3.crossVectors(away.normalize(), shaft).normalize();
+    const palm = face.multiplyScalar(side === "Left" ? -1 : 1);
+    this.mRest.makeBasis(fist.thumb, fist.palm, this.v4.crossVectors(fist.thumb, fist.palm));
+    this.mWant.makeBasis(shaft, palm, this.v5.crossVectors(shaft, palm));
+    const before = this.qHold.copy(this.rot[hand]!);
+    this.rot[hand]!.setFromRotationMatrix(this.mWant.multiply(this.mRest.transpose()));
+    // Half the roll about the forearm goes to the forearm (turning it about its own line leaves the wrist where it is).
+    const axis = this.v4.copy(this.pos[hand]!).sub(this.pos[forearm]!).normalize();
+    const change = this.q1.copy(this.rot[hand]!).multiply(before.invert());
+    const twist = this.qHold.set(change.x, change.y, change.z, change.w);
+    const along = twist.x * axis.x + twist.y * axis.y + twist.z * axis.z;
+    twist.set(axis.x * along, axis.y * along, axis.z * along, change.w);
+    if (twist.lengthSq() > 1e-12) {
+      twist.normalize();
+      this.rot[forearm]!.premultiply(this.q1.identity().slerp(twist, 0.5));
+    }
   }
+  private readonly mRest = new THREE.Matrix4();
+  private readonly mWant = new THREE.Matrix4();
+  private readonly qHold = new THREE.Quaternion();
 
   private solve(pose: Pose): void {
     this.turn("Hips", pose.hipsRot);
