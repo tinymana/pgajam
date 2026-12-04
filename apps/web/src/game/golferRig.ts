@@ -343,6 +343,7 @@ export class GolferRig {
   private readonly handQ = new THREE.Quaternion();
   private readonly qa = new THREE.Quaternion();
   private readonly qb = new THREE.Quaternion();
+  private readonly qc = new THREE.Quaternion();
 
   // Scratch values, reused every frame.
   private readonly e = new THREE.Euler(0, 0, 0, "YXZ");
@@ -977,6 +978,10 @@ export class GolferRig {
       const from = this.rest[INDEX[pair[1]]!]!.clone().sub(this.rest[INDEX[pair[0]]!]!).normalize();
       return new THREE.Quaternion().setFromUnitVectors(from, new THREE.Vector3(to[0], to[1], to[2]).normalize());
     });
+    // A toe takes its foot's correction. Our rigs have no toe tip, so the toe's own line is unknown;
+    // matching the foot's line (sloping down from the ankle) to the mocap's toe line (level) bent
+    // every toe up about 40°, which drew the shoes as curled-up elf shoes (D-65).
+    for (const side of ["Left", "Right"]) fix[INDEX[`${side}ToeBase`]!] = fix[INDEX[`${side}Foot`]!]!.clone();
     this.clipFix.set(this.bodyKind, fix);
     return fix;
   }
@@ -1000,6 +1005,20 @@ export class GolferRig {
       this.qb.set(r1[i * 4]!, r1[i * 4 + 1]!, r1[i * 4 + 2]!, r1[i * 4 + 3]!);
       this.rot[i]!.slerpQuaternions(this.qa, this.qb, a).multiply(fix[i]!);
     });
+    // The feet are measured from the clip's first frame (address), not its rest pose: there the
+    // soles sit flat on the ground as our golfers' do at rest, and from there they move as the
+    // mocap's do (the trail heel rising, the toes flexing, in the finish). The mocap's feet slope
+    // further down than ours, which otherwise left them tipped onto their toes at address.
+    const first = clip.frames[0]!;
+    for (const side of ["Left", "Right"]) {
+      const foot = INDEX[`${side}Foot`]!;
+      this.qc.set(first[foot * 4]!, first[foot * 4 + 1]!, first[foot * 4 + 2]!, first[foot * 4 + 3]!).invert();
+      for (const i of [foot, INDEX[`${side}ToeBase`]!]) {
+        this.qa.set(r0[i * 4]!, r0[i * 4 + 1]!, r0[i * 4 + 2]!, r0[i * 4 + 3]!);
+        this.qb.set(r1[i * 4]!, r1[i * 4 + 1]!, r1[i * 4 + 2]!, r1[i * 4 + 3]!);
+        this.rot[i]!.slerpQuaternions(this.qa, this.qb, a).multiply(this.qc);
+      }
+    }
     this.standTaller();
     const lerp3 = (list: number[][], out: THREE.Vector3): THREE.Vector3 => {
       const p = list[i0]!;

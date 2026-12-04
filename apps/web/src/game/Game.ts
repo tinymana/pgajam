@@ -4314,10 +4314,11 @@ export class Game {
       else this.heldCamera = null;
     },
     /** Hold the golfer at a point of the swing (-1 top, 0 address, +1 finish) with a club, seen from the front; null lets go. */
-    swingPose: (swing: number | null, club?: "driver" | "iron" | "wedge" | "putter"): void => {
+    swingPose: (swing: number | null, club?: "driver" | "iron" | "wedge" | "putter", feet = false): void => {
       this.view.holdSwing(swing, club);
       const g = this.view.golferFocus();
-      if (swing !== null && g) this.heldCamera = [g.x + g.fx * 4.6 + g.fz * 0.6, g.y + 1.3, g.z + g.fz * 4.6 - g.fx * 0.6, g.x, g.y + 0.95, g.z];
+      if (swing !== null && g && feet) this.heldCamera = [g.x + g.fx * 1.5 + g.fz * 0.7, g.y + 0.45, g.z + g.fz * 1.5 - g.fx * 0.7, g.x, g.y + 0.08, g.z];
+      else if (swing !== null && g) this.heldCamera = [g.x + g.fx * 4.6 + g.fz * 0.6, g.y + 1.3, g.z + g.fz * 4.6 - g.fx * 0.6, g.x, g.y + 0.95, g.z];
       else this.heldCamera = null;
     },
     /** Fixes the pitch marks on the green, as passing the pointer over each would; hold (0–1) freezes the repair there for a picture. */

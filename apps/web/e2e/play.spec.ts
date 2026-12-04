@@ -181,6 +181,11 @@ test("a full round can be played, start to finish", async ({ page, browserName }
       await shot(page, `05f-swing-${club}-${names[at]}`, 400);
     }
   }
+  // The feet close up, at address (soles flat, toes not curled) and in the finish (trail heel up on the toes).
+  for (const [at, name] of [[0, "address"], [1, "finish"]] as const) {
+    await page.evaluate((s) => window.__arcadeGolf!.swingPose(s, "driver", true), at);
+    await shot(page, `05i-feet-${name}`, 400);
+  }
   await page.evaluate(() => window.__arcadeGolf!.swingPose(null));
   // The waggle at address: a quarter and halfway through (the club back a touch, then home).
   await page.evaluate(() => window.__arcadeGolf!.waggle(0.25));

@@ -470,3 +470,12 @@ I chose the light over leaving the flag in: a 3.2 m shaft rising from the cup, b
 - **Models:** the GLBs (3.7 million triangles each, or so) were cut with tools/simplify_model.py to 5,000–14,000 triangles, with 1024 textures (`assets/landmarks/`, 4.8 MB in all). Every model's front looks along +z.
 - **Not used yet:** the stone bridge (it needs a creek to cross, and the generator makes ponds). It will go in when water does.
 - **Tests:** placement is the same every time; across 54 loops none stands in play (buildings 75 m from other holes' lines, tee-side ones off their own line, gators 14 m); at least 80% of first loops get the clubhouse and the hut, and 80% of loops a skyline piece. CI frames each landmark of the first loop of every biome (`23-<biome>-landmark-…`).
+
+## D-65 — Toes take their foot's correction; feet measured from the address frame (4 Dec 2026)
+
+**Reported by:** creative director ("the feet still look funny almost like pointy elf shoes"), with a picture: the front of each sneaker turned up.
+
+- **Cause.** The A-to-T correction (fixFor) turns each of our bones' rest line onto the mocap's. Our rigs have no toe tip, so a toe's line was taken as its foot's (ankle → toe base, sloping about 34° down), and that was matched to the mocap's toe line, which is level. Every toe was turned up about 40° relative to its foot in every frame of every swing (measured from clips.json: 40–42° at address), and the shoe's front curled.
+- **Toes.** A ToeBase now takes its foot's correction, so it bends from the foot only as much as the mocap's toe bends from the mocap's foot: 0–5° at address, about 30° for the trail foot in the finish of the drive and the chip. This also applies to the dances.
+- **Feet in the swings.** The mocap's feet slope further down than ours (39° against 27–34°), which tipped ours onto their toes at address. In the swing clips each foot and toe is now taken relative to the clip's first frame (address), when our feet are at rest, flat. From there they move as the mocap's do.
+- **Test pictures:** `05i-feet-address` and `05i-feet-finish`, the feet close up.
