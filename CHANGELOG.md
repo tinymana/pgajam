@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Tee times: multiplayer by code.** No more remembering friends' initials. In Compete → Multiplayer, **START A TEE TIME** picks a country and 3, 6 or 9 holes, builds a fresh course and gives you a 4-digit code. **SHARE THE CODE** opens the phone's share sheet (or copies it). Friends tap **JOIN A TEE TIME** and type the code. Everyone plays the same holes with the same wind and luck, in their own time, and lands on the tee time's own leaderboard (your best round there counts). While you play, the leader is shown as the target to beat. Your tee times this week are listed with where you stand. Codes last a week. Tapping someone in Who's Online still dares them with your last round, and dares already sent still work. Needs `0010_game_pins.sql` run on the server.
 - **Power percentage on the gauge.** The opening at the foot of the ring shows the swing's power as you load it (0–100%), turning gold at full.
 - **No more sneaker poking out of Pro Shop shoes.** The new golfers wear modelled sneakers, and shrinking the foot didn't catch all of it (some rigs tie the heel to the leg), so white showed through the shoes. With Pro Shop shoes on, the built-in sneaker is now tucked in toward the middle of the foot; take them off and it's back.
 - **Caps sit at the forehead.** Hats are sized to each head's width and depth but only to its height, so a cap's brim no longer drops over the new golfers' eyes.

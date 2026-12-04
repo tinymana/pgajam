@@ -1,4 +1,4 @@
-import { SERVER, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyBoard, dailyFinish, dailyStart, type DailyBoard, online, ping, type OnlineGolfer, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
+import { SERVER, createTeeTime, myTeeTimes, openTeeTime, scoreTeeTime, type TeeTime, type TeeTimeSummary, answerChallenge, board, challenges, changePin, feetInches, myPhoto, pinBoard, pinClaim, pinFinish, pinStart, profile, resume, saveProfile, outcome, postScore, reconcile, roundStart, saveHeld, dailyBoard, dailyFinish, dailyStart, type DailyBoard, online, ping, type OnlineGolfer, sendChallenge, setPhoto as sendPhoto, signIn, type BoardRow, type Challenge, type PinBoard, type RoundToBeat, type Save, type Server } from "./account";
 import {
   BIOMES,
   CLUBS,
@@ -63,7 +63,7 @@ export type Phase = "loading" | "title" | "initials" | "pin" | "rival" | "card" 
 
 declare const __BUILD__: string;
 
-export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete" | "daily" | "dailyBoard";
+export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete" | "daily" | "dailyBoard" | "teeStart" | "teeLength" | "teeTime";
 export interface MenuItem {
   label: string;
   /** On a panel menu: drawn as a small button under the panels instead of a panel (options). */
@@ -148,7 +148,8 @@ export interface HudState {
   /** The online board for the course just played (or being looked at). Null when there is no server. */
   leaders: Leaders | null;
   /** Choosing who to challenge: the tag typed so far and what to say. Null when that screen is not up. */
-  rival: { tag: string; busy: boolean; message: string; round: string } | null;
+  /** The name (or tee time code) being typed in. `code`: a tee time's 4 digits rather than a friend's tag. */
+  rival: { tag: string; busy: boolean; message: string; round: string; code: boolean } | null;
   /** Dares from other golfers waiting to be played. */
   dares: number;
   /** How the contest shot just played came out. Null except right after one. */
@@ -353,6 +354,17 @@ export class Game {
   private duel: Challenge | null = null;
   private duelResult: "won" | "lost" | "tied" | null = null;
   private rival = "";
+  /** Typing a tee time's code rather than a friend's tag. */
+  private rivalCode = false;
+  /** The signed-in golfer's tee times (null until loaded); "setup" before the server has 0010. */
+  private teeTimes: TeeTimeSummary[] | "setup" | null = null;
+  /** The tee time on screen. */
+  private teeTime: TeeTime | null = null;
+  /** The tee time being played: its round goes on its board. */
+  private teeActive: TeeTime | null = null;
+  /** A tee time being started: its course is being built, then it gets its code. */
+  private teeCreate: { loops: number[] } | null = null;
+  private teeBiome: BiomeId | undefined = undefined;
   // The weekly closest to the pin.
   private pinBoardNow: PinBoard | null = null;
   private pinOfflineNow = false;
@@ -616,6 +628,12 @@ export class Game {
     const server = this.server;
     const session = this.session;
     if (!server || !session) return;
+    void myTeeTimes(server, session.token).then((rows) => {
+      if (this.session !== session || rows === null) return;
+      this.teeTimes = rows;
+      if (this.menu?.id === "duels") this.openMenu("duels", this.menu.index);
+      this.publish();
+    });
     void challenges(server, session.token).then((rows) => {
       if (this.session !== session || rows === null) return;
       this.duels = rows;
@@ -939,7 +957,16 @@ export class Game {
         subtitle: !this.server ? "NOT AVAILABLE HERE" : !this.session ? "SIGN IN WITH YOUR INITIALS AND PIN TO PLAY FRIENDS" : this.duelsOffline ? "CAN'T REACH THE SERVER" : this.duels === null ? "LOADING" : "SAME COURSE · YOUR OWN TIME · FEWEST STROKES WINS",
         index: at,
         items: [
-          { label: "CHALLENGE A FRIEND", tone: "gold", detail: last ? `${last.name.toUpperCase()} · ${last.holes} HOLES · YOUR ${sign(last.toPar)}` : "PLAY A ROUND FIRST · THEN SEND IT" },
+          { label: "START A TEE TIME", tone: "gold", detail: this.teeTimes === "setup" ? "NEEDS THE SERVER UPDATE (0010)" : "PICK A COURSE · GET A CODE · SEND IT TO FRIENDS" },
+          { label: "JOIN A TEE TIME", chip: "JOIN", tone: "gold", detail: "TYPE A FRIEND'S 4-DIGIT CODE" },
+          // Tee times this golfer started or played this week.
+          ...this.teeList().map((tee) => ({
+            label: `TEE TIME ${tee.pin}`,
+            detail: `${tee.name.toUpperCase()} · ${tee.holes}H · ${tee.of === 0 ? "NOBODY HAS PLAYED IT YET" : tee.place === null ? `${tee.bestTag} LEADS ${sign(tee.bestToPar ?? 0)}` : tee.place === 1 ? `YOU LEAD · ${tee.of} PLAYED` : `YOU'RE ${ordinal(tee.place)} OF ${tee.of} · ${tee.bestTag} LEADS ${sign(tee.bestToPar ?? 0)}`}`,
+            chip: tee.place === 1 ? "1ST" : tee.place ? ordinal(tee.place) : "NEW",
+            tone: tee.place === 1 ? ("good" as const) : ("plain" as const),
+            score: tee.mineToPar === null ? "" : sign(tee.mineToPar),
+          })),
           // Who's online: pick one to send them your last round.
           ...this.onlineNow.map((golfer) => ({
             label: `● ${golfer.tag}`,
@@ -967,6 +994,45 @@ export class Game {
               score: `${sign(mine)} / ${sign(theirs)}`,
             };
           }),
+          { label: "BACK" },
+        ],
+      };
+    } else if (id === "teeStart") {
+      menu = {
+        id,
+        title: "START A TEE TIME",
+        subtitle: "PICK THE COUNTRY · THE PORTAL BUILDS A FRESH COURSE",
+        index: at,
+        items: [
+          { label: "SURPRISE ME", detail: "ANY COUNTRY" },
+          { label: "PARKLAND", detail: "TREES · PONDS · LIGHT BREEZE" },
+          { label: "LINKS", detail: "NO TREES · POT BUNKERS · BIG WIND" },
+          { label: "DESERT", detail: "SAND WASTE · THIN AIR · BALL FLIES" },
+          { label: "BACK" },
+        ],
+      };
+    } else if (id === "teeLength") {
+      menu = {
+        id,
+        title: "HOW MANY HOLES?",
+        subtitle: "EVERYONE WITH THE CODE PLAYS THESE HOLES · SAME WIND · SAME LUCK",
+        index: at,
+        items: [{ label: "3 HOLES", detail: "QUICK · ABOUT 5 MINUTES" }, { label: "6 HOLES", detail: "ABOUT 10 MINUTES" }, { label: "9 HOLES", detail: "THE FULL COURSE" }, { label: "BACK" }],
+      };
+    } else if (id === "teeTime") {
+      const sign = (n: number): string => (n === 0 ? "E" : n > 0 ? `+${n}` : String(n));
+      const tee = this.teeTime;
+      const mine = tee?.from === this.initials;
+      const leader = tee?.board[0];
+      menu = {
+        id,
+        title: tee ? `TEE TIME ${tee.pin}` : "TEE TIME",
+        subtitle: tee ? `${tee.name.toUpperCase()} · ${tee.holes} HOLES · ${mine ? "SEND THIS CODE TO FRIENDS" : `${tee.from}'S TEE TIME`} · ${tee.daysLeft} ${tee.daysLeft === 1 ? "DAY" : "DAYS"} LEFT` : "",
+        index: at,
+        items: [
+          { label: "TEE OFF", tone: "gold", detail: tee?.played ? "PLAY AGAIN · YOUR BEST ROUND COUNTS" : leader ? `BEAT ${leader.tag} · ${sign(leader.toPar)}` : "BE FIRST ON THE BOARD" },
+          { label: "SHARE THE CODE", chip: "SEND", tone: "gold", detail: `TEXT ${tee?.pin ?? ""} TO FRIENDS · THEY TAP JOIN A TEE TIME` },
+          ...(tee?.board ?? []).map((row, n) => ({ label: row.tag, who: row.tag, photo: row.photo, chip: String(n + 1), tone: row.tag === this.initials ? ("good" as const) : ("plain" as const), detail: `${row.strokes} STROKES`, score: sign(row.toPar) })),
           { label: "BACK" },
         ],
       };
@@ -1123,12 +1189,39 @@ export class Game {
         else this.beginGeneration(newSeed(), ([undefined, "parkland", "links", "desert"] as const)[i]);
         break;
       case "duels": {
-        const here = this.onlineNow[i - 1];
-        const row = (this.duels ?? [])[i - 1 - this.onlineNow.length];
+        const tees = this.teeList();
+        const tee = tees[i - 2];
+        const here = this.onlineNow[i - 2 - tees.length];
+        const row = (this.duels ?? [])[i - 2 - tees.length - this.onlineNow.length];
         if (last) this.menuBack();
-        else if (i === 0) this.pickRival();
+        else if (i === 0) {
+          if (!this.server || !this.session) this.say("SIGN IN WITH A PIN FIRST", "neutral", false);
+          else this.openMenu("teeStart");
+        } else if (i === 1) this.pickRival("", true);
+        else if (tee) this.showTeeTime(tee.pin);
         else if (here) this.pickRival(here.tag);
         else if (row && row.open && !row.sent) this.playDuel(row);
+        break;
+      }
+      case "teeStart":
+        if (last) this.menuBack();
+        else {
+          this.teeBiome = ([undefined, "parkland", "links", "desert"] as const)[i];
+          this.openMenu("teeLength");
+        }
+        break;
+      case "teeLength":
+        if (last) this.menuBack();
+        else {
+          this.teeCreate = { loops: i === 0 ? [0] : i === 1 ? [0, 1] : [0, 1, 2] };
+          this.beginGeneration(newSeed(), this.teeBiome);
+        }
+        break;
+      case "teeTime": {
+        const tee = this.teeTime;
+        if (last || !tee) this.menuBack();
+        else if (i === 0) this.playTeeTime(tee);
+        else if (i === 1) this.shareTeeTime(tee);
         break;
       }
       case "vault": {
@@ -1374,6 +1467,8 @@ export class Game {
     else if (id === "compete") this.openMenu("lobby", 1);
     else if (id === "biome" || id === "vault" || id === "course") this.openMenu("play", id === "vault" ? 2 : 1);
     else if (id === "duels" || id === "board") this.openMenu("compete", id === "duels" ? 0 : 1);
+    else if (id === "teeStart" || id === "teeTime") this.openDuels();
+    else if (id === "teeLength") this.openMenu("teeStart");
   }
 
   /** From the start screen: in to the clubhouse, by way of the initials when they are not known yet. */
@@ -1576,6 +1671,22 @@ export class Game {
       this.say(this.duelResult === "won" ? `YOU BEAT ${duel.from}!` : this.duelResult === "lost" ? `${duel.from} HOLDS ON` : `ALL SQUARE WITH ${duel.from}`, this.duelResult === "lost" ? "bad" : "good", false);
       if (this.server && this.session) void answerChallenge(this.server, this.session.token, duel.id, strokes, toPar);
       this.duels = null;
+    }
+    const tee = this.teeActive;
+    if (tee) {
+      const target = this.teeLeader();
+      if (target) this.duelResult = strokes < target.strokes ? "won" : strokes > target.strokes ? "lost" : "tied";
+      const server = this.server;
+      const session = this.session;
+      if (server && session)
+        void scoreTeeTime(server, session.token, tee.pin, strokes, toPar).then((result) => {
+          if (!result.ok) return;
+          tee.board = result.board;
+          tee.played = true;
+          this.teeTimes = null;
+          this.say(result.place === 1 ? (result.of > 1 ? `YOU LEAD TEE TIME ${tee.pin}!` : `FIRST ON TEE TIME ${tee.pin}`) : `${ordinal(result.place)} OF ${result.of} AT TEE TIME ${tee.pin}`, result.place === 1 ? "good" : "neutral", false);
+          this.publish();
+        });
     }
     this.postRound(strokes, toPar);
   }
@@ -2092,6 +2203,116 @@ export class Game {
     });
   }
 
+  /** Typing a tee time's code: four digits, then it's looked up. */
+  private codeKey(key: string): void {
+    if (/^[0-9]$/.test(key) && this.rival.length < 4) {
+      this.rival += key;
+      this.rivalMessage = "";
+      this.audio.blip();
+    } else if (key === "Backspace" && this.rival.length > 0) {
+      this.rival = this.rival.slice(0, -1);
+      this.audio.blip();
+    } else if (key === "Escape" || key === "Backspace") {
+      this.openDuels();
+      return;
+    }
+    if (this.rival.length === 4 && (key === "Enter" || /^[0-9]$/.test(key))) {
+      const code = this.rival;
+      this.rivalBusy = true;
+      this.rivalMessage = "LOOKING UP";
+      this.publish();
+      void this.fetchTeeTime(code).then((found) => {
+        if (this.phase !== "rival") return;
+        this.rivalBusy = false;
+        if (found === true) return;
+        this.rival = "";
+        this.rivalMessage = found;
+        this.publish();
+      });
+      return;
+    }
+    this.publish();
+  }
+
+  private teeList(): TeeTimeSummary[] {
+    return Array.isArray(this.teeTimes) ? this.teeTimes : [];
+  }
+
+  /** The tee time being played's leader, other than this golfer (the target to beat), if any. */
+  private teeLeader(): { tag: string; strokes: number; toPar: number } | null {
+    const leader = this.teeActive?.board.find((row) => row.tag !== this.initials);
+    return leader ?? null;
+  }
+
+  /** Looks a tee time up and shows it. True when shown; otherwise a line saying why not. */
+  private async fetchTeeTime(code: string): Promise<true | string> {
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session) return "SIGN IN WITH A PIN FIRST";
+    const result = await openTeeTime(server, session.token, code);
+    if (!result.ok)
+      return result.reason === "no-such-pin" ? `NO TEE TIME ${code} · CHECK THE CODE` : result.reason === "setup" ? "THE SERVER NEEDS ITS UPDATE (0010)" : result.reason === "session" ? "SIGN IN AGAIN FIRST" : "CAN'T REACH THE SERVER · TRY AGAIN";
+    this.teeTime = result.tee;
+    this.openMenu("teeTime");
+    this.publish();
+    return true;
+  }
+
+  private showTeeTime(code: string): void {
+    void this.fetchTeeTime(code).then((found) => {
+      if (found !== true) this.say(found, "bad", false);
+    });
+  }
+
+  /** The course for a new tee time is built: it gets its code, and its screen opens. */
+  private startTeeTime(course: GeneratedCourse, loops: number[]): void {
+    const server = this.server;
+    const session = this.session;
+    if (!server || !session) return this.openMenu("course");
+    const spec = { kind: "gen" as const, seed: course.seed, biome: course.biome, loops, version: GENERATOR_VERSION, round: `tee-${newSeed()}` };
+    const key = `g${GENERATOR_VERSION}:${course.biome}:${course.seed}:${loops.join("")}`.slice(0, 80);
+    const holes = loops.length * 3;
+    this.say("GETTING YOUR CODE", "neutral", false);
+    void createTeeTime(server, session.token, { course: key, name: course.name, spec, holes, strokes: null, toPar: null }).then((result) => {
+      if (!result.ok) {
+        this.say(result.reason === "setup" ? "THE SERVER NEEDS ITS UPDATE (0010)" : result.reason === "too-many" ? "THAT'S A LOT OF TEE TIMES · TRY LATER" : "CAN'T REACH THE SERVER · TRY AGAIN", "bad", false);
+        this.openMenu("course");
+        this.publish();
+        return;
+      }
+      this.teeTime = { pin: result.pin, from: this.initials, course: key, name: course.name, spec, holes, daysLeft: 7, played: false, board: [] };
+      this.teeTimes = null;
+      this.openMenu("teeTime");
+      this.publish();
+    });
+  }
+
+  /** Plays a tee time: its course, its holes, its wind and luck. */
+  private playTeeTime(tee: TeeTime): void {
+    const spec = tee.spec;
+    this.teeActive = tee;
+    if (spec.kind === "demo") return this.startDemoRound(null, tee);
+    if (spec.version !== GENERATOR_VERSION) return this.say("THAT COURSE IS FROM AN OLDER VERSION OF THE GAME", "bad", false);
+    if (this.course?.seed === spec.seed && this.course.biome === spec.biome) {
+      return this.startRound(spec.loops.flatMap((loop) => [0, 1, 2].map((hole) => ({ loop, hole }))), null, tee);
+    }
+    this.beginGeneration(spec.seed, spec.biome as BiomeId);
+  }
+
+  /** Hands the code over: the phone's share sheet where there is one, otherwise the clipboard. */
+  private shareTeeTime(tee: TeeTime): void {
+    const text = `Tee time ${tee.pin} on Tee Jam: ${tee.name}, ${tee.holes} holes. Tap Compete, Multiplayer, Join a tee time, and type ${tee.pin}. ${location.origin}${location.pathname}`;
+    const nav = navigator as Navigator & { share?: (data: { text: string }) => Promise<void> };
+    if (typeof nav.share === "function") {
+      void nav.share({ text }).catch(() => undefined);
+      return;
+    }
+    void navigator.clipboard?.writeText(text).then(
+      () => this.say(`CODE ${tee.pin} COPIED · PASTE IT TO FRIENDS`, "good", false),
+      () => this.say(`YOUR CODE IS ${tee.pin}`, "neutral", false),
+    );
+  }
+
   /** Plays a challenge: the same course over the same holes. */
   private playDuel(duel: Challenge): void {
     const spec = duel.spec;
@@ -2103,9 +2324,10 @@ export class Game {
   }
 
   /** Opens the screen that asks who to send the last round to. */
-  private pickRival(tag = ""): void {
+  private pickRival(tag = "", code = false): void {
     if (!this.server || !this.session) return this.say("SIGN IN WITH A PIN FIRST", "neutral", false);
-    if (!this.lastRound) return this.say("PLAY A ROUND FIRST, THEN SEND IT", "neutral", false);
+    if (!code && !this.lastRound) return this.say("PLAY A ROUND FIRST, THEN SEND IT", "neutral", false);
+    this.rivalCode = code;
     // From the online list the name is filled in: Enter sends it.
     this.rival = tag;
     this.rivalBusy = false;
@@ -2117,6 +2339,7 @@ export class Game {
 
   private rivalKey(key: string): void {
     if (this.rivalBusy) return;
+    if (this.rivalCode) return this.codeKey(key);
     if (/^[a-z0-9]$/i.test(key) && this.rival.length < TAG_MAX) {
       this.rival += key.toUpperCase();
       this.rivalMessage = "";
@@ -2253,6 +2476,18 @@ export class Game {
     }
     this.useTerrain(buildLoop(course, 0));
     this.audio.fanfare(1);
+    // A new tee time's course was being built: it gets its code.
+    const create = this.teeCreate;
+    if (create) {
+      this.teeCreate = null;
+      return this.startTeeTime(course, create.loops);
+    }
+    // A tee time's course: straight to its holes.
+    const tee = this.teeActive;
+    if (tee?.spec.kind === "gen" && tee.spec.seed === course.seed) {
+      this.startRound(tee.spec.loops.flatMap((loop) => [0, 1, 2].map((hole) => ({ loop, hole }))), null, tee);
+      return;
+    }
     // A challenge's course was being built: straight to the holes it was played over.
     const duel = this.duel;
     if (duel?.spec?.kind === "gen" && duel.spec.seed === course.seed) {
@@ -2270,10 +2505,10 @@ export class Game {
 
   // --- Rounds ---------------------------------------------------------------------------
 
-  private startDemoRound(duel: Challenge | null = null): void {
+  private startDemoRound(duel: Challenge | null = null, tee: TeeTime | null = null): void {
     this.course = null;
     this.useTerrain(demoCourse());
-    this.startRound([0, 1, 2].map((hole) => ({ loop: 0, hole })), duel);
+    this.startRound([0, 1, 2].map((hole) => ({ loop: 0, hole })), duel, tee);
   }
 
   /** Every round starts level: no heat and no cold spell is brought in from the round before. */
@@ -2284,11 +2519,12 @@ export class Game {
     this.view.setFire(false);
   }
 
-  /** `duel`: the challenge this round answers. Any other round leaves a challenge behind. */
-  private startRound(holes: { loop: number; hole: number }[], duel: Challenge | null = null): void {
+  /** `duel`: the challenge this round answers; `tee`: the tee time it's played for. Any other round leaves both behind. */
+  private startRound(holes: { loop: number; hole: number }[], duel: Challenge | null = null, tee: TeeTime | null = null): void {
     this.challenge = null;
     this.view.setTargets(null);
     this.duel = duel;
+    this.teeActive = tee;
     this.duelResult = null;
     this.pinActive = false;
     this.resetMomentum();
@@ -2297,7 +2533,7 @@ export class Game {
     this.menu = null;
     this.roundNumber += 1;
     // Answering a challenge: the same wind and luck the score was set with.
-    this.roundSeed = duel?.spec?.round ?? `round-${this.initials}-${this.career.rounds}-${this.roundNumber}`;
+    this.roundSeed = duel?.spec?.round ?? tee?.spec.round ?? `round-${this.initials}-${this.career.rounds}-${this.roundNumber}`;
     this.roundRng = Rng.fromString(this.roundSeed);
     this.roundHoles = holes;
     const course = this.course;
@@ -3870,7 +4106,7 @@ export class Game {
       pin: this.phase === "pin" ? { digits: this.pin.length, busy: this.pinBusy, message: this.pinMessage, offline: this.pinOffline, title: this.pinMode === "signin" ? `${this.initials} · ENTER YOUR PIN` : this.pinMode === "old" ? "YOUR PIN NOW" : "YOUR NEW PIN" } : null,
       account: this.session?.tag ?? null,
       leaders: this.leaders,
-      rival: this.phase === "rival" ? { tag: this.rival, busy: this.rivalBusy, message: this.rivalMessage, round: this.lastRound ? `${this.lastRound.name.toUpperCase()} · ${this.lastRound.holes} HOLES · YOUR ${this.lastRound.toPar === 0 ? "E" : this.lastRound.toPar > 0 ? `+${this.lastRound.toPar}` : this.lastRound.toPar}` : "" } : null,
+      rival: this.phase === "rival" ? { code: this.rivalCode, tag: this.rival, busy: this.rivalBusy, message: this.rivalMessage, round: this.rivalCode ? "A FRIEND'S 4-DIGIT TEE TIME CODE" : this.lastRound ? `${this.lastRound.name.toUpperCase()} · ${this.lastRound.holes} HOLES · YOUR ${this.lastRound.toPar === 0 ? "E" : this.lastRound.toPar > 0 ? `+${this.lastRound.toPar}` : this.lastRound.toPar}` : "" } : null,
       dares: (this.duels ?? []).filter((row) => row.open && !row.sent).length,
       pinResult: this.phase === "pinDone" ? this.pinResultHud() : null,
       contest: this.pinActive
@@ -3878,7 +4114,7 @@ export class Game {
         : this.challenge
           ? `${DAILY_NAMES[this.challenge.kind]}${this.challenge.kind === "targets" ? ` · BALL ${Math.min(TARGET_SHOTS, this.challenge.shot + 1)} OF ${TARGET_SHOTS} · ${this.challenge.points.reduce((a, b) => a + b, 0)} PTS` : this.challenge.kind === "putt" ? " · ONE PUTT" : " · ONE DRIVE"}${this.challenge.counts ? "" : " · PRACTICE"}`
           : null,
-      duel: this.duel ? { rival: this.duel.from, rivalStrokes: this.duel.fromStrokes, rivalToPar: this.duel.fromToPar, result: this.duelResult } : null,
+      duel: this.duel ? { rival: this.duel.from, rivalStrokes: this.duel.fromStrokes, rivalToPar: this.duel.fromToPar, result: this.duelResult } : this.teeLeader() ? { rival: this.teeLeader()!.tag, rivalStrokes: this.teeLeader()!.strokes, rivalToPar: this.teeLeader()!.toPar, result: this.duelResult } : null,
       nickname: this.who.nickname,
       buff: this.who.buff,
       attributes: attributes(this.career),
@@ -4161,6 +4397,13 @@ function writeHanded(left: boolean): void {
  * finishing close to the pin, otherwise to a camera waiting where it lands. (The side-on pan was
  * dropped: from that far off the ball was lost against the sky.)
  */
+/** 1ST, 2ND, 3RD, 4TH … 11TH, 12TH, 13TH, 21ST. */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const end = teen ? "TH" : ({ 1: "ST", 2: "ND", 3: "RD" } as Record<number, string>)[n % 10] ?? "TH";
+  return `${n}${end}`;
+}
+
 export function pickFlightCam(result: ShotResult, putter: boolean, seed: number): FlightCam {
   if (putter || result.stats.carry < 140) return "chase";
   const roll = hashString(`flight-cam:${seed}`) % 100;

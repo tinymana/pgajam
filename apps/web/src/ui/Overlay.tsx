@@ -371,7 +371,7 @@ function Menu({ hud, game }: { hud: HudState; game: Game }) {
   if (!menu) return null;
   if (menu.id === "course") return <CourseScreen hud={hud} game={game} />;
   if (PANEL_MENUS.has(menu.id)) return <PanelMenu hud={hud} game={game} />;
-  if (menu.id === "duels" || menu.id === "pin" || menu.id === "dailyBoard") return <CardMenu hud={hud} game={game} />;
+  if (menu.id === "duels" || menu.id === "pin" || menu.id === "dailyBoard" || menu.id === "teeTime") return <CardMenu hud={hud} game={game} />;
   if (menu.id === "board") return <BoardScreen hud={hud} game={game} />;
   return (
     <div className="screen screen--menu">
@@ -533,6 +533,22 @@ function Initials({ hud, game }: { hud: HudState; game: Game }) {
 function Rival({ hud, game }: { hud: HudState; game: Game }) {
   const rival = hud.rival;
   if (!rival) return null;
+  if (rival.code)
+    return (
+      <div className="screen screen--panel">
+        <h1 className="headline">JOIN A TEE TIME</h1>
+        <div className="menu__subtitle">{rival.round}</div>
+        <div className="initials">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className={`initials__slot${i === rival.tag.length && !rival.busy ? " initials__slot--cursor" : ""}`}>
+              {rival.tag[i] ?? "_"}
+            </span>
+          ))}
+        </div>
+        <Keypad game={game} keys={NUMBER_KEYS} />
+        <div className={`smallprint${rival.message ? " smallprint--loud" : ""}`}>{rival.message || "THE CODE YOUR FRIEND SENT · ⌫ ON EMPTY GOES BACK"}</div>
+      </div>
+    );
   return (
     <div className="screen screen--panel">
       <h1 className="headline">CHALLENGE WHO?</h1>

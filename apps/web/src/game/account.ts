@@ -439,3 +439,116 @@ export async function online(server: Server, token: string, fetcher: Fetch = def
     .filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null)
     .map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), photo: pictureOf(row["photo"]), doing: String(row["doing"] ?? "").slice(0, 40), ago: count(row["ago"]) }));
 }
+
+// --- Tee times: start one on a course, send its 4-digit code to friends, everyone plays it ---
+
+export interface TeeTimeRow {
+  tag: string;
+  photo: string | null;
+  strokes: number;
+  toPar: number;
+}
+
+/** A tee time: the course to build, who started it, and its board so far (best first). */
+export interface TeeTime {
+  pin: string;
+  from: string;
+  course: string;
+  name: string;
+  spec: CourseSpec;
+  holes: number;
+  daysLeft: number;
+  /** The signed-in golfer has a round on its board. */
+  played: boolean;
+  board: TeeTimeRow[];
+}
+
+/** A tee time as the signed-in golfer's list shows it. */
+export interface TeeTimeSummary {
+  pin: string;
+  from: string;
+  name: string;
+  holes: number;
+  daysLeft: number;
+  of: number;
+  /** Null where the golfer hasn't played it. */
+  place: number | null;
+  mineToPar: number | null;
+  bestTag: string | null;
+  bestToPar: number | null;
+}
+
+export type TeeTimeFailure = "session" | "no-such-pin" | "bad-score" | "too-many" | "full" | "setup" | "offline";
+
+const teeRows = (value: unknown): TeeTimeRow[] =>
+  Array.isArray(value)
+    ? value
+        .filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null)
+        .map((row) => ({ tag: String(row["tag"] ?? "???").slice(0, 12), photo: typeof row["photo"] === "string" ? row["photo"] : null, strokes: count(row["strokes"]), toPar: Math.round(Number(row["to_par"])) || 0 }))
+    : [];
+
+const teeFailure = (body: Record<string, unknown> | null): TeeTimeFailure => {
+  if (!body) return "offline";
+  if (body[NOT_SET_UP] === true) return "setup";
+  const reason = body["reason"];
+  return reason === "session" || reason === "no-such-pin" || reason === "bad-score" || reason === "too-many" || reason === "full" ? reason : "offline";
+};
+
+/** Starts a tee time on a course, with a round already played on it or (strokes null) none. */
+export async function createTeeTime(server: Server, token: string, round: { course: string; name: string; spec: CourseSpec; holes: number; strokes: number | null; toPar: number | null }, fetcher: Fetch = defaultFetch): Promise<{ ok: true; pin: string } | { ok: false; reason: TeeTimeFailure }> {
+  const body = await call(server, "teejam_game_create", { p_token: token, p_course: round.course, p_name: round.name.slice(0, 60), p_spec: round.spec, p_holes: round.holes, p_strokes: round.strokes, p_to_par: round.toPar }, fetcher);
+  if (body && body["ok"] === true && typeof body["pin"] === "string") return { ok: true, pin: body["pin"] };
+  return { ok: false, reason: teeFailure(body) };
+}
+
+/** Looks a tee time up by its code. */
+export async function openTeeTime(server: Server, token: string, pin: string, fetcher: Fetch = defaultFetch): Promise<{ ok: true; tee: TeeTime } | { ok: false; reason: TeeTimeFailure }> {
+  const body = await call(server, "teejam_game_open", { p_token: token, p_pin: pin }, fetcher);
+  if (!body || body["ok"] !== true) return { ok: false, reason: teeFailure(body) };
+  const spec = specOf(body["spec"]);
+  if (!spec) return { ok: false, reason: "no-such-pin" };
+  return {
+    ok: true,
+    tee: {
+      pin: String(body["pin"] ?? pin),
+      from: String(body["from"] ?? "???").slice(0, 12),
+      course: String(body["course"] ?? ""),
+      name: String(body["name"] ?? "").slice(0, 60),
+      spec,
+      holes: count(body["holes"]),
+      daysLeft: count(body["days_left"]),
+      played: body["played"] === true,
+      board: teeRows(body["board"]),
+    },
+  };
+}
+
+/** Puts a round on a tee time's board (a golfer's best round there counts). */
+export async function scoreTeeTime(server: Server, token: string, pin: string, strokes: number, toPar: number, fetcher: Fetch = defaultFetch): Promise<{ ok: true; place: number; of: number; board: TeeTimeRow[] } | { ok: false; reason: TeeTimeFailure }> {
+  const body = await call(server, "teejam_game_score", { p_token: token, p_pin: pin, p_strokes: strokes, p_to_par: toPar }, fetcher);
+  if (!body || body["ok"] !== true) return { ok: false, reason: teeFailure(body) };
+  return { ok: true, place: count(body["place"]), of: count(body["of"]), board: teeRows(body["board"]) };
+}
+
+/** The signed-in golfer's tee times this week. Null when they can't be had; "setup" before 0010 is run. */
+export async function myTeeTimes(server: Server, token: string, fetcher: Fetch = defaultFetch): Promise<TeeTimeSummary[] | "setup" | null> {
+  const body = await call(server, "teejam_games", { p_token: token }, fetcher);
+  if (body?.[NOT_SET_UP] === true) return "setup";
+  const rows = body?.["rows"];
+  if (!body || body["ok"] !== true || !Array.isArray(rows)) return null;
+  const maybe = (value: unknown): number | null => (value === null || value === undefined ? null : Math.round(Number(value)) || 0);
+  return rows
+    .filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null)
+    .map((row) => ({
+      pin: String(row["pin"] ?? ""),
+      from: String(row["from"] ?? "???").slice(0, 12),
+      name: String(row["name"] ?? "").slice(0, 60),
+      holes: count(row["holes"]),
+      daysLeft: count(row["days_left"]),
+      of: count(row["of"]),
+      place: maybe(row["place"]),
+      mineToPar: maybe(row["mine_to_par"]),
+      bestTag: typeof row["best_tag"] === "string" ? row["best_tag"] : null,
+      bestToPar: maybe(row["best_to_par"]),
+    }));
+}

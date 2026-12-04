@@ -681,6 +681,11 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
       const dare = { id: 4, from: "ABC", to: "TMS", sent: false, open: true, course: "mana-springs", name: "Mana Springs", spec: { kind: "demo" }, holes: 3, from_strokes: 10, from_to_par: -2, to_strokes: null, to_to_par: null };
       const done = { ...dare, id: 3, from: "TMS", to: "ZED", sent: true, open: false, from_strokes: 11, from_to_par: -1, to_strokes: 13, to_to_par: 1 };
       await route.fulfill({ json: { ok: true, rows: [dare, done] } });
+    } else if (name === "teejam_games") {
+      await route.fulfill({ json: { ok: true, rows: [{ pin: "4827", from: "JAY", name: "Mana Springs", holes: 3, days_left: 6, of: 2, place: 2, mine_to_par: 0, best_tag: "JAY", best_to_par: -1 }] } });
+    } else if (name === "teejam_game_open") {
+      const right = body["p_pin"] === "4827";
+      await route.fulfill({ json: right ? { ok: true, pin: "4827", from: "JAY", course: "mana-springs", name: "Mana Springs", spec: { kind: "demo", round: "tee-test" }, holes: 3, days_left: 6, played: true, board: [{ tag: "JAY", photo: null, strokes: 11, to_par: -1 }, { tag: "TMS", photo: null, strokes: 12, to_par: 0 }] } : { ok: false, reason: "no-such-pin" } });
     } else if (name === "teejam_online") {
       await route.fulfill({ json: { ok: true, rows: [{ tag: "JAY", photo: null, doing: "PLAYING MANA SPRINGS", ago: 20 }] } });
     } else if (name === "teejam_board") {
@@ -791,16 +796,34 @@ test("signing in with initials and a PIN brings the golfer's rep from the server
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "compete");
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "duels" && window.__arcadeGolf!.state().menu?.items.length === 5);
-  // Who's online comes first: JAY is playing right now.
-  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.items[1]?.label === "● JAY");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "duels" && window.__arcadeGolf!.state().menu?.items.length === 7);
+  // Start and join a tee time first, then this week's tee times, then who's online (JAY is playing right now), then dares.
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.items[3]?.label === "● JAY");
   const duels = (await state(page)).menu;
-  expect(duels?.items[1]?.detail).toContain("PLAYING MANA SPRINGS");
-  expect(duels?.items[2]?.label).toContain("ABC DARES YOU");
-  expect(duels?.items[3]?.label).toBe("WON vs ZED");
+  expect(duels?.items.slice(0, 3).map((item) => item.label)).toEqual(["START A TEE TIME", "JOIN A TEE TIME", "TEE TIME 4827"]);
+  expect(duels?.items[2]?.detail).toContain("YOU'RE 2ND OF 2");
+  expect(duels?.items[3]?.detail).toContain("PLAYING MANA SPRINGS");
+  expect(duels?.items[4]?.label).toContain("ABC DARES YOU");
+  expect(duels?.items[5]?.label).toBe("WON vs ZED");
   await shot(page, "03n-multiplayer", 500);
+  // Joining a tee time by its code: a wrong one says so, the right one opens its board.
   await page.keyboard.press("s");
-  await page.keyboard.press("s");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["rival"]);
+  expect((await state(page)).rival?.code).toBe(true);
+  await page.keyboard.type("1111");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().rival?.message.includes("NO TEE TIME 1111"));
+  await shot(page, "03n1-tee-time-code", 300);
+  await page.keyboard.type("4827");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "teeTime");
+  const tee = (await state(page)).menu;
+  expect(tee?.title).toBe("TEE TIME 4827");
+  expect(tee?.items.map((item) => item.label)).toEqual(["TEE OFF", "SHARE THE CODE", "JAY", "TMS", "BACK"]);
+  expect(tee?.items[0]?.detail).toContain("YOUR BEST ROUND COUNTS");
+  await shot(page, "03n2-tee-time", 500);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "duels" && window.__arcadeGolf!.state().menu?.items.length === 7);
+  for (let i = 0; i < 4; i++) await page.keyboard.press("s");
   await page.keyboard.press("Enter");
   await waitPhase(page, ["intro", "aim"]);
   expect((await state(page)).duel).toMatchObject({ rival: "ABC", rivalStrokes: 10, result: null });
