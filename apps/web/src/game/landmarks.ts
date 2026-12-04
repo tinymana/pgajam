@@ -213,12 +213,12 @@ export function placeLandmarks(terrain: Terrain): Landmark[] {
   const biome = course.biome;
   // Round the first tee of the round: the clubhouse behind it, the starter's hut beside it.
   if (loop === 0) {
-    byTee(0, "clubhouse", 9, 15, [32, 80], [0, 45]);
-    byTee(0, "shack", 4.2, 4, [2, 14], [12, 24]);
+    byTee(0, "clubhouse", 14.5, 24, [40, 110], [0, 60]);
+    byTee(0, "shack", 6.6, 6, [2, 16], [14, 28]);
   } else {
-    byTee(0, "shelter", 4.5, 4, [2, 14], [12, 24]);
+    byTee(0, "shelter", 7, 6, [2, 16], [14, 28]);
   }
-  if (course.holes.length > 2 && random() < 0.6) byTee(2, "shelter", 4.5, 4, [2, 14], [12, 24]);
+  if (course.holes.length > 2 && random() < 0.6) byTee(2, "shelter", 7, 6, [2, 16], [14, 28]);
 
   // A landmark on the skyline, a different one on each loop.
   const skyline: Record<string, (LandmarkKind | null)[]> = {
@@ -227,10 +227,10 @@ export function placeLandmarks(terrain: Terrain): Landmark[] {
     desert: ["ufo", "ptero", "ufo"],
   };
   const mark = (skyline[biome] ?? skyline["parkland"]!)[loop % 3];
-  if (mark === "windmill") inland("windmill", 22, 12);
-  else if (mark === "castle") inland("castle", 30, 19);
+  if (mark === "windmill") inland("windmill", 34, 18);
+  else if (mark === "castle") inland("castle", 46, 28);
   // The lighthouse stands on its own rock out at sea (the sea is 9 m down, past the course's edge).
-  else if (mark === "lighthouse") offshore("lighthouse", 90, 40, -9.5);
+  else if (mark === "lighthouse") offshore("lighthouse", 110, 60, -9.5);
   else if (mark === "ufo") offshore("ufo", 260, 20, 70, "hover");
   else if (mark === "ptero") placed.push({ kind: "ptero", x: centre.x, z: centre.z, y: 85, yaw: 0, size: 10, clear: 0, motion: "circle" });
 

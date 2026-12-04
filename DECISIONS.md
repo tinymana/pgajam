@@ -479,3 +479,10 @@ I chose the light over leaving the flag in: a 3.2 m shaft rising from the cup, b
 - **Toes.** A ToeBase now takes its foot's correction, so it bends from the foot only as much as the mocap's toe bends from the mocap's foot: 0–5° at address, about 30° for the trail foot in the finish of the drive and the chip. This also applies to the dances.
 - **Feet in the swings.** The mocap's feet slope further down than ours (39° against 27–34°), which tipped ours onto their toes at address. In the swing clips each foot and toe is now taken relative to the clip's first frame (address), when our feet are at rest, flat. From there they move as the mocap's do.
 - **Test pictures:** `05i-feet-address` and `05i-feet-finish`, the feet close up.
+
+**Bigger (4 Dec, later):** he found the buildings small ("houses look small"), so they were made about 1.55× bigger, with their plots and search ranges grown to match:
+- clubhouse 14.5 m tall (about 32 m across), 40–110 m behind the first tee;
+- starter hut 6.6 m and rain shelters 7 m, 14–28 m to the side;
+- windmill 34 m, castle 46 m, lighthouse 60 m.
+
+Across 31 generated courses every first loop still gets its clubhouse, hut and skyline piece, and nearly every later loop its shelter.
