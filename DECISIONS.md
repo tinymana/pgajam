@@ -405,3 +405,11 @@ I chose the light over leaving the flag in: a 3.2 m shaft rising from the cup, b
 - **Server:** `teejam_games` and `teejam_game_scores`, reached only through `teejam_game_create`, `teejam_game_open`, `teejam_game_score` and `teejam_games` (D-34's functions-only rule). All need a signed-in session. Scores are checked as dares are (strokes within the holes' range, a par a real course could have). Twenty tee times an hour per golfer at most.
 - **Kept:** tapping a golfer under Who's Online still dares them with your last round (no typing), and existing dares still show. The type-a-tag CHALLENGE A FRIEND entry is gone from the menu.
 - **Open:** a 4-digit space holds 10,000 live codes; at 40 failed random picks the server answers 'full'. Far beyond a friends-and-family game.
+
+## D-59 — Standing taller, and the putt-victory reaction (3 Dec 2026)
+
+**Asked for by:** creative director ("the player looks a little hunched"; and yes to using the reaction clips).
+
+- **Posture.** After the mocap's joint turns are applied, each spine joint keeps only part of its bend from the joint below it: lower spine 65%, middle and upper 55%, neck 60%, head 80%. The hips' own tilt (the hinge at the waist) is untouched, and the shoulders turn with the chest. Hands are still reached to the mocap's, and the club and ball are fitted at address as before, so only the posture changes. At address with the driver the head sits about 7 cm further back and 3 cm higher.
+- **Putt victory.** Golf_Putt_Victory from 2.2 s for 3.8 s (the crouch, then the arms up) is converted with the dances (it shares their file and their FK-only playback, club down) under the name `victory`, never picked at random. A putt holed from over 9 m that isn't a birdie or better gets it, with the golfer camera; birdies and better keep their fist pump or dance.
+- **Not used yet:** Golf_Post_Shot and Golf_Bad_Shot (long clips with walking about; after a shot the camera follows the ball, so they'd rarely be seen), Golf_Pre-Putt, Golf_Drive_1 and Golf_Chip.

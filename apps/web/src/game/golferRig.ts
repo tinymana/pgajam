@@ -218,6 +218,8 @@ interface Clip {
 }
 type ClipName = "drive" | "chip" | "putt";
 const CLIPS = clipData.clips as Record<ClipName, Clip>;
+/** standTaller: how much of each spine joint's bend from the one below it keeps (the rest is straightened out). */
+const STAND_TALLER: [string, number][] = [["Spine02", 0.65], ["Spine01", 0.55], ["Spine", 0.55], ["neck", 0.6], ["Head", 0.8]];
 /** Which swing each club uses: the full swing for the driver and irons, the chip for wedges. */
 const CLIP_FOR: Record<ClubKind, ClipName> = { driver: "drive", iron: "drive", wedge: "chip", putter: "putt" };
 /** Each joint's bone, as two joints (from, to), for the A-to-T correction: the same pairs the converter used. */
@@ -866,7 +868,8 @@ export class GolferRig {
         },
       );
     }
-    const names = this.dances ? Object.keys(this.dances) : [];
+    // (The putt-victory reaction lives with the dances but is only ever asked for by name.)
+    const names = this.dances ? Object.keys(this.dances).filter((key) => key !== "victory") : [];
     this.danceName = name ?? names[Math.floor(Math.random() * names.length)] ?? name ?? "";
   }
 
@@ -935,6 +938,30 @@ export class GolferRig {
     return depth * (1 - Math.cos(p * Math.PI * 4)) * 0.5;
   }
 
+  /**
+   * Takes some of the curl out of the mocap golfer's back and neck: on our big-headed golfers his
+   * posture read as hunched. Each spine joint keeps only part of its bend from the joint below
+   * (the hips' own tilt, the hinge at the waist, is kept whole), so the chest stands taller and the
+   * head sits up while the hands, reached for separately, still find the club.
+   */
+  private standTaller(): void {
+    for (const [name, keep] of STAND_TALLER) {
+      const i = INDEX[name]!;
+      const parent = JOINTS[i]!.parent;
+      // The bend from the joint below as the mocap has it, against the joint below as it now stands.
+      const own = this.q1.copy(this.straightened[parent] ?? this.rot[parent]!).invert().multiply(this.rot[i]!);
+      this.straightened[i] = this.rot[i]!.clone();
+      this.rot[i]!.copy(this.rot[parent]!).multiply(this.qa.identity().slerp(own, keep));
+    }
+    // The shoulders ride on the top of the spine: they turn with it.
+    const chest = INDEX["Spine"]!;
+    const moved = this.qb.copy(this.straightened[chest]!).invert().premultiply(this.rot[chest]!);
+    for (const name of ["LeftShoulder", "RightShoulder"]) this.rot[INDEX[name]!]!.premultiply(moved);
+    this.straightened.length = 0;
+  }
+  /** Scratch for standTaller: each spine joint's turn before it was straightened. */
+  private readonly straightened: THREE.Quaternion[] = [];
+
   /** The A-to-T correction for the body in use (see Clip). */
   private fixFor(clip: Clip): THREE.Quaternion[] {
     let fix = this.clipFix.get(this.bodyKind);
@@ -969,6 +996,7 @@ export class GolferRig {
       this.qb.set(r1[i * 4]!, r1[i * 4 + 1]!, r1[i * 4 + 2]!, r1[i * 4 + 3]!);
       this.rot[i]!.slerpQuaternions(this.qa, this.qb, a).multiply(fix[i]!);
     });
+    this.standTaller();
     const lerp3 = (list: number[][], out: THREE.Vector3): THREE.Vector3 => {
       const p = list[i0]!;
       const q = list[i1]!;

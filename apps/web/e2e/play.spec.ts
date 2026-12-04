@@ -639,6 +639,10 @@ test("playing as her", async ({ page, browserName }) => {
   await page.evaluate(() => window.__arcadeGolf!.celebrate("dance", "freeze"));
   await shot(page, "04l-her-dance-freeze", 2600);
   await page.evaluate(() => window.__arcadeGolf!.celebrate(null));
+  // The putt-victory reaction, for a long putt holed.
+  await page.evaluate(() => window.__arcadeGolf!.celebrate("dance", "victory"));
+  await shot(page, "04l-her-putt-victory", 2600);
+  await page.evaluate(() => window.__arcadeGolf!.celebrate(null));
   expect((await page.evaluate(() => window.__arcadeGolf!.gear())).filter((gear) => gear.visible).map((gear) => gear.key).sort()).toEqual(["cap", "chaincuban", "shoegolf", "skirt"]);
   expect(pageErrors).toEqual([]);
   const box = (await page.locator("canvas").boundingBox())!;

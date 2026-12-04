@@ -34,7 +34,7 @@ const SCALE = 1.015 / 104.3;
 
 // Dances face the camera (+z), as Mixamo characters stand: no quarter turn, unlike the golf swings.
 globalThis.document ??= { createElementNS: () => ({ addEventListener() {}, removeEventListener() {}, setAttribute() {}, style: {} }) };
-function dance(file, length, fps) {
+function dance(file, length, fps, from = 0) {
   const buf = readFileSync(file);
   const obj = new FBXLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), "");
   obj.updateMatrixWorld(true);
@@ -52,8 +52,8 @@ function dance(file, length, fps) {
   mixer.clipAction(clip).play();
   const frames = [], hips = [];
   let origin = null;
-  const end = Math.min(length, clip.duration);
-  for (let t = 0; t <= end + 1e-6; t += 1 / fps) {
+  const end = Math.min(from + length, clip.duration);
+  for (let t = from; t <= end + 1e-6; t += 1 / fps) {
     mixer.setTime(t);
     obj.updateMatrixWorld(true);
     const row = [];
@@ -67,20 +67,23 @@ function dance(file, length, fps) {
     origin ??= p.clone();
     hips.push([(p.x - origin.x) * SCALE, p.y * SCALE, (p.z - origin.z) * SCALE].map((v) => Math.round(v * 1000) / 1000));
   }
-  return { fps, restDirs, frames, hips, loops: clip.duration < length };
+  return { fps, restDirs, frames, hips, loops: from === 0 && clip.duration < length };
 }
 
 // Usage, from tools/: DANCES=/path/to/fbx/folder/ node convert_dances.mjs ../apps/web/src/assets/golfer/dances.json
 const D = process.env.DANCES ?? "./dances/";
 const LIST = { uprock: "Brooklyn_Uprock", silly: "Silly_Dancing", silly2: "Silly_Dancing_1", freeze: "Breakdance_Freeze_Var_2", freeze3: "Breakdance_Freeze_Var_3",
   hiphop: "Hip_Hop_Dancing", hiphop1: "Hip_Hop_Dancing_1", hiphop2: "Hip_Hop_Dancing_2", hiphop3: "Hip_Hop_Dancing_3", salsa: "Salsa_Dancing", house: "House_Dancing",
-  samba: "Samba_Dancing", macarena: "Macarena_Dance", runningman: "Dancing_Running_Man", twerk: "Dancing_Twerk" };
+  samba: "Samba_Dancing", macarena: "Macarena_Dance", runningman: "Dancing_Running_Man", twerk: "Dancing_Twerk",
+  // Not a dance: the putt-victory reaction, from its crouch over the hole to the arms going up.
+  victory: ["Golf_Putt_Victory", 2.2, 3.8] };
 const files = readdirSync(D);
 const dances = {};
-for (const [key, name] of Object.entries(LIST)) {
+for (const [key, entry] of Object.entries(LIST)) {
+  const [name, from, length] = Array.isArray(entry) ? entry : [entry, 0, 3.6];
   const file = files.find((f) => f.endsWith(`-${name}.fbx`) || f === `${name}.fbx`);
   if (!file) { console.log("missing", name); continue; }
-  dances[key] = dance(D + file, 3.6, 15);
+  dances[key] = dance(D + file, length, 15, from);
   console.log(key, dances[key].frames.length, "frames", dances[key].loops ? "(loops)" : "");
 }
 writeFileSync(process.argv[2], JSON.stringify({ joints: OURS, dances }));

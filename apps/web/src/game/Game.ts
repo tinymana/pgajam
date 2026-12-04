@@ -3216,9 +3216,12 @@ export class Game {
     if (isIceCold(this.momentum) && !wasCold) this.say(pickLine("cold"), "ice");
 
     saveCareer(this.initials, c);
-    // An eagle or better dances; a birdie pumps a fist or, one time in three, dances too.
-    this.view.setGolferMood(toPar <= -2 || (toPar < 0 && Math.random() < 1 / 3) ? "dance" : toPar < 0 ? "celebrate" : "walk");
-    this.celebrating = toPar < 0;
+    // An eagle or better dances; a birdie pumps a fist or, one time in three, dances too. A long
+    // putt holed for par or worse gets the putt-victory reaction: a crouch, then the arms go up.
+    const longPutt = shot.club.putter && shot.result.outcome === "holed" && shot.result.stats.total > 9;
+    if (longPutt && toPar >= 0) this.view.setGolferMood("dance", "victory");
+    else this.view.setGolferMood(toPar <= -2 || (toPar < 0 && Math.random() < 1 / 3) ? "dance" : toPar < 0 ? "celebrate" : "walk");
+    this.celebrating = toPar < 0 || longPutt;
     void before;
     this.phase = "holeOut";
     this.holeOutTime = 0;
