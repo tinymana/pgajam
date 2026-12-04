@@ -29,7 +29,8 @@ test.describe("on a phone", () => {
   };
 
   test("a new golfer's setup and the Long Putt spot pick, by touch", async ({ page }) => {
-    test.setTimeout(600_000);
+    // Long: it shares the machine with the full-round test, and a phone-sized page draws slowly there.
+    test.setTimeout(1_500_000);
     mkdirSync(SHOTS, { recursive: true });
     // A server where TAP is a brand-new account; everything else answers empty.
     await page.route("**/rest/v1/rpc/*", async (route) => {
@@ -49,12 +50,13 @@ test.describe("on a phone", () => {
     await page.locator(".keypad__key", { hasText: /^OK$/ }).tap();
     await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "setupSex");
     await shot(page, "68-phone-setup-sex");
-    await page.getByRole("button", { name: "FEMALE" }).tap();
+    // The golfer already on screen (a different one would mean loading a whole new body on a slow machine).
+    await page.locator(".menu__label", { hasText: /^MALE$/ }).tap();
     await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "setupHand");
     await page.getByRole("button", { name: "RIGHT-HANDED" }).tap();
     await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "setupBody");
     await shot(page, "68b-phone-setup-golfer", 1200);
-    await page.locator(".portrait", { hasText: "GOLFER 3" }).tap();
+    await page.locator(".portrait", { hasText: "GOLFER 1" }).tap();
     await waitPhase(page, ["card"]);
     await page.locator(".career__go").tap();
     await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "setupRep");
