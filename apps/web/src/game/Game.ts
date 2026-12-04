@@ -59,14 +59,14 @@ import { loadVault, saveVault, type VaultEntry } from "./vault";
 import { DAILY_HOLE, DAILY_NAMES, DRIVE_ACE, PUTT_ENTRY, PUTT_MIN_FEET, driveScore, gustOf, puttScore, puttShown, rangeOf, weeklyWind, type DailyKind } from "./dailies";
 import { SKILLS, SKILL_LABELS, airSpinScale, buildOf, freeLeft, lieRelief, nextPrice, pointsSpent, powerCarry, shapeSwing, shapingScale, skillNote, storedBuild, type Build } from "./skills";
 
-import { SLOTS, ballColor, ballTile, buy, cupLight, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
+import { ITEMS, SLOTS, ballColor, ballTile, buy, cupLight, dropFor, equip, lineColor, owns, patternShop, newLocker, repairLocker, wardrobe, weekEnds, weekOf, type Item, type Loadout, type Locker, type Rarity, type Slot } from "./locker";
 
 import { touchLevel, touchMeterSpeed, touchSweet, visionLevel, visionShare, type TraitLevel } from "./traits";
 export type Phase = "loading" | "title" | "initials" | "pin" | "rival" | "card" | "menu" | "pinDone" | "locker" | "generating" | "intro" | "aim" | "flight" | "holeOut" | "summary" | "error";
 
 declare const __BUILD__: string;
 
-export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete" | "daily" | "dailyBoard" | "puttBet" | "puttBetAmount" | "teeStart" | "teeLength" | "teeTime";
+export type MenuId = "title" | "lobby" | "biome" | "course" | "vault" | "board" | "options" | "duels" | "pin" | "pause" | "play" | "compete" | "daily" | "dailyBoard" | "puttBet" | "puttBetAmount" | "setupSex" | "setupHand" | "setupBody" | "setupRep" | "teeStart" | "teeLength" | "teeTime";
 export interface MenuItem {
   label: string;
   /** On a panel menu: drawn as a small button under the panels instead of a panel (options). */
@@ -113,6 +113,10 @@ export interface MenuState {
   image?: string;
 }
 export type Tone = "good" | "bad" | "fire" | "ice" | "big" | "neutral";
+/** Set once a golfer has been through the first-time setup on this device. */
+const SETUP_KEY = "teejam:setup";
+/** The golfers' portraits, for the first-time setup's pick. */
+const BODY_THUMBS = import.meta.glob<string>("../assets/gear/thumb/body-*.jpg", { eager: true, import: "default" });
 /** Where the lifetime count of pitch marks fixed is kept (the easter egg). */
 const MARKS_KEY = "teejam:marksFixed";
 const MARK_LINES = ["PITCH MARK FIXED! KARMA +1", "GREENKEEPER APPROVED", "PITCH MARK FIXED! THE GREEN THANKS YOU", "SMOOTH AS GLASS"];
@@ -428,6 +432,9 @@ export class Game {
   private spotPick = false;
   private spotDrag: { x: number; y: number } | null = null;
   private spotMoved = false;
+  /** A brand-new golfer's first-time setup is under way (D-71): sex, hand, golfer, skill points, then how rep works. */
+  private setupActive = false;
+  private setupSex: "him" | "her" = "him";
   /** Long Putt: the golfer being backed, while the stake is chosen. */
   private betOn: string | null = null;
   /** This try's wind on the range: the week's, and how hard it gusts for this drive. */
@@ -890,6 +897,45 @@ export class Game {
           { label: "BACK" },
         ],
       };
+    } else if (id === "setupSex") {
+      menu = {
+        id,
+        title: `WELCOME, ${this.initials}`,
+        subtitle: "LET'S BUILD YOUR GOLFER · STEP 1 OF 5 · WHO ARE YOU?",
+        index: at,
+        items: [{ label: "MALE" }, { label: "FEMALE" }],
+      };
+    } else if (id === "setupHand") {
+      menu = {
+        id,
+        title: "WHICH WAY DO YOU SWING?",
+        subtitle: "STEP 2 OF 5 · YOU CAN SWITCH ANY TIME WITH L",
+        index: at,
+        items: [{ label: "RIGHT-HANDED" }, { label: "LEFT-HANDED" }],
+      };
+    } else if (id === "setupBody") {
+      const bodies = ITEMS.filter((item) => item.slot === "body" && item.id.startsWith(`body-${this.setupSex}`));
+      menu = {
+        id,
+        title: "PICK YOUR GOLFER",
+        subtitle: "STEP 3 OF 5 · CHANGE IT ANY TIME IN THE PRO SHOP",
+        index: at,
+        items: [...bodies.map((item, n) => ({ label: `GOLFER ${n + 1}`, photo: BODY_THUMBS[`../assets/gear/thumb/${item.id}.jpg`] ?? null, detail: item.id })), { label: "BACK" }],
+      };
+    } else if (id === "setupRep") {
+      menu = {
+        id,
+        title: "HOW REP WORKS",
+        subtitle: "STEP 5 OF 5 · REP IS THE GAME'S MONEY: EARN IT, WIN IT, BET IT, SPEND IT",
+        index: at,
+        items: [
+          { label: "EARN REP ON THE COURSE", detail: "PAR 10 · BIRDIE 50 · EAGLE 150 · PERFECT SWINGS AND BIG DRIVES · A HOLE IN ONE PAYS 5,000" },
+          { label: "WIN REP IN THE CHALLENGES", detail: "THE WEEK'S TOP THREE IN CLOSEST TO THE PIN AND LONGEST DRIVE WIN 1,000 / 500 / 250 · LONG PUTT'S WINNER TAKES THE WHOLE POT" },
+          { label: "BET REP", detail: "PUT 100 IN THE LONG PUTT POT AND HOLE THE LONGEST PUTT · BACK ANY GOLFER ON THE BOARD: IF THEY WIN, YOU SHARE THE LOSING BETS" },
+          { label: "SPEND REP", detail: "GEAR IN THE PRO SHOP · SKILL LEVELS: MAXING YOUR GOLFER TAKES A LOT OF REP, SO PLAY OFTEN" },
+          { label: "LET'S PLAY", tone: "gold" },
+        ],
+      };
     } else if (id === "puttBet") {
       const rows = (this.puttBoardNow?.rows ?? []).filter((row) => row.tag !== "???");
       menu = {
@@ -1224,6 +1270,36 @@ export class Game {
         else if (i === 0) this.takeDaily();
         else if (i === 1 && this.dailyKind === "putt" && this.menu?.items[1]?.label === "BACK A GOLFER") this.openMenu("puttBet");
         break;
+      case "setupSex":
+        this.setupSex = i === 0 ? "him" : "her";
+        this.audio.select();
+        this.openMenu("setupHand");
+        break;
+      case "setupHand":
+        this.leftHanded = i === 1;
+        writeHanded(this.leftHanded);
+        this.audio.select();
+        this.openMenu("setupBody");
+        break;
+      case "setupBody": {
+        if (last) {
+          this.menuBack();
+          break;
+        }
+        const body = this.menu?.items[i]?.detail;
+        if (body) {
+          this.locker = equip(this.locker, body);
+          writeLocker(this.locker);
+          this.sync();
+          this.applyLook();
+        }
+        this.toCard();
+        this.say("STEP 4 OF 5 · SPEND YOUR 3 FREE SKILL POINTS, THEN CARRY ON", "neutral", false);
+        break;
+      }
+      case "setupRep":
+        this.finishSetup();
+        break;
       case "puttBet":
         if (last) this.menuBack();
         else {
@@ -1530,6 +1606,9 @@ export class Game {
     else if (id === "daily") this.openMenu("lobby", 4);
     else if (id === "dailyBoard") this.openMenu("daily", { putt: 1, drive: 2 }[this.dailyKind]);
     else if (id === "puttBet") this.openMenu("dailyBoard", 1);
+    else if (id === "setupHand") this.openMenu("setupSex", this.setupSex === "him" ? 0 : 1);
+    else if (id === "setupBody") this.openMenu("setupHand", this.leftHanded ? 1 : 0);
+    else if (id === "setupSex" || id === "setupRep") return;
     else if (id === "puttBetAmount") this.openMenu("puttBet");
     else if (id === "play") this.openMenu("lobby");
     else if (id === "compete") this.openMenu("lobby", 1);
@@ -1677,7 +1756,10 @@ export class Game {
         return;
       }
       this.adopt(result.tag, result.token, { rep: result.rep, repEarned: result.repEarned, locker: result.locker }, result.created);
-      if (result.created) this.say(`WELCOME, ${result.tag} · THAT PIN IS YOURS NOW`, "good", false);
+      if (result.created) {
+        this.say(`WELCOME, ${result.tag} · THAT PIN IS YOURS NOW`, "good", false);
+        return this.startSetup();
+      }
       this.toCard();
     });
   }
@@ -2634,9 +2716,32 @@ export class Game {
     this.publish();
   }
 
+  /** A new golfer's first-time setup: who they are, which way they swing, which golfer, their free points, and rep. */
+  private startSetup(): void {
+    this.setupActive = true;
+    this.skillsPlaced = [];
+    this.audio.select();
+    this.phase = "menu";
+    this.openMenu("setupSex");
+  }
+
+  private finishSetup(): void {
+    this.setupActive = false;
+    try {
+      window.localStorage.setItem(SETUP_KEY, "1");
+    } catch {
+      // Private browsing: setup simply isn't remembered on this device.
+    }
+    this.say("YOU'RE ALL SET · SEE YOU ON THE FIRST TEE", "good", false);
+    this.audio.fanfare(1);
+    this.afterCard();
+  }
+
   /** Leave the player card (or skip it) for wherever the player was heading. */
   private afterCard(showCard = false): void {
     if (showCard) return this.toCard();
+    // A new golfer's skill points are spent: one more step, how rep works.
+    if (this.setupActive) return this.openMenu("setupRep");
     if (this.afterInitials === "duels") return this.openDuels();
     this.openMenu(this.afterInitials === "vault" ? "vault" : "lobby");
   }

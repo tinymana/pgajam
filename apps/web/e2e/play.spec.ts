@@ -668,6 +668,57 @@ test("playing as her", async ({ page, browserName }) => {
 /** A tiny JPEG, standing in for a golfer's profile picture. */
 const PICTURE = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAwADADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDGooqzYWb312kEZxnlmxkKPWvopSUU5PZHmxTk7IrUV3llp9rYri3iAbGC55Y/j+HTpT7q0t7tNlzEsgHTPUfQ9R0rynm8Oa3Lp/XT/gnd9QlbfU4Cir2rae2nXWwEtG4yjEdvQ+4/wqjXqQnGpFSjszhlFxfKwrovCSqWumKjcAoBxyBz/gK52rmlXpsL1ZiCUI2uB1IP+QfwrHF05VaMoR3NMPNQqKTO5oqOCeG5iEkEiyIe6np9fQ06SRIkLyuqIOrMcAV8q4tO1tT3bq1zG8VKp0+Jio3CUAHHIGD/AICuVrT1zUVv7pfKz5MQIXI6nuf5flWZX1GBpSpUVGW54mKmp1G4hVvyY/7v61Uq/XHmtWcOTkbW+3yPWySjTqc/PFPbdX7iRZgYtC7xsRjKMQcUszPPjz5JJNvTe5OPzoorx/b1b35nf1Pf+q0LW5F9yI/Jj/u/rVZxh2A6A1dqlJ/rG+pr1crq1JzlzSb06s8TOqFKnTi4RS16Kx//2Q==";
 
+test("a brand-new golfer is walked through setup: sex, hand, golfer, skill points, then how rep works", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Runs once, in Chromium");
+  test.setTimeout(600_000);
+  mkdirSync(SHOTS, { recursive: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // A server where NEW is a brand-new account.
+  await page.route("**/rest/v1/rpc/*", async (route) => {
+    const name = route.request().url().split("/").pop();
+    if (name === "teejam_sign_in") await route.fulfill({ json: { ok: true, token: "t-new", tag: "NEW", created: true, rep: 0, rep_earned: 0, locker: {} } });
+    else await route.fulfill({ json: { ok: true, rows: [] } });
+  });
+  await page.goto("/?detail=low");
+  await waitPhase(page, ["title", "error"]);
+  await page.evaluate(() => window.__arcadeGolf!.useServer({ url: "https://accounts.test", key: "public" }));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["initials"]);
+  await page.keyboard.type("NEW");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["pin"]);
+  await page.keyboard.type("2468");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "setupSex");
+  expect((await state(page)).menu?.items.map((item) => item.label)).toEqual(["MALE", "FEMALE"]);
+  await shot(page, "02a-setup-sex", 600);
+  await page.keyboard.press("s");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "setupHand");
+  await shot(page, "02b-setup-hand", 400);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "setupBody");
+  // Four of her to pick from, each with a portrait, and BACK.
+  expect((await state(page)).menu?.items.length).toBe(5);
+  await shot(page, "02c-setup-golfer", 1200);
+  await page.keyboard.press("s");
+  await page.keyboard.press("Enter");
+  await waitPhase(page, ["card"]);
+  expect((await state(page)).skills.free).toBe(3);
+  await shot(page, "02d-setup-skills", 800);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "setupRep");
+  await shot(page, "02e-setup-rep", 600);
+  await page.keyboard.press("s");
+  await page.keyboard.press("s");
+  await page.keyboard.press("s");
+  await page.keyboard.press("s");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__arcadeGolf!.state().menu?.id === "lobby");
+  await shot(page, "02f-setup-done", 600);
+});
+
 test("signing in with initials and a PIN brings the golfer's rep from the server", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Runs once, in Chromium");
   test.setTimeout(900_000);

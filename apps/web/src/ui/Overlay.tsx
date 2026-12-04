@@ -365,12 +365,37 @@ function CardMenu({ hud, game }: { hud: HudState; game: Game }) {
   );
 }
 
+/** The first-time setup's golfer pick: a portrait for each (the last item is BACK). */
+function PortraitMenu({ hud, game }: { hud: HudState; game: Game }) {
+  const menu = hud.menu!;
+  const back = menu.items.length - 1;
+  return (
+    <div className="screen screen--menu">
+      <h1 className="headline">{menu.title}</h1>
+      <div className="menu__subtitle">{menu.subtitle}</div>
+      <div className="portraits">
+        {menu.items.slice(0, back).map((item, i) => (
+          <button key={item.label} type="button" className={`portrait${menu.index === i ? " portrait--on" : ""}`} onPointerMove={(event) => hoverPoint(event, game, i)} onPointerDown={() => game.menuActivate(i)}>
+            {item.photo && <img src={item.photo} alt="" draggable={false} />}
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </div>
+      <button type="button" className={`lobby__back board__back${menu.index === back ? " lobby__back--on" : ""}`} onPointerMove={(event) => hoverPoint(event, game, back)} onPointerDown={() => game.menuActivate(back)}>
+        ◀ BACK
+      </button>
+      <div className="smallprint">W / S TO MOVE · ENTER TO CHOOSE · ESC TO GO BACK</div>
+    </div>
+  );
+}
+
 function Menu({ hud, game }: { hud: HudState; game: Game }) {
   const menu = hud.menu;
   if (!menu) return null;
   if (menu.id === "course") return <CourseScreen hud={hud} game={game} />;
   if (PANEL_MENUS.has(menu.id)) return <PanelMenu hud={hud} game={game} />;
   if (menu.id === "duels" || menu.id === "pin" || menu.id === "dailyBoard" || menu.id === "teeTime") return <CardMenu hud={hud} game={game} />;
+  if (menu.id === "setupBody") return <PortraitMenu hud={hud} game={game} />;
   if (menu.id === "board") return <BoardScreen hud={hud} game={game} />;
   return (
     <div className="screen screen--menu">

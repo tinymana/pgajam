@@ -976,3 +976,52 @@
 .gauge__pct--full { color: var(--gold); text-shadow: var(--outline), 0 0 8px rgba(255, 200, 40, 0.9); }
 /* Test pictures: the burst held a quarter of the way through. */
 body.hold-burst .perfect-burst * { animation-delay: -0.3s !important; animation-play-state: paused !important; }
+
+/* First-time setup: the golfer pick (D-71). */
+.portraits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin: 18px auto 10px;
+  max-width: 980px;
+}
+.portrait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 160px;
+  padding: 8px 8px 10px;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-radius: 16px;
+  background: rgba(10, 14, 30, 0.75);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s;
+}
+.portrait img {
+  width: 140px;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.portrait span {
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+.portrait--on {
+  border-color: #ffcf1f;
+  transform: translateY(-4px) scale(1.04);
+  box-shadow: 0 0 18px rgba(255, 207, 31, 0.55);
+}
+@media (max-width: 700px) {
+  .portrait {
+    width: 112px;
+  }
+  .portrait img {
+    width: 96px;
+    height: 96px;
+  }
+}

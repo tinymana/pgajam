@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **First-time setup.** A brand-new golfer, after choosing initials and a PIN, is walked through five steps: male or female, which hand they swing with, which golfer (portraits), spending their 3 free skill points, and a page on how rep works (earn it, win it, bet it, spend it).
 - **Long Putt is now HORSE on a giant green.** A new green every week, about 260 by 230 feet with a tilt and a tier:
   - **Play:** pick any spot (arrows or drag, Enter or tap to lock it in), then putt. Hole it and its length is your score, to a tenth of a foot; to take the lead you have to hole a longer one. The leader's spot is marked in gold.
   - **The pot:** each counted putt puts 100 rep in, and the house adds 1,000 a week. The longest holed putt takes the whole pot. If nobody holes one, it **rolls over** to next week.

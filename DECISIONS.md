@@ -546,3 +546,18 @@ Across 31 generated courses every first loop still gets its clubhouse, hut and s
   - **No double prize:** the first HORSE try of a week marks that week's `putt` as settled for 0008's fixed top-three prize, so it isn't also paid.
 - **Rep spent** (entries, bets) comes off in the game, as a shop purchase does, and is saved with the golfer's rep. A refused bet is given back at once.
 - Removed: the old Long Putt (one fixed 35–65 ft putt on Mana Springs' par 3; nearest the cup wins).
+
+## D-71 — First-time setup for new golfers (4 Dec 2026)
+
+**Asked for by:** creative director ("when you log in for the first time you pick your initials, passcode, then sex, hand, character and then apply points … maybe explain you can earn and bet rep").
+
+- **When:** right after a sign-in that creates the account (the server's `created`). Existing golfers, and play on a device without signing in, go straight to the card as before. Every other test path is unchanged.
+- **Steps** (menus, so keyboard, mouse and touch all work):
+  1. MALE / FEMALE.
+  2. RIGHT- / LEFT-HANDED (saved like the L key).
+  3. Pick a golfer: the free bodies of that sex, as portraits (the Pro Shop thumbnails). The pick is equipped and saved.
+  4. The player card, to spend the 3 free skill points.
+  5. "How rep works": earning on the course, winning in the challenges, betting (the Long Putt pot, backing bets), spending (gear; skill levels take a lot).
+
+  Then on to the clubhouse. Escape steps back through 2–3; it does nothing on 1 and 5.
+- A device that has finished setup remembers it (`teejam:setup`).
