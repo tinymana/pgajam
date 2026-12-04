@@ -1531,6 +1531,8 @@ export class SceneView {
     (this.ballShadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.1, 0.34 - above * 0.004);
   }
   private readonly tmpVec = new THREE.Vector3();
+  private readonly tmpVec2 = new THREE.Vector3();
+  private readonly tmpV2 = new THREE.Vector2();
 
   setFire(on: boolean): void {
     this.fire = on;
@@ -1748,12 +1750,116 @@ export class SceneView {
   }
 
   clearPitchMarks(): void {
-    for (const mark of this.pitchMarks) {
+    for (const mark of [...this.pitchMarks, ...this.fixes.map((f) => f.mark)]) {
       mark.removeFromParent();
       (mark.material as THREE.Material).dispose();
       mark.geometry.dispose();
     }
+    for (const fix of this.fixes) fix.tool.removeFromParent();
     this.pitchMarks.length = 0;
+    this.fixes.length = 0;
+  }
+
+  /**
+   * The easter egg: a pitch mark under the pointer (x, y as shares of the screen, 0–1 from the top
+   * left), or -1. A mark is a hand's breadth across, so it counts from 16 pixels round its middle
+   * even when it is small on screen.
+   */
+  pitchMarkAt(x: number, y: number): number {
+    const size = this.renderer.getSize(this.tmpV2);
+    let best = -1;
+    let bestDistance = Infinity;
+    this.pitchMarks.forEach((mark, i) => {
+      const p = this.tmpVec.copy(mark.position).project(this.camera);
+      if (p.z > 1 || p.z < -1) return;
+      const sx = ((p.x + 1) / 2) * size.x;
+      const sy = ((1 - p.y) / 2) * size.y;
+      const edge = this.tmpVec.copy(mark.position).add(this.tmpVec2.set(0, 0, mark.scale.y * 0.6)).project(this.camera);
+      const reach = Math.max(16, Math.hypot(((edge.x + 1) / 2) * size.x - sx, ((1 - edge.y) / 2) * size.y - sy));
+      const d = Math.hypot(x * size.x - sx, y * size.y - sy);
+      if (d < reach && d < bestDistance) {
+        bestDistance = d;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  private readonly fixes: { mark: THREE.Mesh; tool: THREE.Group; ring: THREE.Mesh; age: number; scale: THREE.Vector2 }[] = [];
+  /** For a test picture: holds every repair at this point of its animation (0–1), or null to let them run. */
+  pitchFixHold: number | null = null;
+
+  /**
+   * Fixes the i-th pitch mark, as a good golfer would: a little gold repair tool pokes in at the
+   * pushed-up lip, levers the turf back, and the dent closes with a glint. Returns false if there is
+   * no such mark.
+   */
+  fixPitchMark(i: number): boolean {
+    const mark = this.pitchMarks[i];
+    if (!mark) return false;
+    this.pitchMarks.splice(i, 1);
+    const gold = new THREE.MeshStandardMaterial({ color: 0xf2c14e, metalness: 0.8, roughness: 0.3, transparent: true });
+    const tool = new THREE.Group();
+    // Life size would be lost on screen: drawn about twice life (a 14 cm tool), like the arcade hands.
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.075, 0.016), gold);
+    handle.position.y = 0.1;
+    tool.add(handle);
+    for (const side of [-1, 1]) {
+      const prong = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.07, 0.01), gold);
+      prong.position.set(side * 0.016, 0.03, 0);
+      tool.add(prong);
+    }
+    // In at the far side of the dent, where the turf was pushed up.
+    const ahead = this.tmpVec.set(0, 1, 0).applyQuaternion(mark.quaternion).multiplyScalar(mark.scale.y * 0.32);
+    tool.position.copy(mark.position).add(ahead);
+    tool.rotation.y = Math.atan2(ahead.x, ahead.z);
+    this.scene.add(tool);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.7, 1, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.copy(mark.position).add(this.tmpVec.set(0, 0.01, 0));
+    ring.renderOrder = 2;
+    this.scene.add(ring);
+    this.fixes.push({ mark, tool, ring, age: 0, scale: new THREE.Vector2(mark.scale.x, mark.scale.y) });
+    return true;
+  }
+
+  /** Runs the repairs: 0–0.3 s the tool goes in, 0.3–0.75 s it levers and the dent closes, then it lifts away. */
+  private runFixes(dt: number): void {
+    for (let i = this.fixes.length - 1; i >= 0; i--) {
+      const fix = this.fixes[i]!;
+      fix.age += dt;
+      const t = this.pitchFixHold ?? Math.min(1, fix.age / 1.1);
+      const into = Math.min(1, t / 0.27);
+      const close = Math.max(0, Math.min(1, (t - 0.27) / 0.41));
+      const out = Math.max(0, (t - 0.72) / 0.28);
+      // Down into the turf, a lever back (the handle tips away), then up and gone.
+      fix.tool.position.y = this.terrain.height(fix.tool.position.x, fix.tool.position.z) + 0.25 * (1 - into) - 0.03 * into + 0.3 * out * out;
+      fix.tool.rotation.x = -0.5 * Math.sin(Math.PI * close);
+      for (const part of fix.tool.children) ((part as THREE.Mesh).material as THREE.MeshStandardMaterial).opacity = 1 - out;
+      const shrink = 1 - close * close;
+      fix.mark.scale.set(fix.scale.x * (0.4 + 0.6 * shrink), fix.scale.y * shrink, 1);
+      (fix.mark.material as THREE.MeshLambertMaterial).opacity = shrink;
+      const glint = Math.max(0, Math.min(1, (t - 0.55) / 0.45));
+      fix.ring.scale.setScalar(0.08 + glint * 0.35);
+      (fix.ring.material as THREE.MeshBasicMaterial).opacity = glint > 0 ? 0.9 * (1 - glint) : 0;
+      if (this.pitchFixHold === null && t >= 1) {
+        for (const obj of [fix.mark, fix.ring] as THREE.Mesh[]) {
+          obj.removeFromParent();
+          (obj.material as THREE.Material).dispose();
+          obj.geometry.dispose();
+        }
+        fix.tool.removeFromParent();
+        fix.tool.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh) m.geometry.dispose();
+        });
+        ((fix.tool.children[0] as THREE.Mesh).material as THREE.Material).dispose();
+        this.fixes.splice(i, 1);
+      }
+    }
   }
 
   splash(x: number, y: number, z: number): void {
@@ -1785,6 +1891,7 @@ export class SceneView {
 
   update(dt: number, glide: number): void {
     this.golferModel?.tick(dt);
+    if (this.fixes.length) this.runFixes(dt);
     // A celebration moves on its own, whether or not the game re-poses the golfer this frame.
     if (this.golferStyle === "model" && (this.mood === "celebrate" || this.mood === "jump" || this.mood === "dance")) this.golferModel?.setSwing(0, this.mood);
     const k = 1 - Math.exp(-glide * dt);

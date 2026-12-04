@@ -110,6 +110,9 @@ export interface MenuState {
   image?: string;
 }
 export type Tone = "good" | "bad" | "fire" | "ice" | "big" | "neutral";
+/** Where the lifetime count of pitch marks fixed is kept (the easter egg). */
+const MARKS_KEY = "teejam:marksFixed";
+const MARK_LINES = ["PITCH MARK FIXED! KARMA +1", "GREENKEEPER APPROVED", "PITCH MARK FIXED! THE GREEN THANKS YOU", "SMOOTH AS GLASS"];
 /** The golfer's portrait expressions, in atlas order (four across, three down). */
 export const FACES = ["idle", "excited", "fire", "triumphant", "shocked", "angry", "focus", "palm", "wink", "defeated", "smug", "worried"] as const;
 export type Face = (typeof FACES)[number];
@@ -2522,6 +2525,7 @@ export class Game {
   /** `duel`: the challenge this round answers; `tee`: the tee time it's played for. Any other round leaves both behind. */
   private startRound(holes: { loop: number; hole: number }[], duel: Challenge | null = null, tee: TeeTime | null = null): void {
     this.challenge = null;
+    this.marksFixed = 0;
     this.view.setTargets(null);
     this.duel = duel;
     this.teeActive = tee;
@@ -2551,6 +2555,38 @@ export class Game {
    * A ball that comes down hard on the green leaves a pitch mark. How hard is read from the flight's
    * last samples before the landing: falling at 8 m/s or more marks the turf, bigger the harder.
    */
+  /** Pitch marks fixed this round (the easter egg), for the callout's running count. */
+  private marksFixed = 0;
+
+  /** Fixes the pitch mark under the pointer, if there is one. Presentation only: the engine never sees it. */
+  private fixPitchMarkAt(event: PointerEvent): boolean {
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    const i = this.view.pitchMarkAt((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
+    if (i < 0 || !this.view.fixPitchMark(i)) return false;
+    this.markFixed();
+    return true;
+  }
+
+  private markFixed(): void {
+    this.marksFixed++;
+    let lifetime = 0;
+    try {
+      lifetime = Number(window.localStorage.getItem(MARKS_KEY) ?? "0") + 1;
+      window.localStorage.setItem(MARKS_KEY, String(lifetime));
+    } catch {
+      // Private browsing: the count is just for fun.
+    }
+    const line =
+      lifetime === 1 ? "PITCH MARK FIXED! LEAVE IT BETTER THAN YOU FOUND IT"
+      : lifetime % 25 === 0 ? `${lifetime} PITCH MARKS FIXED! HONORARY GREENKEEPER`
+      : this.marksFixed > 1 ? `PITCH MARK FIXED: ${this.marksFixed} THIS ROUND`
+      : MARK_LINES[lifetime % MARK_LINES.length]!;
+    this.say(line, "good", false);
+    this.audio.select();
+    this.dirty = true;
+  }
+
   private pitchMark(r: ShotResult, land: ShotEvent): void {
     if (this.terrain.surface(land.x, land.z) !== SURFACE.GREEN) return;
     const s = r.samples;
@@ -3544,6 +3580,8 @@ export class Game {
           break;
         }
         if (this.meter.stage !== "idle") break;
+        // The easter egg: a tap on a pitch mark fixes it (a mouse fixes one just by passing over it).
+        if (event.pointerType !== "mouse" && this.fixPitchMarkAt(event)) break;
         // A finger can also turn the aim: see onPointerMove.
         this.aimDrag = event.pointerType === "touch" ? { id: event.pointerId, x: event.clientX, y: event.clientY, last: event.clientX, on: false } : null;
         this.swingAt = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -3583,6 +3621,7 @@ export class Game {
         return;
       }
     }
+    if (this.phase === "aim" && this.tracker.stage === "idle" && event.pointerType === "mouse" && !document.pointerLockElement) this.fixPitchMarkAt(event);
     if (this.phase !== "aim" || this.tracker.stage === "idle") return;
     // How far the pointer moved. With the mouse locked, only the browser's own count exists. Otherwise
     // it is measured from where the pointer was: Chrome on Android reports a finger's movementX in
@@ -4280,6 +4319,16 @@ export class Game {
       const g = this.view.golferFocus();
       if (swing !== null && g) this.heldCamera = [g.x + g.fx * 4.6 + g.fz * 0.6, g.y + 1.3, g.z + g.fz * 4.6 - g.fx * 0.6, g.x, g.y + 0.95, g.z];
       else this.heldCamera = null;
+    },
+    /** Fixes the pitch marks on the green, as passing the pointer over each would; hold (0–1) freezes the repair there for a picture. */
+    fixPitchMarks: (hold: number | null = null): number => {
+      this.view.pitchFixHold = hold;
+      let n = 0;
+      while (this.view.fixPitchMark(0)) {
+        n++;
+        this.markFixed();
+      }
+      return n;
     },
     /** Three pitch marks (gentle, firm, hard) just in front of the ball on the green, seen from close by. */
     pitchMarks: (): void => {

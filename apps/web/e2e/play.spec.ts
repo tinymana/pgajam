@@ -264,6 +264,14 @@ test("a full round can be played, start to finish", async ({ page, browserName }
         // Pitch marks, as a hard-landing approach leaves on the green, looked at up close.
         await page.evaluate(() => window.__arcadeGolf!.pitchMarks());
         await shot(page, "08b-pitch-marks", 600);
+        // The easter egg: the pointer over a mark fixes it. Held mid-repair (tool levering, dent
+        // closing), then let run out: the green clean again and the callout up.
+        const fixed = await page.evaluate(() => window.__arcadeGolf!.fixPitchMarks(0.5));
+        expect(fixed).toBe(3);
+        await shot(page, "08b1-pitch-mark-fixing", 600);
+        await page.evaluate(() => window.__arcadeGolf!.fixPitchMarks(null));
+        await page.waitForTimeout(2500);
+        await shot(page, "08b2-pitch-marks-fixed", 300);
         await page.evaluate(() => window.__arcadeGolf!.releaseCamera());
       }
       if (s.holeNumber === 2 && s.momentum === "fire" && !fireShot) {

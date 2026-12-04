@@ -431,3 +431,12 @@ I chose the light over leaving the flag in: a 3.2 m shaft rising from the cup, b
 - **Grip line.** The grip's middle is now a grip's radius (9% of the hand's length, about 1.75 cm) out from the fingers' palm surface (the 95th percentile of their palm-side depth). Each finger point rolls round it at its own depth, with the angle set by the finger's middle depth ×1.4 (so the tips come back over the grip) up to 4.2 rad. The knuckle line is slanted, 0.7 m further from the wrist per metre toward the thumb, so the grip runs diagonally across the fingers, from the little finger's root toward the index finger. The fist's `thumb` direction is that slanted line.
 - **Wrist.** After the twist about the forearm (half taken by the forearm, as before), holdShaft bends the hand at the wrist by the smallest turn that lays the fist's grip line along the shaft. At address that's about 20°.
 - **Not done:** the thumb is still left straight (it points about 35° off the shaft, not laid along it).
+
+## D-63 — Easter egg: fixing pitch marks (4 Dec 2026)
+
+**Asked for by:** creative director ("if you hover over your divot you can FIX IT!").
+
+- **What counts as the divot:** the pitch marks of D-55's hard green landings, the only marks the game leaves.
+- **How:** with a mouse, passing over a mark while aiming fixes it (pointer not locked, no swing under way). A finger or pen fixes one with a tap on it, which then starts no swing. A mark counts within 16 px of its middle, or its own drawn size if larger.
+- **Look:** a gold two-pronged repair tool (drawn about twice life, like the hands) goes in at the pushed-up lip, levers back, and lifts out; the dent shrinks and fades and a gold glint ring spreads. About 1.1 s.
+- **Reward:** a callout only (no score, money or XP): the first ever, then a running count for the round, lines in turn, and "HONORARY GREENKEEPER" every 25 in a lifetime (kept in this browser's storage). Presentation only; the engine and the replay never see it.
