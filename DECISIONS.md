@@ -591,3 +591,13 @@ Across 31 generated courses every first loop still gets its clubhouse, hut and s
 - **+50 rep for each pitch mark fixed**, through the normal award (so not in the challenges). There is at most one mark per shot landing on the green, so it can't be farmed beyond a few a hole, and it sits well inside the server's rep-growth cap (0006, D-44).
 - **Rep for stakes and bets** is now taken when the server accepts it, not before. A refund after a sync would have been clipped by the server's "spendable rep can't grow faster than earned rep" rule.
 
+## D-75 — More trees, from the creative director's nature packs (4 Dec 2026)
+
+**Asked for by:** creative director ("more trees" with the Quaternius tree packs and a craftpix shrub pack, then "see what can be used").
+
+- **Woods past the course edge (presentation only).** Parkland and desert courses get woods in a 110 m band all round the outside of the map, on a "woodland floor" strip that starts at the edge's own height and eases 3 m down. Links has none, because the sea is all round it. Trees are placed on a jittered grid from the map size alone (same course, same woods), thinning with distance; slow machines get about 40% fewer. They use the scenery level-of-detail system, so nearly all are drawn at the lightest level. They have no collision: they stand beyond the out-of-bounds line, so a ball only reaches them after it is already out of bounds.
+- **Stand-ins on the course, not new plants.** The engine's plant table (what the ball meets) is unchanged, along with tree positions, heights and determinism. About half of each oak, pine, palm, saguaro and shrub slot is drawn from a new model of the same sort at the same height. `squeeze` narrows broad models to about the crown width in plants.ts, so "what you see is what you hit" holds.
+- **Tee flowers (presentation only):** a few clumps round the back half of each parkland tee, just off the tee box on rough. A ball rolls through them as it would through long grass.
+- **Cut-out leaves:** scenery textures in `.webp` (a family's shared atlas) are drawn with alpha test 0.5. The existing `.jpg` models are unchanged.
+- **Licences:** both Quaternius packs are CC0. The craftpix pack (bushes, flowers) is under craftpix's free licence: fine in games, but check before any public release (art/source/plants/SOURCES.md).
+

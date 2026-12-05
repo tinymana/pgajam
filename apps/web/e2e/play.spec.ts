@@ -341,6 +341,16 @@ test("mystery courses generate and play in every biome", async ({ page, browserN
       await shot(page, `23-${biome}-landmark-${i}-${kind}`, 2500);
     }
     await page.evaluate(() => window.__arcadeGolf!.releaseCamera());
+    // More trees: woods round the outside of the course (none by the sea), and flowers round the parkland tees.
+    const woods = await page.evaluate(() => window.__arcadeGolf!.woods());
+    if (biome === "links") expect(woods).toBe(0);
+    else expect(woods, `${biome} should have woods round it`).toBeGreaterThan(20);
+    if (await page.evaluate(() => window.__arcadeGolf!.lookAtWoods())) await shot(page, `23w-${biome}-woods`, 2500);
+    if (biome === "parkland") {
+      await page.evaluate(() => window.__arcadeGolf!.lookAtTeeFlowers());
+      await shot(page, "23f-parkland-tee-flowers", 2000);
+    }
+    await page.evaluate(() => window.__arcadeGolf!.releaseCamera());
     if (await page.evaluate(() => window.__arcadeGolf!.lookAtPond())) {
       await shot(page, `24-${biome}-pond`, 1500);
       await page.evaluate(() => window.__arcadeGolf!.releaseCamera());

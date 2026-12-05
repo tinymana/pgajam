@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **More trees.** From the three nature packs Ian sent:
+  - **Woods round every course.** Thick woods now ring the outside of parkland courses (leafy trees, birches with the odd golden one, tall pines, a few dead trees), on a woodland floor that runs on from the course's edge. Desert courses get scattered dead trees, cacti and palms. Links courses stay open to the sea. The woods are past the out-of-bounds line, so they never touch play.
+  - **More kinds on the course.** About half of the oaks, pines, palms, saguaros and shrubs are now drawn from the new models, for variety. Each is the same kind of plant at the same height and about the same width, so the ball still hits exactly what you see.
+  - **Flowers round the parkland tees.**
+  - Mushrooms, grass patches, rocks and the snow and autumn versions weren't used: the mushrooms and grass are too small to see from the golfer's camera, and the snow and autumn versions don't fit any of our courses yet.
 - **Fix: the golfer portraits in setup can be tapped or clicked.** Before, a tap went straight through them to the course behind, so on a phone a new golfer couldn't get past step 3. The phone test caught it. The welcome callout no longer sits over the setup's first title either.
 - **Skins mode for tee times.** Starting a tee time now asks: stroke play, or skins at 10, 25, 50 or 100 rep a hole.
   - **How it plays:** each golfer's first round there is their skins card, and they ante the rep for every hole. Each hole is worth the ante times the number of golfers in. The lowest score on a hole, alone, takes it; a tie carries it on to the next hole. Anything still carried after the last hole is split among those tied on it.

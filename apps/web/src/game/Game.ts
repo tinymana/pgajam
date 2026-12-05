@@ -4827,6 +4827,43 @@ export class Game {
       this.heldCamera = [pond.x - pond.rx * 1.25, pond.level + 3.2, pond.z - pond.rz * 1.25, pond.x + pond.rx * 0.2, pond.level, pond.z + pond.rz * 0.2];
       return true;
     },
+    /** How many trees stand in the woods round the course, past its edge. */
+    woods: (): number => this.view.woodsCount,
+    /** Hold the camera inside the course near its nearest edge to the first tee, looking out at the woods. False when there are none. */
+    lookAtWoods: (): boolean => {
+      if (this.view.woodsCount === 0) return false;
+      const c = this.terrain.course;
+      const tee = c.holes[0]?.tee ?? { x: this.view.center.x, z: this.view.center.z };
+      const maxX = c.originX + (c.cols - 1) * c.cell;
+      const maxZ = c.originZ + (c.rows - 1) * c.cell;
+      // The nearest side, straight out from the tee.
+      const sides = [
+        { d: tee.x - c.originX, x: c.originX, z: tee.z, ox: -1, oz: 0 },
+        { d: maxX - tee.x, x: maxX, z: tee.z, ox: 1, oz: 0 },
+        { d: tee.z - c.originZ, x: tee.x, z: c.originZ, ox: 0, oz: -1 },
+        { d: maxZ - tee.z, x: tee.x, z: maxZ, ox: 0, oz: 1 },
+      ].sort((a, b) => a.d - b.d);
+      const side = sides[0]!;
+      const ex = side.x - side.ox * 45;
+      const ez = side.z - side.oz * 45;
+      const ey = this.terrain.height(ex, ez) + 9;
+      this.heldCamera = [ex, ey, ez, side.x + side.ox * 60, ey - 2, side.z + side.oz * 60];
+      return true;
+    },
+    /** Hold the camera low beside the first tee, looking across its back edge (the flowers round it). */
+    lookAtTeeFlowers: (): void => {
+      const hole = this.terrain.course.holes[0];
+      if (!hole) return;
+      const next = hole.centerline[0] ?? hole.greenCenter;
+      const d = Math.hypot(next.x - hole.tee.x, next.z - hole.tee.z) || 1;
+      const fx = (next.x - hole.tee.x) / d;
+      const fz = (next.z - hole.tee.z) / d;
+      // Out to one side and a little ahead, looking back across the tee.
+      const ex = hole.tee.x - fz * 11 + fx * 5;
+      const ez = hole.tee.z + fx * 11 + fz * 5;
+      const ground = this.terrain.height(hole.tee.x, hole.tee.z);
+      this.heldCamera = [ex, ground + 2.4, ez, hole.tee.x - fx * 4, ground, hole.tee.z - fz * 4];
+    },
     /** Hold the camera at the first tee, at eye height, looking toward the sun in the sky (the glow and the long shadows). */
     lookAtSun: (): void => {
       const tee = this.terrain.course.holes[0]?.tee ?? { x: this.view.center.x, z: this.view.center.z };

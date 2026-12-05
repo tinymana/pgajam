@@ -968,26 +968,25 @@ export class SceneView {
       const plant = plants[v];
       const kind = plant ? { ...styling, shape: plant.shape, height: plant.height } : styling;
       // (None grows through a landmark: trees on a building's plot are left out.)
-      const mine = trees.filter((tree, i) => i % look.scenery.length === v && !this.landmarks.some((m) => m.y === null && Math.hypot(m.x - tree.x, m.z - tree.z) < m.clear + 3));
+      const all = trees.filter((tree, i) => i % look.scenery.length === v && !this.landmarks.some((m) => m.y === null && Math.hypot(m.x - tree.x, m.z - tree.z) < m.clear + 3));
+      // About half of a kind is drawn from its stand-ins, each tree always the same one.
+      const standIn = STAND_INS[kind.shape];
+      const others = standIn ? familyOf(standIn.family) : [];
+      const pick = (tree: { x: number; z: number }): number => {
+        const roll = (Math.imul(Math.round(tree.x * 7.3) ^ Math.imul(Math.round(tree.z * 3.1), 40503), 2654435761) >>> 0) % 1000;
+        return others.length === 0 || roll < 500 ? -1 : roll % others.length;
+      };
+      for (let which = -1; which < others.length; which++) {
+      const mine = all.filter((tree) => pick(tree) === which);
+      if (mine.length === 0) continue;
+      const shape = which < 0 ? kind.shape : others[which]!;
+      const squeeze = which < 0 ? 1 : standIn!.squeeze;
       // Studio models are loaded and textured, at up to three levels of detail; the rest are stand-ins built in code.
-      const model = SCENERY_MODELS[kind.shape];
-      const copies = model && kind.flat ? 2 : 1;
+      const model = SCENERY_MODELS[shape];
+      const copies = model && kind.flat && which < 0 ? 2 : 1;
       let meshes: THREE.InstancedMesh[];
       if (model) {
-        const texture = new THREE.TextureLoader().load(model.skin);
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.flipY = false;
-        texture.anisotropy = 4;
-        // Soft shading: the tree darkens toward its foot and the underside of its crown, as a
-        // real one sits in its own shade, and the crown sways a little in the breeze, the top most,
-        // each tree on its own beat. Both in the shader, so they cost nothing per frame.
-        const material = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
-        // (positionGeometry is the model's own, 0 at the foot to 1 at the top; positionLocal has
-        // already been placed by the instance, in metres, so the sway is added in metres.)
-        const rise = positionGeometry.y;
-        material.colorNode = textureNode(texture, uvNode()).mul(mix(float(0.58), float(1.04), smoothstep(float(0.05), float(0.9), rise)));
-        const sway = sin(time.mul(1.25).add(float(instanceIndex).mul(1.7))).mul(rise.mul(rise)).mul(0.22);
-        material.positionNode = positionLocal.add(vec3(sway, 0, sway.mul(0.6)));
+        const material = this.sceneryMaterial(model.skin);
         meshes = model.levels.map((url) => {
           const made = new THREE.InstancedMesh(new THREE.BufferGeometry(), material, mine.length * copies);
           made.visible = false;
@@ -1010,7 +1009,7 @@ export class SceneView {
         const vary = kind.height > 0.5 ? 0.65 + roll * 0.8 : 0.85 + roll * 0.3;
         const height = tree.height * kind.height * vary;
         const ground = this.terrain.height(tree.x, tree.z);
-        const wide = model ? height : height * (0.85 + ((i * 37) % 30) / 100);
+        const wide = model ? height * squeeze : height * (0.85 + ((i * 37) % 30) / 100);
         q.setFromAxisAngle(up, (i * 2.399) % (Math.PI * 2));
         const matrices = [new THREE.Matrix4().compose(new THREE.Vector3(tree.x, ground - 0.15, tree.z), q, new THREE.Vector3(wide, height, wide))];
         const tone = 0.82 + ((i * 53) % 36) / 100;
@@ -1030,13 +1029,213 @@ export class SceneView {
         group.add(mesh);
       }
       this.sceneryKinds.push({ meshes, places });
+      }
     });
+    this.buildWoods(group);
+    this.buildTeeFlowers(group);
     this.setDetailFocus(this.detailFocus);
     shadows.count = shadowCount;
     shadows.instanceMatrix.needsUpdate = true;
     shadows.frustumCulled = false;
     shadows.renderOrder = 1;
     group.add(shadows);
+  }
+
+  /** One material per texture, shared by every model drawn with it. */
+  private sceneryMaterials = new Map<string, THREE.MeshLambertNodeMaterial>();
+
+  /**
+   * Soft shading: the tree darkens toward its foot and the underside of its crown, as a real one
+   * sits in its own shade, and the crown sways a little in the breeze, the top most, each tree on
+   * its own beat. Both in the shader, so they cost nothing per frame. Leaves cut out of a .webp
+   * texture are cut out here too.
+   */
+  private sceneryMaterial(skin: string): THREE.MeshLambertNodeMaterial {
+    const known = this.sceneryMaterials.get(skin);
+    if (known) return known;
+    const texture = new THREE.TextureLoader().load(skin);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.flipY = false;
+    texture.anisotropy = 4;
+    const material = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
+    // (positionGeometry is the model's own, 0 at the foot to 1 at the top; positionLocal has
+    // already been placed by the instance, in metres, so the sway is added in metres.)
+    const rise = positionGeometry.y;
+    const picture = textureNode(texture, uvNode());
+    material.colorNode = picture.rgb.mul(mix(float(0.58), float(1.04), smoothstep(float(0.05), float(0.9), rise)));
+    if (skin.includes(".webp") || skin.startsWith("data:image/webp")) {
+      material.opacityNode = picture.a;
+      material.alphaTest = 0.5;
+    }
+    const sway = sin(time.mul(1.25).add(float(instanceIndex).mul(1.7))).mul(rise.mul(rise)).mul(0.22);
+    material.positionNode = positionLocal.add(vec3(sway, 0, sway.mul(0.6)));
+    this.sceneryMaterials.set(skin, material);
+    return material;
+  }
+
+  /** Draws `count` copies of a scenery model, at each of its levels of detail (filled by setDetailFocus). */
+  private sceneryMeshes(name: string, count: number): THREE.InstancedMesh[] {
+    const model = SCENERY_MODELS[name]!;
+    const material = this.sceneryMaterial(model.skin);
+    return model.levels.map((url) => {
+      const made = new THREE.InstancedMesh(new THREE.BufferGeometry(), material, count);
+      made.visible = false;
+      made.count = 0;
+      made.frustumCulled = false;
+      void loadPoseGeometry(url, 10000).then((geometry) => {
+        made.geometry = geometry;
+        made.visible = true;
+      });
+      return made;
+    });
+  }
+
+  /**
+   * More trees: woods all round the outside of the course, past its edge where no ball is in play,
+   * on a strip of woodland floor that runs on from the course's own ground. Presentation only:
+   * the ball never meets them (it is out of bounds before it gets there). Placed from the course's
+   * size alone, so a course always has the same woods. None by the sea.
+   */
+  private buildWoods(group: THREE.Group): void {
+    const course = this.terrain.course;
+    const woods = WOODS[course.biome];
+    if (!woods) return;
+    const minX = course.originX;
+    const minZ = course.originZ;
+    const maxX = minX + (course.cols - 1) * course.cell;
+    const maxZ = minZ + (course.rows - 1) * course.cell;
+    const DEEP = 110;
+    const edgeHeight = (x: number, z: number): number => this.terrain.height(Math.min(maxX, Math.max(minX, x)), Math.min(maxZ, Math.max(minZ, z)));
+    // How far outside the course a point is (0 on its edge), and the floor there: the edge's own
+    // height, easing down toward the land beyond.
+    const outside = (x: number, z: number): number => Math.hypot(Math.max(minX - x, 0, x - maxX), Math.max(minZ - z, 0, z - maxZ));
+    const floor = (x: number, z: number): number => edgeHeight(x, z) - Math.min(1, outside(x, z) / DEEP) * 3 - 0.05;
+
+    // The woodland floor: a band round the course, sampled every 10 m, overlapping the edge a little.
+    const ring: number[] = [];
+    const corners: [number, number][] = [];
+    const step = 10;
+    const walk = (ax: number, az: number, bx: number, bz: number): void => {
+      const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / step));
+      for (let k = 0; k < n; k++) corners.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
+    };
+    walk(minX, minZ, maxX, minZ);
+    walk(maxX, minZ, maxX, maxZ);
+    walk(maxX, maxZ, minX, maxZ);
+    walk(minX, maxZ, minX, minZ);
+    const rings = [-2, 20, 50, DEEP];
+    for (const [x, z] of corners) {
+      // Straight out from the edge (diagonally at the corners, so the band fans round them).
+      const ox = x < minX + 0.01 ? -1 : x > maxX - 0.01 ? 1 : 0;
+      const oz = z < minZ + 0.01 ? -1 : z > maxZ - 0.01 ? 1 : 0;
+      const len = Math.hypot(ox, oz) || 1;
+      for (const r of rings) ring.push(x + (ox / len) * r, 0, z + (oz / len) * r);
+    }
+    const per = rings.length;
+    const positions = new Float32Array(ring.length);
+    for (let i = 0; i < ring.length; i += 3) {
+      positions[i] = ring[i]!;
+      positions[i + 2] = ring[i + 2]!;
+      // (The inner edge tucks just under the course's own ground.)
+      positions[i + 1] = (i / 3) % per === 0 ? edgeHeight(ring[i]!, ring[i + 2]!) - 0.08 : floor(ring[i]!, ring[i + 2]!);
+    }
+    const index: number[] = [];
+    const n = corners.length;
+    for (let a = 0; a < n; a++) {
+      const b = (a + 1) % n;
+      for (let r = 0; r + 1 < per; r++) index.push(a * per + r, b * per + r, a * per + r + 1, b * per + r, b * per + r + 1, a * per + r + 1);
+    }
+    const floorGeometry = new THREE.BufferGeometry();
+    floorGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    floorGeometry.setIndex(index);
+    floorGeometry.computeVertexNormals();
+    const floorMesh = new THREE.Mesh(floorGeometry, new THREE.MeshLambertMaterial({ color: woods.ground, side: THREE.DoubleSide }));
+    group.add(floorMesh);
+
+    // The trees: a jittered grid over the band, thinning out with distance; fewer on slow machines.
+    const random = (k: number): number => ((Math.imul(k + 11, 2654435761) >>> 0) % 100000) / 100000;
+    const spacing = woods.spacing * (SceneView.detail === "low" ? 1.6 : 1);
+    const total = woods.trees.reduce((sum, t) => sum + t.weight, 0);
+    const byName = new Map<string, { x: number; z: number; matrices: THREE.Matrix4[]; tone: THREE.Color }[]>();
+    const up = new THREE.Vector3(0, 1, 0);
+    const q = new THREE.Quaternion();
+    let k = 0;
+    for (let x = minX - DEEP; x <= maxX + DEEP; x += spacing) {
+      for (let z = minZ - DEEP; z <= maxZ + DEEP; z += spacing) {
+        k++;
+        const px = x + (random(k * 3) - 0.5) * spacing * 0.9;
+        const pz = z + (random(k * 3 + 1) - 0.5) * spacing * 0.9;
+        const out = outside(px, pz);
+        // Past the edge (and a little clear of it), thinning toward the far side of the band.
+        if (out < 4 || out > DEEP - 6 || random(k * 3 + 2) < (out / DEEP) * 0.5) continue;
+        let roll = random(k * 7 + 5) * total;
+        const kind = woods.trees.find((t) => (roll -= t.weight) < 0) ?? woods.trees[0]!;
+        const family = familyOf(kind.family);
+        if (family.length === 0) continue;
+        const name = family[Math.floor(random(k * 13 + 3) * family.length)]!;
+        const tall = kind.tall[0] + random(k * 17 + 1) * (kind.tall[1] - kind.tall[0]);
+        q.setFromAxisAngle(up, random(k * 19) * Math.PI * 2);
+        const tone = 0.8 + random(k * 23) * 0.3;
+        const list = byName.get(name) ?? [];
+        list.push({ x: px, z: pz, matrices: [new THREE.Matrix4().compose(new THREE.Vector3(px, floor(px, pz) - 0.2, pz), q, new THREE.Vector3(tall, tall, tall))], tone: new THREE.Color(tone, tone, tone * 0.96) });
+        byName.set(name, list);
+      }
+    }
+    for (const [name, places] of byName) {
+      const meshes = this.sceneryMeshes(name, places.length);
+      for (const mesh of meshes) group.add(mesh);
+      this.sceneryKinds.push({ meshes, places });
+    }
+    this.woodsCount = [...byName.values()].reduce((sum, list) => sum + list.length, 0);
+  }
+
+  /** How many trees stand in the woods round the course (for tests). */
+  woodsCount = 0;
+
+  /**
+   * Flowers round the tee boxes, a few clumps at the sides and back of each, just off the tee:
+   * presentation only (a ball rolls through them as it would long grass). Parkland only.
+   */
+  private buildTeeFlowers(group: THREE.Group): void {
+    const course = this.terrain.course;
+    if (course.biome !== "parkland") return;
+    const family = familyOf("qflower");
+    if (family.length === 0) return;
+    const byName = new Map<string, { x: number; z: number; matrices: THREE.Matrix4[]; tone: THREE.Color }[]>();
+    const up = new THREE.Vector3(0, 1, 0);
+    const q = new THREE.Quaternion();
+    course.holes.forEach((hole, h) => {
+      const next = hole.centerline[0] ?? hole.greenCenter;
+      const d = Math.hypot(next.x - hole.tee.x, next.z - hole.tee.z) || 1;
+      const fx = (next.x - hole.tee.x) / d;
+      const fz = (next.z - hole.tee.z) / d;
+      // Round the back half of the tee, from one side to the other.
+      for (let c = 0; c < 7; c++) {
+        const angle = Math.PI / 2 + (c / 6) * Math.PI + Math.sin(h * 3.1 + c) * 0.12;
+        const dx = fx * Math.cos(angle) - fz * Math.sin(angle);
+        const dz = fx * Math.sin(angle) + fz * Math.cos(angle);
+        // Out past the edge of the tee box, then a step more.
+        let r = 3;
+        while (r < 30 && this.terrain.surface(hole.tee.x + dx * r, hole.tee.z + dz * r) === SURFACE.TEE) r += 0.5;
+        r += 1.6 + ((h * 7 + c * 3) % 5) * 0.25;
+        for (let m = 0; m < 3; m++) {
+          const x = hole.tee.x + dx * r + Math.cos(c * 2.1 + m * 2.4) * 0.7;
+          const z = hole.tee.z + dz * r + Math.sin(c * 2.1 + m * 2.4) * 0.7;
+          if (this.terrain.surface(x, z) !== SURFACE.ROUGH) continue;
+          const name = family[(h * 5 + c * 2 + m) % family.length]!;
+          const tall = 0.45 + ((h + c + m) % 4) * 0.08;
+          q.setFromAxisAngle(up, c * 1.7 + m);
+          const list = byName.get(name) ?? [];
+          list.push({ x, z, matrices: [new THREE.Matrix4().compose(new THREE.Vector3(x, this.terrain.height(x, z) - 0.04, z), q, new THREE.Vector3(tall, tall, tall))], tone: new THREE.Color(1, 1, 1) });
+          byName.set(name, list);
+        }
+      }
+    });
+    for (const [name, places] of byName) {
+      const meshes = this.sceneryMeshes(name, places.length);
+      for (const mesh of meshes) group.add(mesh);
+      this.sceneryKinds.push({ meshes, places });
+    }
   }
 
   /** This course's landmarks (see landmarks.ts), and the meshes standing for them. */
@@ -2403,7 +2602,7 @@ for (const path of Object.keys(BACKDROP_MESHES)) {
 }
 
 const SCENERY_MESHES = import.meta.glob<string>("../assets/scenery/*.bin", { eager: true, query: "?url", import: "default" });
-const SCENERY_SKINS = import.meta.glob<string>("../assets/scenery/*.jpg", { eager: true, import: "default" });
+const SCENERY_SKINS = import.meta.glob<string>("../assets/scenery/*.{jpg,webp}", { eager: true, import: "default" });
 /** Studio scenery models by name (the file name in assets/scenery). */
 /**
  * `mesh` is the most detailed copy; `levels` lists every copy from most to least detailed
@@ -2414,10 +2613,59 @@ for (const path of Object.keys(SCENERY_MESHES).sort()) {
   const file = path.slice(path.lastIndexOf("/") + 1, -4);
   const dot = file.indexOf(".");
   const name = dot < 0 ? file : file.slice(0, dot);
-  const model = (SCENERY_MODELS[name] ??= { mesh: "", skin: SCENERY_SKINS[path.slice(0, path.lastIndexOf("/") + 1) + name + ".jpg"] ?? "", levels: [] });
+  // A family of models (qtree-1, qtree-2, ...) shares one texture with cut-out leaves, qtree.webp.
+  const folder = path.slice(0, path.lastIndexOf("/") + 1);
+  const skin = SCENERY_SKINS[folder + name + ".jpg"] ?? SCENERY_SKINS[folder + name.replace(/-\d+$/, "") + ".webp"] ?? "";
+  const model = (SCENERY_MODELS[name] ??= { mesh: "", skin, levels: [] });
   model.levels[dot < 0 ? 0 : Number(file.slice(dot + 1))] = SCENERY_MESHES[path]!;
   if (dot < 0) model.mesh = SCENERY_MESHES[path]!;
 }
+
+/** Every model of a family: qtree-1, qtree-2, ... (tools/convert_plants.py). */
+const familyOf = (family: string): string[] => Object.keys(SCENERY_MODELS).filter((name) => name.startsWith(family + "-")).sort((a, b) => Number(a.slice(family.length + 1)) - Number(b.slice(family.length + 1)));
+
+/**
+ * Other models that may stand in for a plant on the course, for variety: about half of each kind
+ * is drawn from these instead. Each is the same sort of plant at the same height, and `squeeze`
+ * narrows a broad model to about the width the ball meets (plants.ts), so what you see is still
+ * what you hit.
+ */
+const STAND_INS: Record<string, { family: string; squeeze: number } | undefined> = {
+  oak: { family: "qtree", squeeze: 0.95 },
+  pine: { family: "qpine", squeeze: 0.6 },
+  palm: { family: "qpalm", squeeze: 0.9 },
+  saguaro: { family: "qcactus", squeeze: 0.8 },
+  azalea: { family: "qbush", squeeze: 0.85 },
+  boxwood: { family: "qbush", squeeze: 0.85 },
+  euonymus: { family: "qbush", squeeze: 0.85 },
+};
+
+/**
+ * The woods round the outside of a course, past its edge, where no ball is in play: families, how
+ * tall (metres) and how often each comes up. Presentation only.
+ */
+const WOODS: Record<string, { trees: { family: string; tall: [number, number]; weight: number }[]; spacing: number; ground: number } | undefined> = {
+  parkland: {
+    trees: [
+      { family: "qtree", tall: [10, 17], weight: 4 },
+      { family: "qbirch", tall: [12, 19], weight: 2 },
+      { family: "qgold", tall: [12, 18], weight: 0.6 },
+      { family: "qpine", tall: [14, 24], weight: 3 },
+      { family: "qdead", tall: [8, 13], weight: 0.25 },
+    ],
+    spacing: 11,
+    ground: 0x2c5a30,
+  },
+  desert: {
+    trees: [
+      { family: "qdead", tall: [5, 9], weight: 1 },
+      { family: "qcactus", tall: [3, 6], weight: 2 },
+      { family: "qpalm", tall: [8, 13], weight: 0.6 },
+    ],
+    spacing: 30,
+    ground: 0xb4825a,
+  },
+};
 
 /** How far the point (x, z) is from the stretch of line between a and b. */
 function segmentGap(x: number, z: number, a: { x: number; z: number }, b: { x: number; z: number }): number {
