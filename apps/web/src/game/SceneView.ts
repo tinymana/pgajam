@@ -1031,7 +1031,7 @@ export class SceneView {
       this.sceneryKinds.push({ meshes, places });
       }
     });
-    this.buildWoods(group);
+    this.buildWoods(look, group);
     this.buildTeeFlowers(group);
     this.setDetailFocus(this.detailFocus);
     shadows.count = shadowCount;
@@ -1096,7 +1096,8 @@ export class SceneView {
    * the ball never meets them (it is out of bounds before it gets there). Placed from the course's
    * size alone, so a course always has the same woods. None by the sea.
    */
-  private buildWoods(group: THREE.Group): void {
+  private buildWoods(look: BiomeLook, group: THREE.Group): void {
+    this.woodsCount = 0;
     const course = this.terrain.course;
     const woods = WOODS[course.biome];
     if (!woods) return;
@@ -1145,11 +1146,21 @@ export class SceneView {
       const b = (a + 1) % n;
       for (let r = 0; r + 1 < per; r++) index.push(a * per + r, b * per + r, a * per + r + 1, b * per + r, b * per + r + 1, a * per + r + 1);
     }
+    // Coloured from the course's own out-of-bounds ground at the edge to the land beyond at the far side.
+    const [dark, light] = look.tones[SURFACE.OB] ?? [[60, 90, 50], [80, 110, 60]];
+    const edge = new THREE.Color().setRGB((dark[0]! + light[0]!) / 510, (dark[1]! + light[1]!) / 510, (dark[2]! + light[2]!) / 510, THREE.SRGBColorSpace);
+    const far = new THREE.Color(look.beyond);
+    const colours = new Float32Array(positions.length);
+    for (let v = 0; v < positions.length / 3; v++) {
+      const c = edge.clone().lerp(far, rings[v % per]! <= 0 ? 0 : Math.min(1, rings[v % per]! / DEEP) ** 0.7);
+      colours.set([c.r, c.g, c.b], v * 3);
+    }
     const floorGeometry = new THREE.BufferGeometry();
     floorGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    floorGeometry.setAttribute("color", new THREE.BufferAttribute(colours, 3));
     floorGeometry.setIndex(index);
     floorGeometry.computeVertexNormals();
-    const floorMesh = new THREE.Mesh(floorGeometry, new THREE.MeshLambertMaterial({ color: woods.ground, side: THREE.DoubleSide }));
+    const floorMesh = new THREE.Mesh(floorGeometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     group.add(floorMesh);
 
     // The trees: a jittered grid over the band, thinning out with distance; fewer on slow machines.
@@ -2644,7 +2655,7 @@ const STAND_INS: Record<string, { family: string; squeeze: number } | undefined>
  * The woods round the outside of a course, past its edge, where no ball is in play: families, how
  * tall (metres) and how often each comes up. Presentation only.
  */
-const WOODS: Record<string, { trees: { family: string; tall: [number, number]; weight: number }[]; spacing: number; ground: number } | undefined> = {
+const WOODS: Record<string, { trees: { family: string; tall: [number, number]; weight: number }[]; spacing: number } | undefined> = {
   parkland: {
     trees: [
       { family: "qtree", tall: [10, 17], weight: 4 },
@@ -2654,7 +2665,6 @@ const WOODS: Record<string, { trees: { family: string; tall: [number, number]; w
       { family: "qdead", tall: [8, 13], weight: 0.25 },
     ],
     spacing: 11,
-    ground: 0x2c5a30,
   },
   desert: {
     trees: [
@@ -2663,7 +2673,6 @@ const WOODS: Record<string, { trees: { family: string; tall: [number, number]; w
       { family: "qpalm", tall: [8, 13], weight: 0.6 },
     ],
     spacing: 30,
-    ground: 0xb4825a,
   },
 };
 
