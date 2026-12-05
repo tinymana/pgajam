@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fix: changing club no longer cancels the flyover.** Club up or down (W/S, the arrow keys or a number key), or a tap on the club to open the bag, now works during the flyover and keeps it on the hole a little longer, as aiming already did.
 - **Fuller, hillier, harder generated courses (generator v6).** Every course from the Course Portal is built differently now:
   - **Slopes everywhere:** about 45% more rise and fall in the land, plus raised tees on most long holes (the drive hangs in the air), greens set up on knolls or down in bowls, mounds framing the landing zones that kick a ball one way or the other, dunes along every links hole, and big hills out of play to fill the view.
   - **Sharper doglegs** (up to 42° on par 4s), with a bunker on the inside corner for the drive that cuts it.

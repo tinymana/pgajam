@@ -1175,6 +1175,22 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
     const done = window.setTimeout(() => !document.body.classList.contains("hold-burst") && setBurst(0), 1200);
     return () => window.clearTimeout(done);
   }, [hud.perfectBurst]);
+  // A tap on the club opens the bag (the keys still step through it).
+  const clubPlate = (
+    <button type="button" className="plate plate--club plate--pick" aria-label="Choose a club" onPointerDown={(event) => {
+      event.stopPropagation();
+      setBagOpen(true);
+    }}>
+      <img className="club__picture" src={CLUB_PICTURES[hud.clubKind]} alt="" />
+      <div>
+        <div className="club__name">{hud.clubName.toUpperCase()}</div>
+        <div className="club__detail">
+          {hud.isPutter ? "ROLL IT" : `CARRY ${hud.clubCarryYards}`} · {hud.lie}
+        </div>
+      </div>
+      <span className="touchonly club__more" aria-hidden="true">▾</span>
+    </button>
+  );
   return (
     <>
       <div className="plate plate--player">
@@ -1218,24 +1234,14 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
           <span className="blink">ANY KEY TO RETURN</span>
         </div>
       )}
+      {/* The club can be changed during the flyover too, without ending it. */}
+      {aiming && hud.flyover && <div className="dock">{clubPlate}</div>}
+      {aiming && bagOpen && <Bag hud={hud} game={game} close={() => setBagOpen(false)} />}
       {aiming && !hud.flyover && (
         <>
           {/* Everything along the bottom sits in one row that lays itself out, so nothing can overlap. */}
           <div className="dock">
-            {/* A tap on the club opens the bag (the keys still step through it). */}
-            <button type="button" className="plate plate--club plate--pick" aria-label="Choose a club" onPointerDown={(event) => {
-              event.stopPropagation();
-              setBagOpen(true);
-            }}>
-              <img className="club__picture" src={CLUB_PICTURES[hud.clubKind]} alt="" />
-              <div>
-                <div className="club__name">{hud.clubName.toUpperCase()}</div>
-                <div className="club__detail">
-                  {hud.isPutter ? "ROLL IT" : `CARRY ${hud.clubCarryYards}`} · {hud.lie}
-                </div>
-              </div>
-              <span className="touchonly club__more" aria-hidden="true">▾</span>
-            </button>
+            {clubPlate}
             <div className="dock__gap">
               {/* On a touch screen the aim is turned by dragging a finger sideways; this says so. */}
               {/* On a touch screen: the two views, and the pause menu. */}
@@ -1283,7 +1289,6 @@ function Play({ hud, game }: { hud: HudState; game: Game }) {
               H: CONTROLS · ESC: PAUSE
             </button>
           )}
-          {bagOpen && <Bag hud={hud} game={game} close={() => setBagOpen(false)} />}
         </>
       )}
       {aiming && !hud.flyover && hud.pinTagX >= 0 && (

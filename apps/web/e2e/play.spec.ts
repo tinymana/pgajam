@@ -331,6 +331,13 @@ test("mystery courses generate and play in every biome", async ({ page, browserN
     expect((await state(page)).holeCount).toBe(9);
     await shot(page, `21-${biome}-tee`, 2200);
     await page.keyboard.press("f");
+    // A club up or down during the flyover changes the club and leaves the flyover running.
+    const clubBefore = (await state(page)).clubName;
+    await page.keyboard.press("s");
+    expect((await state(page)).flyover).toBe(true);
+    expect((await state(page)).clubName).not.toBe(clubBefore);
+    await page.keyboard.press("w");
+    expect((await state(page)).flyover).toBe(true);
     await shot(page, `22-${biome}-flyover`, 2600);
     await page.keyboard.press("f");
     // The studio's buildings and creatures round this first loop, each framed from in front.

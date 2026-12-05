@@ -3260,6 +3260,8 @@ export class Game {
     const next = Math.max(0, Math.min(CLUBS.length - 1, this.clubIndex + delta));
     if (next === this.clubIndex) return;
     this.clubIndex = next;
+    // During the flyover, a change of club holds it on the hole a little longer, as aiming does.
+    if (this.flyover) this.flyover.hold = Math.min(this.flyover.hold, -2.5);
     this.audio.blip();
     this.view.setFire(this.fireActive);
     this.previewDirty = true;
@@ -3982,9 +3984,9 @@ export class Game {
           this.publish();
           break;
         }
-        if (this.flyover && !(key === "a" || key === "d" || key === "ArrowLeft" || key === "ArrowRight")) {
-          // Any key but the aiming ones ends the flyover and returns to the shot. Aiming and
-          // shaping work during it, so the line can be set while looking down the hole.
+        if (this.flyover && !(key === "a" || key === "d" || key === "ArrowLeft" || key === "ArrowRight" || key === "w" || key === "s" || key === "ArrowUp" || key === "ArrowDown" || /^[1-9]$/.test(key))) {
+          // Any key but the aiming and club ones ends the flyover and returns to the shot. Aiming,
+          // shaping and picking a club work during it, so the shot can be set while looking down the hole.
           if (!event.repeat) this.toggleFlyover();
           break;
         }
