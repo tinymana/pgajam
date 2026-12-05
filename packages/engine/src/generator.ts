@@ -400,8 +400,8 @@ function shapeLand(rng: Rng, biome: Biome, holes: HoleSpec[], ponds: readonly { 
     const green = hole.path[hole.path.length - 1]!;
     // A raised tee on most long holes: the drive starts above the fairway.
     if (hole.par >= 4 && rng.next() < (links ? 0.35 : 0.55)) {
-      const r = rng.range(34, 48);
-      if (clearOfWater(tee.x, tee.z, r)) forms.push(bell(tee.x, tee.z, r, rng.range(3, links ? 4 : 6.5)));
+      const r = rng.range(40, 55);
+      if (clearOfWater(tee.x, tee.z, r)) forms.push(bell(tee.x, tee.z, r, rng.range(2.5, links ? 3.5 : 5.5)));
     }
     // The green: up on a knoll, down in a bowl, or as the land has it.
     const setting = rng.next();
@@ -420,7 +420,7 @@ function shapeLand(rng: Rng, biome: Biome, holes: HoleSpec[], ponds: readonly { 
       const normal = { x: -heading.z, z: heading.x };
       const count = links ? rng.int(2, 3) : rng.int(1, 2);
       for (let k = 0; k < count; k++) {
-        const r = links ? rng.range(9, 14) : rng.range(14, 22);
+        const r = links ? rng.range(10, 15) : rng.range(16, 24);
         const sideOf = k === 0 ? (rng.next() < 0.5 ? -1 : 1) : -1 * (forms.length % 2 === 0 ? 1 : -1);
         const out = hole.fairwayWidth / 2 + r * 0.55;
         const shift = rng.range(-25, 25);
@@ -428,7 +428,7 @@ function shapeLand(rng: Rng, biome: Biome, holes: HoleSpec[], ponds: readonly { 
         const z = p.z + normal.z * out * sideOf + heading.z * shift;
         if (!clearOfWater(x, z, r) || distance({ x, z }, green) < r + 30 || distance({ x, z }, tee) < r + 25) continue;
         if (hole.bunkers.some((b) => distance({ x, z }, b) < b.r + r * 0.6)) continue;
-        forms.push(bell(x, z, r, links ? rng.range(1.5, 3) : rng.range(2.5, 4.8), rng.range(0.8, 1.3)));
+        forms.push(bell(x, z, r, links ? rng.range(1.2, 2.2) : rng.range(1.8, 3.2), rng.range(0.8, 1.3)));
       }
     }
     // Links: dunes all along the hole, either side of the fairway.
@@ -442,18 +442,19 @@ function shapeLand(rng: Rng, biome: Biome, holes: HoleSpec[], ponds: readonly { 
         const x = p.x + normal.x * out * sideOf;
         const z = p.z + normal.z * out * sideOf;
         if (hole.bunkers.some((b) => distance({ x, z }, b) < b.r + r * 0.6) || distance({ x, z }, green) < r + 25) continue;
-        forms.push(bell(x, z, r, rng.range(1.2, 2.6), rng.range(0.7, 1.4)));
+        forms.push(bell(x, z, r, rng.range(1, 2), rng.range(0.7, 1.4)));
       }
     }
   }
   // Out of play, bigger hills to fill the view (and the woods to stand on).
   const hills = links ? 0 : rng.int(5, 8);
   for (let k = 0, tries = 0; k < hills && tries < 60; tries++) {
-    const r = rng.range(40, 75);
-    const x = rng.range(r, SIZE - r);
-    const z = rng.range(r, SIZE - r);
-    if (!clearOfPlay(x, z, r * 0.7 + 40) || !clearOfWater(x, z, r)) continue;
-    forms.push(bell(x, z, r, rng.range(biome.id === "desert" ? 8 : 6, biome.id === "desert" ? 16 : 11), rng.range(0.8, 1.3)));
+    // Broad and gentle (no steeper than about 1 in 5), so they read as rolling country, not walls.
+    const r = rng.range(60, 110);
+    const x = rng.range(r * 0.6, SIZE - r * 0.6);
+    const z = rng.range(r * 0.6, SIZE - r * 0.6);
+    if (!clearOfPlay(x, z, r * 0.6 + 40) || !clearOfWater(x, z, r)) continue;
+    forms.push(bell(x, z, r, r * rng.range(0.08, biome.id === "desert" ? 0.13 : 0.11), rng.range(0.8, 1.3)));
     k++;
   }
   return forms;

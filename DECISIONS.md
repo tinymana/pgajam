@@ -607,11 +607,11 @@ Across 31 generated courses every first loop still gets its clubhouse, hut and s
 
 - **Relief:** broad relief parkland 9 → 13 m, links 6 → 8 m, desert 12 → 15 m. Fine bumps 0.9 → 1.2, 1.7 → 2.3, 0.7 → 0.9 (still damped on fairways, as before).
 - **Landforms per hole (new `shapeLand`, using the existing `landforms` field):**
-  - a raised tee (bell, 3–6.5 m) on 55% of par 4s and 5s (35% on links);
+  - a raised tee (bell, 2.5–5.5 m over 40–55 m) on 55% of par 4s and 5s (35% on links);
   - the green on a knoll (+2 to 3.8 m, 40%) or in a bowl (−1.6 to −2.8 m, 22%). The builder still grades the green itself flat to its tilt, so only the surrounds slope;
-  - 1–2 framing mounds per landing zone (2–3 smaller on links), crowned just off the fairway;
-  - dunes along links holes;
-  - 5–8 big hills out of play (none on links).
+  - 1–2 framing mounds per landing zone (1.8–3.2 m over 16–24 m; 2–3 smaller on links), crowned just off the fairway;
+  - dunes along links holes (1–2 m);
+  - 5–8 big hills out of play (60–110 m across and no steeper than about 1 in 5, so they read as rolling country; none on links). A first try at 40–75 m hills up to 16 m tall made walls (CI screenshot), so they were broadened and lowered.
   All are kept clear of ponds, tees, greens and bunkers.
 - **Routing:** par 4 bend 8–30° → 14–42°, par 5 bends 10–28/8–26° → 12–34/10–30°. To keep three holes fitting the 720 m square, a hole that won't fit tries an ever wider spread of bearings. Per-hole and next-tee tries are doubled, and loop attempts go 40 → 80. Measured over 30 courses: mean attempts per loop fell from about 9.7 to about 7, no failures, about 2 s per course (was 1.4 s).
 - **Hazards and widths:** fairways about 3 m narrower; greenside and fairway bunkers up by about one each; a dogleg-corner bunker on 70% of doglegs whose corner is 200 m or more out; ponds parkland 1–3 → 2–3, desert 0–1 → 1.

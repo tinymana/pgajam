@@ -7,7 +7,7 @@ const goldenPath = fileURLToPath(new URL("../golden/hashes.json", import.meta.ur
 
 describe("determinism golden hashes", () => {
   if (process.env["UPDATE_GOLDEN"]) {
-    it("writes new golden hashes", () => {
+    it("writes new golden hashes", { timeout: 120_000 }, () => {
       writeFileSync(goldenPath, `${JSON.stringify(runCorpora(), null, 2)}\n`);
     });
     return;
