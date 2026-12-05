@@ -950,6 +950,7 @@ export class SceneView {
    * size, turn and tone, each with a soft shadow on the ground.
    */
   private buildScenery(look: BiomeLook, group: THREE.Group): void {
+    this.woodsCount = 0;
     const trees = this.terrain.course.trees;
     if (trees.length === 0 || look.scenery.length === 0) return;
     const q = new THREE.Quaternion();
