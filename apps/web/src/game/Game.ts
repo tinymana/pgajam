@@ -4829,6 +4829,8 @@ export class Game {
       this.heldCamera = [pond.x - pond.rx * 1.25, pond.level + 3.2, pond.z - pond.rz * 1.25, pond.x + pond.rx * 0.2, pond.level, pond.z + pond.rz * 0.2];
       return true;
     },
+    /** How many flowers stand round the tees. */
+    teeFlowers: (): number => this.view.flowerCount,
     /** How many trees stand in the woods round the course, past its edge. */
     woods: (): number => this.view.woodsCount,
     /** Hold the camera inside the course near its nearest edge to the first tee, looking out at the woods. False when there are none. */
@@ -4856,7 +4858,7 @@ export class Game {
     lookAtTeeFlowers: (): void => {
       const hole = this.terrain.course.holes[0];
       if (!hole) return;
-      const next = hole.centerline[0] ?? hole.greenCenter;
+      const next = hole.centerline.find((p) => Math.hypot(p.x - hole.tee.x, p.z - hole.tee.z) > 10) ?? hole.greenCenter;
       const d = Math.hypot(next.x - hole.tee.x, next.z - hole.tee.z) || 1;
       const fx = (next.x - hole.tee.x) / d;
       const fz = (next.z - hole.tee.z) / d;
@@ -4864,7 +4866,7 @@ export class Game {
       const ex = hole.tee.x - fz * 11 + fx * 5;
       const ez = hole.tee.z + fx * 11 + fz * 5;
       const ground = this.terrain.height(hole.tee.x, hole.tee.z);
-      this.heldCamera = [ex, ground + 2.4, ez, hole.tee.x - fx * 4, ground, hole.tee.z - fz * 4];
+      this.heldCamera = [ex, Math.max(ground, this.terrain.height(ex, ez)) + 2.4, ez, hole.tee.x - fx * 4, ground, hole.tee.z - fz * 4];
     },
     /** Hold the camera at the first tee, at eye height, looking toward the sun in the sky (the glow and the long shadows). */
     lookAtSun: (): void => {

@@ -951,6 +951,7 @@ export class SceneView {
    */
   private buildScenery(look: BiomeLook, group: THREE.Group): void {
     this.woodsCount = 0;
+    this.flowerCount = 0;
     const trees = this.terrain.course.trees;
     if (trees.length === 0 || look.scenery.length === 0) return;
     const q = new THREE.Quaternion();
@@ -1208,6 +1209,9 @@ export class SceneView {
    * Flowers round the tee boxes, a few clumps at the sides and back of each, just off the tee:
    * presentation only (a ball rolls through them as it would long grass). Parkland only.
    */
+  /** How many flowers stand round the tees (for tests). */
+  flowerCount = 0;
+
   private buildTeeFlowers(group: THREE.Group): void {
     const course = this.terrain.course;
     if (course.biome !== "parkland") return;
@@ -1217,7 +1221,8 @@ export class SceneView {
     const up = new THREE.Vector3(0, 1, 0);
     const q = new THREE.Quaternion();
     course.holes.forEach((hole, h) => {
-      const next = hole.centerline[0] ?? hole.greenCenter;
+      // Which way the tee faces: toward the first point of the route well clear of the tee itself.
+      const next = hole.centerline.find((p) => Math.hypot(p.x - hole.tee.x, p.z - hole.tee.z) > 10) ?? hole.greenCenter;
       const d = Math.hypot(next.x - hole.tee.x, next.z - hole.tee.z) || 1;
       const fx = (next.x - hole.tee.x) / d;
       const fz = (next.z - hole.tee.z) / d;
@@ -1243,6 +1248,7 @@ export class SceneView {
         }
       }
     });
+    this.flowerCount = [...byName.values()].reduce((sum, list) => sum + list.length, 0);
     for (const [name, places] of byName) {
       const meshes = this.sceneryMeshes(name, places.length);
       for (const mesh of meshes) group.add(mesh);

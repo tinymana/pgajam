@@ -354,6 +354,7 @@ test("mystery courses generate and play in every biome", async ({ page, browserN
     else expect(woods, `${biome} should have woods round it`).toBeGreaterThan(20);
     if (await page.evaluate(() => window.__arcadeGolf!.lookAtWoods())) await shot(page, `23w-${biome}-woods`, 2500);
     if (biome === "parkland") {
+      expect(await page.evaluate(() => window.__arcadeGolf!.teeFlowers())).toBeGreaterThan(5);
       await page.evaluate(() => window.__arcadeGolf!.lookAtTeeFlowers());
       await shot(page, "23f-parkland-tee-flowers", 2000);
     }
