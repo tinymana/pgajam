@@ -601,3 +601,23 @@ Across 31 generated courses every first loop still gets its clubhouse, hut and s
 - **Cut-out leaves:** scenery textures in `.webp` (a family's shared atlas) are drawn with alpha test 0.5. The existing `.jpg` models are unchanged.
 - **Licences:** both Quaternius packs are CC0. The craftpix pack (bushes, flowers) is under craftpix's free licence: fine in games, but check before any public release (art/source/plants/SOURCES.md).
 
+## D-76 — Generator v6: fuller, hillier, harder courses (4 Dec 2026)
+
+**Asked for by:** creative director ("with the course portal and … generated course make sure they look full have slopes and etc make them fun, challenging").
+
+- **Relief:** broad relief parkland 9 → 13 m, links 6 → 8 m, desert 12 → 15 m. Fine bumps 0.9 → 1.2, 1.7 → 2.3, 0.7 → 0.9 (still damped on fairways, as before).
+- **Landforms per hole (new `shapeLand`, using the existing `landforms` field):**
+  - a raised tee (bell, 3–6.5 m) on 55% of par 4s and 5s (35% on links);
+  - the green on a knoll (+2 to 3.8 m, 40%) or in a bowl (−1.6 to −2.8 m, 22%). The builder still grades the green itself flat to its tilt, so only the surrounds slope;
+  - 1–2 framing mounds per landing zone (2–3 smaller on links), crowned just off the fairway;
+  - dunes along links holes;
+  - 5–8 big hills out of play (none on links).
+  All are kept clear of ponds, tees, greens and bunkers.
+- **Routing:** par 4 bend 8–30° → 14–42°, par 5 bends 10–28/8–26° → 12–34/10–30°. To keep three holes fitting the 720 m square, a hole that won't fit tries an ever wider spread of bearings. Per-hole and next-tee tries are doubled, and loop attempts go 40 → 80. Measured over 30 courses: mean attempts per loop fell from about 9.7 to about 7, no failures, about 2 s per course (was 1.4 s).
+- **Hazards and widths:** fairways about 3 m narrower; greenside and fairway bunkers up by about one each; a dogleg-corner bunker on 70% of doglegs whose corner is 200 m or more out; ponds parkland 1–3 → 2–3, desert 0–1 → 1.
+- **Greens:** tiered 50% → 65%; tilt 0.7–2% → 0.8–2.4%. The validator's limits (green ≤ 6%, pin ≤ 3.5%) are unchanged.
+- **Trees:** parkland 620 → 800, desert 150 → 230.
+- **Fairness is unchanged:** every loop is still played by the scratch and short-hitting scripted golfers and rejected if either struggles.
+- **Determinism:** golden hash m3 (generation) regenerated. m0–m2 (physics) are unchanged.
+- **Older courses:** generator v5 tee times are refused ("older version"). Vault entries rebuild under v6.
+

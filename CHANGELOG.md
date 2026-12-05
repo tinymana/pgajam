@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Fuller, hillier, harder generated courses (generator v6).** Every course from the Course Portal is built differently now:
+  - **Slopes everywhere:** about 45% more rise and fall in the land, plus raised tees on most long holes (the drive hangs in the air), greens set up on knolls or down in bowls, mounds framing the landing zones that kick a ball one way or the other, dunes along every links hole, and big hills out of play to fill the view.
+  - **Sharper doglegs** (up to 42° on par 4s), with a bunker on the inside corner for the drive that cuts it.
+  - **Tighter and more guarded:** fairways about 3 m narrower, more greenside and fairway bunkers, two or three ponds on parkland and one on every desert loop.
+  - **Trickier greens:** more of them tiered, with a little more tilt (still checked so every pin is puttable).
+  - **Fuller:** about 30% more trees on parkland, 50% more on desert.
+  - Every course is still played by the two scripted golfers before you see it, so they're tough but fair. Saved courses in the vault rebuild under the new design (same name, new layout). Tee times started before this update can't be joined (they say so).
 - **More trees.** From the three nature packs Ian sent:
   - **Woods round every course.** Thick woods now ring the outside of parkland courses (leafy trees, birches with the odd golden one, tall pines, a few dead trees), on a woodland floor that runs on from the course's edge. Desert courses get scattered dead trees, cacti and palms. Links courses stay open to the sea. The woods are past the out-of-bounds line, so they never touch play.
   - **More kinds on the course.** About half of the oaks, pines, palms, saguaros and shrubs are now drawn from the new models, for variety. Each is the same kind of plant at the same height and about the same width, so the ball still hits exactly what you see.

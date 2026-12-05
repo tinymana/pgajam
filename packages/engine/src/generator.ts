@@ -1,6 +1,6 @@
 import { planShot } from "./bot";
 import { SURFACE, Terrain, distance, segmentDistance, type Point2 } from "./course";
-import { buildCourse, type CourseSpec, type GreenSpec, type HoleSpec } from "./courseBuilder";
+import { buildCourse, type CourseSpec, type GreenSpec, type HoleSpec, type Landform } from "./courseBuilder";
 import { cos, sin } from "./dmath";
 import { Rng } from "./rng";
 import { applyShot, startHole } from "./round";
@@ -20,7 +20,7 @@ import { DEGREE, YARD } from "./units";
  * Generation is deterministic: the same seed, biome and generator version
  * always produce the same course, on any machine.
  */
-export const GENERATOR_VERSION = "5";
+export const GENERATOR_VERSION = "6";
 
 export type BiomeId = "parkland" | "links" | "desert";
 
@@ -50,13 +50,13 @@ export const BIOMES: Readonly<Record<BiomeId, Biome>> = {
   parkland: {
     id: "parkland",
     name: "Parkland",
-    reliefBroad: 9,
-    reliefFine: 0.9,
-    treeCount: 620,
-    ponds: [1, 3],
-    fairwayWidth: [30, 38],
-    greensideBunkers: [1, 2],
-    fairwayBunkers: [0, 1],
+    reliefBroad: 13,
+    reliefFine: 1.2,
+    treeCount: 800,
+    ponds: [2, 3],
+    fairwayWidth: [27, 35],
+    greensideBunkers: [2, 3],
+    fairwayBunkers: [1, 2],
     bunkerRadius: [5.5, 8.5],
     greenRadius: [13, 17],
     wind: [4, 16],
@@ -67,13 +67,13 @@ export const BIOMES: Readonly<Record<BiomeId, Biome>> = {
   links: {
     id: "links",
     name: "Links",
-    reliefBroad: 6,
-    reliefFine: 1.7,
+    reliefBroad: 8,
+    reliefFine: 2.3,
     treeCount: 0,
     ponds: [0, 0],
-    fairwayWidth: [34, 44],
-    greensideBunkers: [2, 4],
-    fairwayBunkers: [1, 3],
+    fairwayWidth: [31, 40],
+    greensideBunkers: [3, 5],
+    fairwayBunkers: [2, 4],
     bunkerRadius: [3.2, 5],
     greenRadius: [15, 19],
     wind: [10, 24],
@@ -84,13 +84,13 @@ export const BIOMES: Readonly<Record<BiomeId, Biome>> = {
   desert: {
     id: "desert",
     name: "Desert",
-    reliefBroad: 12,
-    reliefFine: 0.7,
-    treeCount: 150,
-    ponds: [0, 1],
-    fairwayWidth: [32, 40],
-    greensideBunkers: [1, 3],
-    fairwayBunkers: [0, 2],
+    reliefBroad: 15,
+    reliefFine: 0.9,
+    treeCount: 230,
+    ponds: [1, 1],
+    fairwayWidth: [29, 37],
+    greensideBunkers: [2, 3],
+    fairwayBunkers: [1, 3],
     bunkerRadius: [6, 9],
     greenRadius: [13, 17],
     wind: [3, 14],
@@ -204,14 +204,14 @@ function routeHole(rng: Rng, tee: Point2, bearing: number, par: number): Point2[
   if (par === 3) return [tee, add(tee, dir(bearing), length)];
   if (par === 4) {
     const f = rng.range(0.55, 0.7);
-    const bend = rng.range(8, 30) * DEGREE * (rng.next() < 0.5 ? -1 : 1);
+    const bend = rng.range(14, 42) * DEGREE * (rng.next() < 0.5 ? -1 : 1);
     const corner = add(tee, dir(bearing), length * f);
     return [tee, corner, add(corner, dir(bearing + bend), length * (1 - f))];
   }
   const f1 = rng.range(0.42, 0.5);
   const f2 = rng.range(0.78, 0.86);
-  const bend1 = rng.range(10, 28) * DEGREE * (rng.next() < 0.5 ? -1 : 1);
-  const bend2 = rng.range(8, 26) * DEGREE * (rng.next() < 0.5 ? -1 : 1);
+  const bend1 = rng.range(12, 34) * DEGREE * (rng.next() < 0.5 ? -1 : 1);
+  const bend2 = rng.range(10, 30) * DEGREE * (rng.next() < 0.5 ? -1 : 1);
   const c1 = add(tee, dir(bearing), length * f1);
   const c2 = add(c1, dir(bearing + bend1), length * (f2 - f1));
   return [tee, c1, c2, add(c2, dir(bearing + bend1 + bend2), length * (1 - f2))];
@@ -231,8 +231,10 @@ function routeLoop(rng: Rng): { pars: readonly number[]; paths: Point2[][] } | n
   const paths: Point2[][] = [];
   for (let h = 0; h < 3; h++) {
     let placed: Point2[] | null = null;
-    for (let attempt = 0; attempt < 30 && !placed; attempt++) {
-      const b = bearing + rng.range(-18, 18) * DEGREE;
+    for (let attempt = 0; attempt < 60 && !placed; attempt++) {
+      // Wider and wider either side of the planned bearing until the hole fits (sharp doglegs need room).
+      const spread = 18 + attempt * 0.8;
+      const b = bearing + rng.range(-spread, spread) * DEGREE;
       const candidate = routeHole(rng, tee, b, pars[h]!);
       if (!candidate.every((p, i) => inside(p, i === 0 ? MARGIN - 10 : MARGIN))) continue;
       if (!paths.every((other, k) => clearOf(candidate, other, 64, k === paths.length - 1 ? 90 : 0))) continue;
@@ -244,7 +246,7 @@ function routeLoop(rng: Rng): { pars: readonly number[]; paths: Point2[][] } | n
     bearing += turn * rng.range(100, 140) * DEGREE;
     const green = placed[placed.length - 1]!;
     let next: Point2 | null = null;
-    for (let attempt = 0; attempt < 20 && !next; attempt++) {
+    for (let attempt = 0; attempt < 40 && !next; attempt++) {
       const candidate = add(green, dir(bearing + rng.range(-70, 70) * DEGREE), rng.range(34, 48));
       if (inside(candidate, MARGIN - 10) && paths.every((other) => pathDistance(candidate, other) > 30)) next = candidate;
     }
@@ -267,9 +269,9 @@ function designHole(rng: Rng, biome: Biome, path: Point2[], par: number): HoleSp
   const rz = rng.range(biome.greenRadius[0], biome.greenRadius[1]);
   const pinAngle = rng.range(0, 360) * DEGREE;
   const pinRadius = rng.range(0.15, 0.5) * Math.min(rx, rz);
-  const tiered = rng.next() < 0.5;
-  // Every green tilts: between about 1% and 3% overall, never dead flat, so there is always a break to read.
-  const tilt = (): number => (rng.next() < 0.5 ? -1 : 1) * rng.range(0.007, 0.02);
+  const tiered = rng.next() < 0.65;
+  // Every green tilts: between about 1% and 3.5% overall, never dead flat, so there is always a break to read.
+  const tilt = (): number => (rng.next() < 0.5 ? -1 : 1) * rng.range(0.008, 0.024);
   const tierBearing = rng.range(0, 360) * DEGREE;
   const green: GreenSpec = {
     rx,
@@ -309,6 +311,21 @@ function designHole(rng: Rng, biome: Biome, path: Point2[], par: number): HoleSp
       const normal = { x: -heading.z, z: heading.x };
       const lateral = (width / 2 + r * 0.45) * (rng.next() < 0.5 ? -1 : 1);
       bunkers.push({ x: p.x + normal.x * lateral, z: p.z + normal.z * lateral, r });
+    }
+  }
+  // The inside of a dogleg: a bunker on the corner, for the drive that tries to cut it.
+  if (par >= 4 && path.length >= 3 && rng.next() < 0.7) {
+    const corner = path[1]!;
+    const a = path[0]!;
+    const b = path[2]!;
+    const inA = { x: (a.x - corner.x) / (distance(a, corner) || 1), z: (a.z - corner.z) / (distance(a, corner) || 1) };
+    const inB = { x: (b.x - corner.x) / (distance(b, corner) || 1), z: (b.z - corner.z) / (distance(b, corner) || 1) };
+    const mid = { x: inA.x + inB.x, z: inA.z + inB.z };
+    const m = Math.sqrt(mid.x * mid.x + mid.z * mid.z);
+    if (m > 0.15 && distance(a, corner) > 200) {
+      const r = radius();
+      const out = width / 2 + r * 0.55;
+      bunkers.push({ x: corner.x + (mid.x / m) * out, z: corner.z + (mid.z / m) * out, r });
     }
   }
   void side;
@@ -362,6 +379,84 @@ function placePonds(rng: Rng, biome: Biome, holes: HoleSpec[]): { x: number; z: 
     }
   }
   return ponds;
+}
+
+/**
+ * The lie of the land round each hole, so a course has slopes to play: a raised tee for a drive
+ * that hangs in the air, a green set up on a knoll or down in a bowl, mounds framing the landing
+ * zones that kick a ball one way or the other, and bigger hills out of play to fill the view.
+ * Links gets dunes instead: many small humps along every hole. Kept clear of ponds, greens and tees
+ * (the builder grades those flat anyway), and never in the middle of a fairway.
+ */
+function shapeLand(rng: Rng, biome: Biome, holes: HoleSpec[], ponds: readonly { x: number; z: number; rx: number; rz: number }[]): Landform[] {
+  const forms: Landform[] = [];
+  const bell = (x: number, z: number, r: number, height: number, stretch = 1): Landform => ({ x, z, rx: r * stretch, rzPlus: r, rzMinus: r, height });
+  const clearOfWater = (x: number, z: number, r: number): boolean => ponds.every((p) => distance({ x, z }, p) > r + Math.max(p.rx, p.rz) + 6);
+  const clearOfPlay = (x: number, z: number, gap: number): boolean => holes.every((h) => pathDistance({ x, z }, h.path) > gap);
+  const links = biome.id === "links";
+  for (const hole of holes) {
+    const length = pathLength(hole.path);
+    const tee = hole.path[0]!;
+    const green = hole.path[hole.path.length - 1]!;
+    // A raised tee on most long holes: the drive starts above the fairway.
+    if (hole.par >= 4 && rng.next() < (links ? 0.35 : 0.55)) {
+      const r = rng.range(34, 48);
+      if (clearOfWater(tee.x, tee.z, r)) forms.push(bell(tee.x, tee.z, r, rng.range(3, links ? 4 : 6.5)));
+    }
+    // The green: up on a knoll, down in a bowl, or as the land has it.
+    const setting = rng.next();
+    if (setting < 0.4) {
+      const r = rng.range(30, 40);
+      if (clearOfWater(green.x, green.z, r)) forms.push(bell(green.x, green.z, r, rng.range(2, 3.8)));
+    } else if (setting < 0.62) {
+      const r = rng.range(36, 46);
+      if (clearOfWater(green.x, green.z, r)) forms.push(bell(green.x, green.z, r, -rng.range(1.6, 2.8)));
+    }
+    // Mounds framing the landing zones, their crowns just off the fairway so their slopes reach into it.
+    const zones = hole.par === 5 ? [rng.range(200, 250), rng.range(380, 430)] : hole.par === 4 ? [rng.range(200, 250)] : [];
+    for (const zone of zones) {
+      if (zone > length - 60) continue;
+      const { p, heading } = along(hole.path, zone);
+      const normal = { x: -heading.z, z: heading.x };
+      const count = links ? rng.int(2, 3) : rng.int(1, 2);
+      for (let k = 0; k < count; k++) {
+        const r = links ? rng.range(9, 14) : rng.range(14, 22);
+        const sideOf = k === 0 ? (rng.next() < 0.5 ? -1 : 1) : -1 * (forms.length % 2 === 0 ? 1 : -1);
+        const out = hole.fairwayWidth / 2 + r * 0.55;
+        const shift = rng.range(-25, 25);
+        const x = p.x + normal.x * out * sideOf + heading.x * shift;
+        const z = p.z + normal.z * out * sideOf + heading.z * shift;
+        if (!clearOfWater(x, z, r) || distance({ x, z }, green) < r + 30 || distance({ x, z }, tee) < r + 25) continue;
+        if (hole.bunkers.some((b) => distance({ x, z }, b) < b.r + r * 0.6)) continue;
+        forms.push(bell(x, z, r, links ? rng.range(1.5, 3) : rng.range(2.5, 4.8), rng.range(0.8, 1.3)));
+      }
+    }
+    // Links: dunes all along the hole, either side of the fairway.
+    if (links) {
+      for (let d = 70; d < length - 50; d += rng.range(45, 70)) {
+        const { p, heading } = along(hole.path, d);
+        const normal = { x: -heading.z, z: heading.x };
+        const r = rng.range(8, 13);
+        const sideOf = rng.next() < 0.5 ? -1 : 1;
+        const out = hole.fairwayWidth / 2 + r * rng.range(0.7, 1.4);
+        const x = p.x + normal.x * out * sideOf;
+        const z = p.z + normal.z * out * sideOf;
+        if (hole.bunkers.some((b) => distance({ x, z }, b) < b.r + r * 0.6) || distance({ x, z }, green) < r + 25) continue;
+        forms.push(bell(x, z, r, rng.range(1.2, 2.6), rng.range(0.7, 1.4)));
+      }
+    }
+  }
+  // Out of play, bigger hills to fill the view (and the woods to stand on).
+  const hills = links ? 0 : rng.int(5, 8);
+  for (let k = 0, tries = 0; k < hills && tries < 60; tries++) {
+    const r = rng.range(40, 75);
+    const x = rng.range(r, SIZE - r);
+    const z = rng.range(r, SIZE - r);
+    if (!clearOfPlay(x, z, r * 0.7 + 40) || !clearOfWater(x, z, r)) continue;
+    forms.push(bell(x, z, r, rng.range(biome.id === "desert" ? 8 : 6, biome.id === "desert" ? 16 : 11), rng.range(0.8, 1.3)));
+    k++;
+  }
+  return forms;
 }
 
 export interface LoopReport {
@@ -464,7 +559,7 @@ export interface GenerationStep {
   readonly stage: "routing" | "shaping" | "testing" | "accepted";
 }
 
-const MAX_ATTEMPTS = 40;
+const MAX_ATTEMPTS = 80;
 
 /** Why candidate loops were rejected during the most recent generation: reason → count. For tuning the generator. */
 export const lastRejections = new Map<string, number>();
@@ -493,6 +588,7 @@ export function* generateCourseSteps(seed: string, biomeId: BiomeId = biomeForSe
       }
       const design = rng.stream("design");
       const holes = routed.paths.map((path, i) => designHole(design, biome, path, routed.pars[i]!));
+      const ponds = placePonds(rng.stream("ponds"), biome, holes);
       const spec: CourseSpec = {
         id: `${id}-loop${loop}`,
         name: `${name} · ${["Front", "Middle", "Back"][loop]} Three`,
@@ -505,7 +601,8 @@ export function* generateCourseSteps(seed: string, biomeId: BiomeId = biomeForSe
         reliefFine: biome.reliefFine,
         treeCount: biome.treeCount,
         holes,
-        ponds: placePonds(rng.stream("ponds"), biome, holes),
+        ponds,
+        landforms: shapeLand(rng.stream("land"), biome, holes, ponds),
         biome: biomeId,
         ...(biome.wasteBeyond !== undefined ? { wasteBeyond: biome.wasteBeyond } : {}),
       };
